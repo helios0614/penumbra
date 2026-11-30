@@ -29,7 +29,7 @@ export function PeriodActions({ candidates, canStart, canBackfill, busy, onStart
     if (onlyCandidate) void onEnd(onlyCandidate);
     else setChoosing(current => !current);
   }
-  return <div className="space-y-2 pt-2">
+  return <div className="space-y-2 pt-2" data-toast-obstacle="true">
     <div className="flex flex-wrap items-center gap-2">
       {canStart && <Button size="compact" disabled={busy} onClick={onStart}>月经来了</Button>}
       {candidates.length > 0 && <>
@@ -79,7 +79,7 @@ export function PeriodRangeControls({ draft, busy, onStep, onClearEnd, onSave, o
       {draft.step === "complete" && <Button variant="ghost" size="compact" disabled={busy} onClick={() => onStep("end")}>重新选结束日</Button>}
       {draft.original && draft.end && <Button variant="ghost" size="compact" disabled={busy} onClick={onClearEnd}>清除结束日期</Button>}
     </div>
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2" data-toast-obstacle="true">
       <Button size="compact" disabled={!rangeWrite(draft)} loading={busy} onClick={onSave}>保存范围</Button>
       <Button variant="outline" size="compact" disabled={busy} onClick={onCancel}>取消调整</Button>
       {draft.original && <Button className="ml-auto text-destructive" variant="ghost" size="compact" disabled={busy} onClick={onDelete}>删除经期</Button>}

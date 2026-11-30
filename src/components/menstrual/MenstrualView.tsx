@@ -238,25 +238,25 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const canBackfill = Boolean(reads.periods?.data) && !periods.some(period => period.start_date === selected);
 
   return <TooltipProvider>
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col overflow-hidden px-3 pt-3 pb-3 sm:px-0 sm:pt-6 sm:pb-5"
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
       aria-labelledby="menstrual-title">
-      <PageHeader title="经期日历" titleId="menstrual-title" eyebrow={null} description={null} actions={
+      <PageHeader title="经期日历" titleId="menstrual-title" eyebrow="CYCLE NOTES" description="记下每次经期，慢慢了解自己的节奏。" actions={
         <Tooltip>
           <TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" onClick={onBack} />}><X aria-hidden="true" /></TooltipTrigger>
           <TooltipContent>返回桌面</TooltipContent>
         </Tooltip>
       } />
-      <PageScrollArea label="经期日历页面内容" topLabel="回到经期日历顶部" className="mt-2 sm:mt-3" contentClassName="space-y-2 pb-2 sm:space-y-3">
-        {reads.expired ? <section className="mist-glass rounded-2xl p-3">
+      <PageScrollArea label="经期日历页面内容" topLabel="回到经期日历顶部" className="mt-3 sm:mt-4" contentClassName="space-y-3 sm:space-y-4">
+        {reads.expired ? <section className="mist-glass rounded-[24px] px-4 py-3">
           <ReadError title="登录状态不可用" message="请登录后重新读取。" retry={reads.retrySession} label="重新读取" />
         </section> : <>
-          <section className="mist-glass space-y-0.5 rounded-2xl px-3 py-2.5 sm:px-4" aria-labelledby="menstrual-forecast-title">
+          <section className="mist-glass space-y-0.5 rounded-[24px] px-4 py-3 sm:px-5" aria-labelledby="menstrual-forecast-title">
             <h2 id="menstrual-forecast-title" className="text-sm font-medium text-muted-strong">下次经期预计</h2>
             {next && <PredictionSummary next={next} today={today} />}
             {!reads.overview && <Loading>正在读取预测</Loading>}
             {reads.overview?.error && <ReadError title="预测读取失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" />}
           </section>
-          <section className="mist-solid rounded-[24px] px-2 py-2.5 sm:px-4" aria-label="月历与日期详情">
+          <section className="mist-glass-strong mist-paper rounded-[24px] px-3 py-3 sm:px-5" aria-label="月历与日期详情">
             <MenstrualCalendar today={today} month={month} selected={selected} draft={draft} busy={busy}
               onMonthChange={setMonth} onSelect={selectDate} describeDay={describeDay} />
             {draft ? <PeriodRangeControls draft={draft} busy={busy} onStep={step => { setDraft({ ...draft, step }); setWriteError(null); }}

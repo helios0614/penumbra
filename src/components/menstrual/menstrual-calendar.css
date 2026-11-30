@@ -1,19 +1,71 @@
-.menstrual-calendar .menstrual-actual > button[data-selected-single="false"] {
-  background-color: var(--color-primary-subtle);
-  color: var(--color-primary-ink);
+:is(.menstrual-calendar, .menstrual-range-legend) {
+  --menstrual-actual-fill: color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
-.menstrual-calendar .menstrual-forecast > button::before {
+.menstrual-calendar .menstrual-actual:where(:not([data-hidden]))::before {
   content: "";
   position: absolute;
   inset: 2px;
+  border-radius: var(--radius-md);
+  background: var(--menstrual-actual-fill);
+  pointer-events: none;
+}
+
+.menstrual-calendar .menstrual-actual-before::before {
+  inset-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.menstrual-calendar .menstrual-actual-after::before {
+  inset-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* The saved band stays under the button whether DayPicker selects the cell or omits its selection attribute. */
+.menstrual-calendar:not(.menstrual-calendar--editing) .menstrual-actual > button[data-selected-single="true"] {
+  border: 1px solid var(--color-primary-ink);
+  background: transparent;
+  color: var(--color-foreground);
+}
+
+.menstrual-calendar .menstrual-forecast:not(.menstrual-actual) > button::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
   border: 1px dashed color-mix(in srgb, var(--color-primary-ink) 65%, transparent);
   border-radius: inherit;
   pointer-events: none;
 }
 
+.menstrual-calendar .menstrual-estimated:not(.menstrual-actual) > button::before {
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.menstrual-calendar .menstrual-estimated-before:not(.menstrual-actual) > button::before {
+  inset-inline-start: -2px;
+  border-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.menstrual-calendar .menstrual-estimated-after:not(.menstrual-actual) > button::before {
+  inset-inline-end: -2px;
+  border-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
 .menstrual-calendar .menstrual-forecast > button[data-selected-single="true"]::before {
   border-color: currentColor;
+}
+
+.menstrual-calendar [data-today] > button {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .menstrual-calendar .menstrual-daily > button::after {
@@ -23,29 +75,36 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background-color: currentColor;
+  background: currentColor;
   pointer-events: none;
 }
 
-.menstrual-calendar .menstrual-draft-start {
-  background: linear-gradient(to right, transparent 50%, var(--color-primary-subtle) 50%);
+.menstrual-calendar :is(.menstrual-draft-start, .menstrual-draft-middle, .menstrual-draft-end)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-primary-ink);
+  pointer-events: none;
 }
 
-.menstrual-calendar .menstrual-draft-end {
-  background: linear-gradient(to left, transparent 50%, var(--color-primary-subtle) 50%);
+.menstrual-calendar .menstrual-draft-start::after {
+  inset-inline-start: 50%;
 }
 
-.menstrual-calendar .menstrual-draft-start.menstrual-draft-end {
-  background: transparent;
+.menstrual-calendar .menstrual-draft-end::after {
+  inset-inline-end: 50%;
 }
 
-.menstrual-calendar .menstrual-draft-middle {
-  background: var(--color-primary-subtle);
+.menstrual-calendar .menstrual-draft-start.menstrual-draft-end::after {
+  inset-inline: calc(50% - 6px);
 }
 
 .menstrual-calendar .menstrual-draft-middle > button[data-range-middle="true"] {
   background: transparent;
-  color: var(--color-primary-ink);
+  color: var(--color-foreground);
 }
 
 .menstrual-calendar :is(.menstrual-draft-start, .menstrual-draft-end) > button {

@@ -137,13 +137,13 @@ async function exercise(browser, origin) {
     const columns = await grid.locator('thead th').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
     assert.equal(columns.length, 7);
     assert.equal(new Set(columns).size, 7);
-    const actual = dayButton('2026-03-02');
-    const background = await actual.evaluate(node => getComputedStyle(node).backgroundColor);
+    const actual = dayCell('2026-03-02');
+    const background = await actual.evaluate(node => getComputedStyle(node, '::before').backgroundColor);
     await page.evaluate(() => {
       document.documentElement.classList.add('dark');
       document.documentElement.style.setProperty('--color-theme', '#009977');
     });
-    assert.notEqual(await actual.evaluate(node => getComputedStyle(node).backgroundColor), background);
+    assert.notEqual(await actual.evaluate(node => getComputedStyle(node, '::before').backgroundColor), background);
     assert.equal(await dayButton('2026-03-05').evaluate(node => getComputedStyle(node, '::before').borderTopStyle), 'dashed');
 
     await goPrevious();

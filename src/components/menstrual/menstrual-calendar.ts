@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format } from "date-fns";
+import { addDays, differenceInCalendarDays, format } from "date-fns";
 import type { DailyRecord, NextStartPrediction, Period, PeriodEndPrediction } from "@/domain/menstrual/menstrual-client";
 
 export function dateKey(date: Date): string {
@@ -80,6 +80,23 @@ export function projectMenstrualDay(
   const inNextStartRange = next?.range_start_date && next.range_end_date &&
     next.range_start_date <= date && date <= next.range_end_date;
   return { records, endEstimates, nextStart: next?.center_date === date ? "center" : inNextStartRange ? "range" : null };
+}
+
+export function menstrualDayMarkers(date: string, day: MenstrualDay) {
+  const confirmed = day.records.filter(({ period }) => period.actual_end_date !== null);
+  const estimates = day.endEstimates.filter(({ period }) => period.start_date < date);
+  const previous = estimates.length ? dateKey(addDays(calendarDate(date), -1)) : "";
+
+  return {
+    actual: day.records.length > 0,
+    actualBefore: confirmed.some(record => !record.isStart),
+    actualAfter: confirmed.some(record => !record.isEnd),
+    forecast: Boolean(day.nextStart || estimates.length),
+    estimated: estimates.length > 0,
+    estimatedBefore: estimates.some(({ period }) => period.start_date < previous),
+    estimatedAfter: estimates.some(estimate => date < estimate.date),
+    daily: day.records.some(record => record.daily),
+  };
 }
 
 export function nextStartNote(next: NextStartPrediction): string | null {

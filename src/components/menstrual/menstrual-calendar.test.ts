@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DailyRecord, Period, PeriodEndPrediction, NextStartPrediction } from "@/domain/menstrual/menstrual-client";
-import { calendarDate, dateKey, nextStartNote, periodsForDays, projectMenstrualDay } from "./menstrual-calendar";
+import { calendarDate, dateKey, menstrualDayMarkers, nextStartNote, periodsForDays, projectMenstrualDay } from "./menstrual-calendar";
 
 function period(id: string, start_date: string, actual_end_date: string | null, estimated_end_date: string | null = null): Period {
   return { id, start_date, actual_end_date, estimated_end_date, actual_end_date_source: actual_end_date ? "user" : null,
@@ -26,6 +26,25 @@ describe("menstrual calendar display contract", () => {
     const jan2 = projectMenstrualDay("2026-01-02", [crossing], [], null, null);
     expect(jan2.records).toEqual([{ period: crossing, dayNumber: 4, daily: undefined, isStart: false, isEnd: true }]);
     expect(projectMenstrualDay("2026-01-03", [crossing], [], null, null).records).toEqual([]);
+  });
+
+  it("projects the November 6–12 confirmed period inclusively without daily or estimate data", () => {
+    const confirmed = period("confirmed", "2026-11-06", "2026-11-12");
+    for (let day = 5; day <= 13; day++) {
+      const date = `2026-11-${String(day).padStart(2, "0")}`;
+      const result = projectMenstrualDay(date, [confirmed], [], null, null);
+      if (day === 5 || day === 13) expect(result.records).toEqual([]);
+      else expect(result.records).toEqual([{
+        period: confirmed, dayNumber: day - 5, daily: undefined, isStart: day === 6, isEnd: day === 12,
+      }]);
+      expect(result.endEstimates).toEqual([]);
+      expect(menstrualDayMarkers(date, result)).toMatchObject({
+        actual: day >= 6 && day <= 12,
+        actualBefore: day >= 7 && day <= 12,
+        actualAfter: day >= 6 && day <= 11,
+        forecast: false,
+      });
+    }
   });
 
   it("keeps an open start, its estimate and a later saved day separate across months", () => {
@@ -63,6 +82,30 @@ describe("menstrual calendar display contract", () => {
       { period: latest, date: "2026-02-06", kind: "dynamic" },
     ]);
     expect(projectMenstrualDay("2026-02-05", [old], [], null, end).endEstimates).toEqual([]);
+  });
+
+  it("connects estimated days without extending the actual start or an observed day", () => {
+    const open = period("open", "2026-11-06", null, "2026-11-12");
+    const saved = day(open.id, "2026-11-15", "none");
+    const markers = (date: string) => menstrualDayMarkers(date, projectMenstrualDay(
+      date, [open], date === saved.date ? [saved] : [], null, null,
+    ));
+    expect(markers(open.start_date)).toMatchObject({ actual: true, actualAfter: false, forecast: false });
+    expect(markers("2026-11-07")).toMatchObject({ actual: false, estimated: true, estimatedBefore: false, estimatedAfter: true });
+    expect(markers("2026-11-09")).toMatchObject({ actual: false, estimated: true, estimatedBefore: true, estimatedAfter: true });
+    expect(markers("2026-11-12")).toMatchObject({ actual: false, estimated: true, estimatedBefore: true, estimatedAfter: false });
+    expect(markers("2026-11-13")).toMatchObject({ actual: false, forecast: false });
+    expect(markers(saved.date)).toMatchObject({ actual: true, daily: true, actualBefore: false, forecast: false });
+  });
+
+  it("keeps range joins across the year and does not join adjacent separate events", () => {
+    const crossing = period("crossing", "2026-12-31", "2027-01-02");
+    const next = period("next", "2027-01-03", "2027-01-04");
+    const markers = (date: string) => menstrualDayMarkers(date, projectMenstrualDay(date, [crossing, next], [], null, null));
+    expect(markers("2026-12-31")).toMatchObject({ actualBefore: false, actualAfter: true });
+    expect(markers("2027-01-01")).toMatchObject({ actualBefore: true, actualAfter: true });
+    expect(markers("2027-01-02")).toMatchObject({ actualBefore: true, actualAfter: false });
+    expect(markers("2027-01-03")).toMatchObject({ actualBefore: false, actualAfter: true });
   });
 
   it("renders cold start, an initial center without a range, and elapsed predictions distinctly", () => {

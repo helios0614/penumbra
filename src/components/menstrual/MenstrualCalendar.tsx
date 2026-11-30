@@ -5,9 +5,20 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { calendarDate, dateKey, type MenstrualDay } from "./menstrual-calendar";
+import { calendarDate, dateKey, menstrualDayMarkers, type MenstrualDay } from "./menstrual-calendar";
 import { isInvertedRange, type PeriodDraft } from "./menstrual-period-edit";
 import "./menstrual-calendar.css";
+
+const markerClasses = {
+  actual: "menstrual-actual",
+  actualBefore: "menstrual-actual-before",
+  actualAfter: "menstrual-actual-after",
+  forecast: "menstrual-forecast",
+  estimated: "menstrual-estimated",
+  estimatedBefore: "menstrual-estimated-before",
+  estimatedAfter: "menstrual-estimated-after",
+  daily: "menstrual-daily",
+} as const;
 
 const firstMonth = calendarDate("0001-01-01");
 const lastMonth = calendarDate("9999-12-01");
@@ -44,6 +55,16 @@ export function MenstrualCalendar({ today, month, selected, draft, busy, onMonth
     selected: calendarDate(selected),
     onSelect: (date: Date) => onSelect(dateKey(date)),
   };
+  const markersByDate = new Map<string, ReturnType<typeof menstrualDayMarkers>>();
+  function markers(date: Date) {
+    const key = dateKey(date);
+    const existing = markersByDate.get(key);
+    if (existing) return existing;
+    const result = menstrualDayMarkers(key, describeDay(key));
+    markersByDate.set(key, result);
+    return result;
+  }
+
   return <>
     <div className="flex items-center justify-between gap-2">
       <Tooltip>
@@ -74,7 +95,7 @@ export function MenstrualCalendar({ today, month, selected, draft, busy, onMonth
         today={calendarDate(today)}
         month={month}
         onMonthChange={onMonthChange}
-        className="menstrual-calendar w-full p-0 [--cell-size:0px]"
+        className={`menstrual-calendar w-full p-0 [--cell-size:0px]${editing ? " menstrual-calendar--editing" : ""}`}
         classNames={{
           month: "w-full",
           month_grid: "w-full table-fixed",
@@ -89,14 +110,16 @@ export function MenstrualCalendar({ today, month, selected, draft, busy, onMonth
           range_end: "menstrual-draft-end",
         }}
         modifiers={{
-          actual: date => describeDay(dateKey(date)).records.length > 0,
-          forecast: date => {
-            const day = describeDay(dateKey(date));
-            return Boolean(day.nextStart || day.endEstimates.length);
-          },
-          daily: date => describeDay(dateKey(date)).records.some(record => record.daily),
+          actual: date => markers(date).actual,
+          actualBefore: date => markers(date).actualBefore,
+          actualAfter: date => markers(date).actualAfter,
+          forecast: date => markers(date).forecast,
+          estimated: date => markers(date).estimated,
+          estimatedBefore: date => markers(date).estimatedBefore,
+          estimatedAfter: date => markers(date).estimatedAfter,
+          daily: date => markers(date).daily,
         }}
-        modifiersClassNames={{ actual: "menstrual-actual", forecast: "menstrual-forecast", daily: "menstrual-daily" }}
+        modifiersClassNames={markerClasses}
         labels={{
           labelDayButton: (date, modifiers) => [
             format(date, "yyyy年M月d日 EEEE", { locale: zhCN }),
@@ -111,9 +134,9 @@ export function MenstrualCalendar({ today, month, selected, draft, busy, onMonth
         }}
       />
     </div>
-    <ul aria-label="日历图例" className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-strong">
-      {draft && <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-primary" aria-hidden="true" />范围草稿</li>}
-      <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-primary-subtle ring-1 ring-primary/35" aria-hidden="true" />已记录经期</li>
+    <ul aria-label="日历图例" className="menstrual-range-legend mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-strong">
+      {draft && <li className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full bg-primary-ink" aria-hidden="true" />范围草稿</li>}
+      <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-(--menstrual-actual-fill)" aria-hidden="true" />已记录经期</li>
       <li className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-primary-ink/60" aria-hidden="true" />预计</li>
       <li className="flex items-center gap-1.5"><span className="size-1 rounded-full bg-current" aria-hidden="true" />有每日记录</li>
     </ul>
