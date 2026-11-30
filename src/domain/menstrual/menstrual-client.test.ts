@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
-import { getMenstrualDays, getMenstrualOverview, getMenstrualPeriods, menstrualReadError } from "./menstrual-client";
+import { createMenstrualPeriod, deleteMenstrualPeriod, patchMenstrualPeriod, menstrualWriteError, getMenstrualDays, getMenstrualOverview, getMenstrualPeriods, menstrualReadError } from "./menstrual-client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,6 +17,37 @@ describe("menstrual read client", () => {
       ["/api/menstrual/overview?as_of=2026-02-28", expect.objectContaining({ method: "GET", cache: "no-store", credentials: "include" })],
       ["/api/menstrual/periods/test-period/days", expect.objectContaining({ method: "GET", cache: "no-store", credentials: "include" })],
     ]);
+  });
+
+  it("writes only supplied date fields and accepts a bodyless delete", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ id: "example" }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ id: "example" }))
+      .mockResolvedValueOnce(Response.json({ id: "example" }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    const { signal } = new AbortController();
+    await createMenstrualPeriod({ start_date: "2026-01-02" }, signal);
+    await patchMenstrualPeriod("example", { start_date: "2026-01-01" }, signal);
+    await patchMenstrualPeriod("example", { actual_end_date: null }, signal);
+    await deleteMenstrualPeriod("example", signal);
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method, init.body && JSON.parse(init.body)])).toEqual([
+      ["/api/menstrual/periods", "POST", { start_date: "2026-01-02" }],
+      ["/api/menstrual/periods/example", "PATCH", { start_date: "2026-01-01" }],
+      ["/api/menstrual/periods/example", "PATCH", { actual_end_date: null }],
+      ["/api/menstrual/periods/example", "DELETE", undefined],
+    ]);
+  });
+
+  it.each([
+    [404, "period_not_found", "这次经期已不存在，正在更新记录。"],
+    [409, "duplicate_start_date", "这个开始日期已有经期记录。"],
+    [409, "daily_record_date_conflict", "调整后的范围会排除已有每日记录。请调整日期；每日记录已保留。"],
+    [422, "invalid_date_range", "日期范围无效，请重新选择。"],
+    [422, "actual_end_before_start", "结束日期不能早于开始日期。"],
+    [503, "main_migration_only", "服务正在维护，请稍后重试。"],
+  ])("maps structured write errors without exposing the payload", (status, code, message) => {
+    expect(menstrualWriteError(new ApiError("private content", status, { detail: { code } }))).toBe(message);
   });
 
   it("never uses a raw error payload as UI text", () => {

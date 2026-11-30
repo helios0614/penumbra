@@ -1,4 +1,4 @@
-import { ApiError, apiGet } from "@/lib/api";
+import { ApiError, apiGet, apiPost, apiRequest } from "@/lib/api";
 
 export interface Period {
   readonly id: string;
@@ -76,7 +76,18 @@ export interface MenstrualOverview {
   readonly period_end_prediction: PeriodEndPrediction | null;
 }
 
+export interface PeriodCreate {
+  readonly start_date: string;
+  readonly actual_end_date?: string;
+}
+
+export interface PeriodPatch {
+  readonly start_date?: string;
+  readonly actual_end_date?: string | null;
+}
+
 const base = "/api/menstrual";
+const periodPath = (id: string) => `${base}/periods/${encodeURIComponent(id)}`;
 
 export function getMenstrualPeriods(signal: AbortSignal) {
   return apiGet<readonly Period[]>(`${base}/periods`, { cache: "no-store", signal });
@@ -87,12 +98,42 @@ export function getMenstrualOverview(today: string, signal: AbortSignal) {
 }
 
 export function getMenstrualDays(periodId: string, signal: AbortSignal) {
-  return apiGet<readonly DailyRecord[]>(`${base}/periods/${encodeURIComponent(periodId)}/days`, { cache: "no-store", signal });
+  return apiGet<readonly DailyRecord[]>(`${periodPath(periodId)}/days`, { cache: "no-store", signal });
+}
+
+export function createMenstrualPeriod(body: PeriodCreate, signal: AbortSignal) {
+  return apiPost<Period>(`${base}/periods`, { ...body }, { cache: "no-store", signal });
+}
+
+export function patchMenstrualPeriod(id: string, body: PeriodPatch, signal: AbortSignal) {
+  return apiRequest<Period>(periodPath(id), { method: "PATCH", body: { ...body }, cache: "no-store", signal });
+}
+
+export function deleteMenstrualPeriod(id: string, signal: AbortSignal) {
+  return apiRequest<void>(periodPath(id), { method: "DELETE", cache: "no-store", signal });
+}
+
+export function menstrualErrorCode(error: ApiError): unknown {
+  return (error.data as { detail?: { code?: unknown } } | null)?.detail?.code;
+}
+
+export function menstrualWriteError(error: unknown): string {
+  if (error instanceof ApiError) {
+    const code = menstrualErrorCode(error);
+    if (code === "period_not_found") return "这次经期已不存在，正在更新记录。";
+    if (code === "duplicate_start_date") return "这个开始日期已有经期记录。";
+    if (code === "daily_record_date_conflict") return "调整后的范围会排除已有每日记录。请调整日期；每日记录已保留。";
+    if (code === "invalid_date_range") return "日期范围无效，请重新选择。";
+    if (code === "actual_end_before_start") return "结束日期不能早于开始日期。";
+    if (error.status === 503) return "服务正在维护，请稍后重试。";
+    if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") return "未收到操作结果，请核对最新记录后再试。";
+  }
+  return "经期记录操作失败，请重试。";
 }
 
 export function menstrualReadError(error: unknown): string {
   if (error instanceof ApiError) {
-    const code = (error.data as { detail?: { code?: unknown } } | null)?.detail?.code;
+    const code = menstrualErrorCode(error);
     if (code === "period_not_found") return "这条经期记录可能已变更，请重新打开经期日历。";
     if (code === "main_migration_only") return "服务正在维护，请稍后重试。";
     if (error.code === "NETWORK_ERROR") return "连接失败，请检查网络后重试。";

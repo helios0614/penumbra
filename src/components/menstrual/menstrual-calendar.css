@@ -26,3 +26,33 @@
   background-color: currentColor;
   pointer-events: none;
 }
+
+.menstrual-calendar .menstrual-draft-start {
+  background: linear-gradient(to right, transparent 50%, var(--color-primary-subtle) 50%);
+}
+
+.menstrual-calendar .menstrual-draft-end {
+  background: linear-gradient(to left, transparent 50%, var(--color-primary-subtle) 50%);
+}
+
+.menstrual-calendar .menstrual-draft-start.menstrual-draft-end {
+  background: transparent;
+}
+
+.menstrual-calendar .menstrual-draft-middle {
+  background: var(--color-primary-subtle);
+}
+
+.menstrual-calendar .menstrual-draft-middle > button[data-range-middle="true"] {
+  background: transparent;
+  color: var(--color-primary-ink);
+}
+
+.menstrual-calendar :is(.menstrual-draft-start, .menstrual-draft-end) > button {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.menstrual-calendar :is(.menstrual-draft-start, .menstrual-draft-end) > button::before {
+  border-color: currentColor;
+}

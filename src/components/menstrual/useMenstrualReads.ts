@@ -7,14 +7,16 @@ import {
 } from "@/domain/menstrual/menstrual-client";
 import { dateKey, periodsForDays } from "./menstrual-calendar";
 
-type Read<T> = { readonly data: T; readonly error?: never } | { readonly error: string; readonly data?: never };
+type Read<T> = { readonly data: T; readonly error?: never } | { readonly error: string; readonly data?: T };
 const emptyPeriods: readonly Period[] = [];
 
 export function useMenstrualReads(today: string, month: Date, selected: string) {
   const [periods, setPeriods] = useState<Read<readonly Period[]>>();
+  const [periodsRefreshing, setPeriodsRefreshing] = useState(false);
   const [overview, setOverview] = useState<Read<MenstrualOverview>>();
   const [days, setDays] = useState<ReadonlyMap<string, Read<readonly DailyRecord[]>>>(() => new Map());
   const [expired, setExpired] = useState(false);
+  const sessionExpired = useRef(false);
   const requests = useRef(new Map<string, AbortController>()).current;
 
   const cancel = useCallback((key: string) => {
@@ -27,6 +29,16 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     for (const key of requests.keys()) cancel(key);
   }, [cancel, requests]);
 
+  const expireSession = useCallback(() => {
+    sessionExpired.current = true;
+    cancelAll();
+    setPeriods(undefined);
+    setPeriodsRefreshing(false);
+    setOverview(undefined);
+    setDays(new Map());
+    setExpired(true);
+  }, [cancelAll]);
+
   const load = useCallback(<T,>(key: string, read: (signal: AbortSignal) => Promise<T>, settle: (result: Read<T>) => void) => {
     const controller = new AbortController();
     requests.set(key, controller);
@@ -36,16 +48,12 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     }, error => {
       if (requests.get(key) !== controller) return;
       if (error instanceof ApiError && error.status === 401) {
-        cancelAll();
-        setPeriods(undefined);
-        setOverview(undefined);
-        setDays(new Map());
-        setExpired(true);
+        expireSession();
       } else {
         settle({ error: menstrualReadError(error) });
       }
     });
-  }, [cancelAll, requests]);
+  }, [expireSession, requests]);
 
   useEffect(() => cancelAll, [cancelAll]);
 
@@ -56,8 +64,13 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     if (expired) return;
     // Keep request ownership until React has committed the result. A different
     // read can re-render the page before this result reaches state.
-    if (periods) requests.delete("periods");
-    else if (!requests.has("periods")) load("periods", getMenstrualPeriods, setPeriods);
+    if (periods && !periodsRefreshing) requests.delete("periods");
+    else if (!requests.has("periods")) {
+      load("periods", getMenstrualPeriods, result => {
+        setPeriods(current => result.error ? { error: result.error, data: current?.data } : result);
+        setPeriodsRefreshing(false);
+      });
+    }
     if (overview) requests.delete("overview");
     else if (!requests.has("overview")) load("overview", signal => getMenstrualOverview(today, signal), setOverview);
 
@@ -75,7 +88,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
         setDays(current => new Map(current).set(id, result));
       });
     }
-  }, [cancel, days, expired, load, monthStart, monthEnd, overview, periodData, periods, requests, selected, today]);
+  }, [cancel, days, expired, load, monthStart, monthEnd, overview, periodData, periods, periodsRefreshing, requests, selected, today]);
 
   function retryDays() {
     const needed = periodsForDays(periodData, monthStart, monthEnd, selected);
@@ -88,11 +101,44 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     });
   }
 
+  function refreshPeriods() {
+    cancel("periods");
+    setPeriods(current => current?.data ? { data: current.data } : undefined);
+    setPeriodsRefreshing(true);
+  }
+
+  function refreshAfterWrite(id?: string, confirmed?: Period, deleted = false) {
+    if (sessionExpired.current) return;
+    refreshPeriods();
+    cancel("overview");
+    setOverview(undefined);
+    if (!id) return;
+
+    cancel(`days:${id}`);
+    setDays(current => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
+    if (confirmed || deleted) {
+      setPeriods(current => {
+        const remaining = (current?.data ?? []).filter(period => period.id !== id);
+        if (confirmed) remaining.push(confirmed);
+        return { data: remaining.sort((a, b) => a.start_date.localeCompare(b.start_date)) };
+      });
+    }
+  }
+
   return {
-    periods, overview, days, expired,
-    retryPeriods: () => setPeriods(undefined),
-    retryOverview: () => setOverview(undefined),
+    periods, overview, days, expired, periodsRefreshing,
+    expireSession, sessionAvailable: () => !sessionExpired.current,
+    refreshAfterWrite,
+    retryPeriods: refreshPeriods,
+    retryOverview: () => { cancel("overview"); setOverview(undefined); },
     retryDays,
-    retrySession: () => setExpired(false),
+    retrySession: () => {
+      sessionExpired.current = false;
+      setExpired(false);
+    },
   };
 }
