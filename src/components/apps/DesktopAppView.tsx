@@ -3,6 +3,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import {
   ArrowLeft,
   CalendarDays,
+  Droplet,
   CheckCircle2,
   Clock3,
   CloudSun,
@@ -31,6 +32,9 @@ const QuickNoteView = lazy(() =>
 const DiaryView = lazy(() =>
   import("@/components/diary/DiaryView").then((module) => ({ default: module.DiaryView })),
 );
+const MenstrualView = lazy(() =>
+  import("@/components/menstrual/MenstrualView").then((module) => ({ default: module.MenstrualView })),
+);
 const ActivityView = lazy(() =>
   import("@/components/activity/ActivityView").then((module) => ({ default: module.ActivityView })),
 );
@@ -44,6 +48,7 @@ export type DesktopAppId =
   | "todo"
   | "notes"
   | "diary"
+  | "menstrual"
   | "clock"
   | "weather"
   | "music"
@@ -64,6 +69,7 @@ export const DESKTOP_APP_META: Record<DesktopAppId, DesktopAppMeta> = {
   todo: { name: "待办", description: "整理接下来要完成的事情", icon: CheckCircle2 },
   notes: { name: "笔记", description: "记录临时想法和重要内容", icon: StickyNote },
   diary: { name: "日记", description: "按日期翻阅留下来的日记", icon: BookOpen },
+  menstrual: { name: "经期日历", description: "查看经期记录与预计日期", icon: Droplet },
   clock: { name: "闹钟", description: "一次性提醒与定时唤醒", icon: Clock3 },
   weather: { name: "天气", description: "查看天气和未来预报", icon: CloudSun },
   music: { name: "音乐", description: "播放和管理音乐", icon: Music2 },
@@ -88,7 +94,7 @@ export function DesktopAppView({
   const Icon = app.icon;
   const viewportRef = useRef<HTMLElement>(null);
   const scheduleApp = appId === "calendar" || appId === "todo" || appId === "clock";
-  const ownHeader = scheduleApp || appId === "chat" || appId === "memory" || appId === "quick-notes" || appId === "activity" || appId === "location" || appId === "diary";
+  const ownHeader = scheduleApp || appId === "chat" || appId === "memory" || appId === "quick-notes" || appId === "activity" || appId === "location" || appId === "diary" || appId === "menstrual";
 
   return (
     <ToastProvider key={appId} viewportRef={viewportRef} mobileClearance={16}>
@@ -127,6 +133,7 @@ export function DesktopAppView({
           {appId === "memory" && <MemoryView onBack={onBack} />}
           {appId === "quick-notes" && <QuickNoteView onBack={onBack} />}
           {appId === "diary" && <DiaryView onBack={onBack} />}
+          {appId === "menstrual" && <MenstrualView onBack={onBack} />}
           {appId === "activity" && <ActivityView onBack={onBack} />}
           {appId === "location" && <LocationView onBack={onBack} />}
           {scheduleApp && <ScheduleView key={appId} kind={appId === "calendar" ? "reminder" : appId === "todo" ? "todo" : "alarm"} onBack={onBack} />}

@@ -18,6 +18,14 @@ describe.each([
     expect(getDesktopAppPath("diary", "editorial", base)).toBe(diary);
   });
 
+  it("round-trips the menstrual calendar in both desktop layouts", () => {
+    for (const layout of ["classic", "editorial"] as const) {
+      const path = `${layout === "classic" ? base : editorial + "/"}app/menstrual`;
+      expect(getDesktopAppPath("menstrual", layout, base)).toBe(path);
+      expect(getDesktopAppId(path, layout, base)).toBe("menstrual");
+    }
+  });
+
   it("restores app identity from direct, refreshed and trailing-slash paths", () => {
     expect(getAppPathname(home, base)).toBe("/");
     expect(getAppPathname(editorial, base)).toBe("/editorial");

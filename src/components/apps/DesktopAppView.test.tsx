@@ -39,6 +39,18 @@ describe("desktop memory route and navigation", () => {
     expect(html).not.toContain("页面还在搭建中");
     expect(html).not.toContain("desktop-app-mini-icon");
   });
+  it("adds the independent menstrual calendar to both desktop grids", () => {
+    expect(isDesktopAppId("menstrual")).toBe(true);
+    if (!isDesktopAppId("menstrual")) return;
+    expect(DESKTOP_APP_META["menstrual"].name).toBe("经期日历");
+    for (const Grid of [DesktopApps, EditorialQuickApps]) {
+      const html = renderToStaticMarkup(<Grid onLaunch={vi.fn()} onSettings={vi.fn()} />);
+      expect(html).toContain('aria-label="打开经期日历"');
+      expect(html.indexOf('aria-label="打开经期日历"')).toBeGreaterThan(html.indexOf('aria-label="打开日记"'));
+    }
+    expect(renderToStaticMarkup(<DesktopAppView appId="menstrual" onBack={vi.fn()} />)).not.toContain("页面还在搭建中");
+  });
+
   it("adds a separate Quick Note app and preserves ordinary notes", () => {
     expect(isDesktopAppId("quick-notes")).toBe(true);
     expect(DESKTOP_APP_META["quick-notes"].name).toBe("速记");

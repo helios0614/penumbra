@@ -2,6 +2,8 @@ import * as React from "react"
 import {
   DayPicker,
   getDefaultClassNames,
+  useDayPicker,
+  type Root,
   type DayButton,
   type Locale,
 } from "react-day-picker"
@@ -132,16 +134,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Root: ({ className, rootRef, ...props }) => {
-          return (
-            <div
-              data-slot="calendar"
-              ref={rootRef}
-              className={cn(className)}
-              {...props}
-            />
-          )
-        },
+        Root: CalendarRoot,
         Chevron: ({ className, orientation, ...props }) => {
           if (orientation === "left") {
             return (
@@ -159,9 +152,7 @@ function Calendar({
             <ChevronDownIcon className={cn("size-4", className)} {...props} />
           )
         },
-        DayButton: ({ ...props }) => (
-          <CalendarDayButton locale={locale} {...props} />
-        ),
+        DayButton: LocalizedDayButton,
         WeekNumber: ({ children, ...props }) => {
           return (
             <td {...props}>
@@ -176,6 +167,15 @@ function Calendar({
       {...props}
     />
   )
+}
+
+function CalendarRoot({ rootRef, ...props }: React.ComponentProps<typeof Root>) {
+  return <div ref={rootRef} data-slot="calendar" {...props} />
+}
+
+function LocalizedDayButton(props: React.ComponentProps<typeof DayButton>) {
+  const { dayPickerProps } = useDayPicker()
+  return <CalendarDayButton locale={dayPickerProps.locale} {...props} />
 }
 
 function CalendarDayButton({
@@ -194,6 +194,7 @@ function CalendarDayButton({
 
   return (
     <Button
+      ref={ref}
       variant="ghost"
       size="icon"
       data-day={day.date.toLocaleDateString(locale?.code)}
