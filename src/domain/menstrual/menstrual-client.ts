@@ -11,12 +11,19 @@ export interface Period {
   readonly updated_at: string;
 }
 
-export interface DailyRecord {
+export type DailyFlow = "spotting" | "light" | "medium" | "heavy";
+export type DailySymptom = "cramps" | "lower_back_pain" | "diarrhea" | "breast_tenderness" | "low_appetite"
+  | "headache" | "fatigue" | "mood_changes" | "other";
+
+export interface DailyPut {
+  readonly flow: DailyFlow | null;
+  readonly symptom_status: "unrecorded" | "none" | "recorded";
+  readonly symptoms: readonly DailySymptom[] | null;
+}
+
+export interface DailyRecord extends DailyPut {
   readonly period_id: string;
   readonly date: string;
-  readonly flow: "spotting" | "light" | "medium" | "heavy" | null;
-  readonly symptom_status: "unrecorded" | "none" | "recorded";
-  readonly symptoms: readonly string[] | null;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -101,6 +108,20 @@ export function getMenstrualDays(periodId: string, signal: AbortSignal) {
   return apiGet<readonly DailyRecord[]>(`${periodPath(periodId)}/days`, { cache: "no-store", signal });
 }
 
+export function putMenstrualDay(id: string, date: string, body: DailyPut, signal: AbortSignal) {
+  return apiRequest<DailyRecord>(`${periodPath(id)}/days/${encodeURIComponent(date)}`, {
+    method: "PUT", body: { ...body }, cache: "no-store", signal,
+  });
+}
+
+export async function deleteMenstrualDay(id: string, date: string, signal: AbortSignal) {
+  try {
+    await apiRequest<void>(`${periodPath(id)}/days/${encodeURIComponent(date)}`, { method: "DELETE", cache: "no-store", signal });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404 && menstrualErrorCode(error) === "daily_record_not_found")) throw error;
+  }
+}
+
 export function createMenstrualPeriod(body: PeriodCreate, signal: AbortSignal) {
   return apiPost<Period>(`${base}/periods`, { ...body }, { cache: "no-store", signal });
 }
@@ -129,6 +150,13 @@ export function menstrualWriteError(error: unknown): string {
     if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") return "未收到操作结果，请核对最新记录后再试。";
   }
   return "经期记录操作失败，请重试。";
+}
+
+export function menstrualDayWriteError(error: unknown): string {
+  if (error instanceof ApiError && menstrualErrorCode(error) === "daily_record_date_conflict") {
+    return "这一天已不在该次经期的范围内。请核对经期日期后再试。";
+  }
+  return menstrualWriteError(error);
 }
 
 export function menstrualReadError(error: unknown): string {

@@ -51,6 +51,11 @@ async function exercise(browser, origin) {
     await menu.getByRole('button', { name, exact: true }).click();
     await menu.waitFor({ state: 'hidden' });
   }
+  async function openBackfill() {
+    const backfill = button('补录完整经期');
+    if (!await backfill.isVisible()) await button('更多日期操作').click();
+    await backfill.click();
+  }
   const dayButton = date => page.locator(`td[data-day="${date}"]`).getByRole('button');
   const previous = () => button('上个月').click();
   const next = () => button('下个月').click();
@@ -179,7 +184,7 @@ async function exercise(browser, origin) {
     assert.equal((await signalWrite('PATCH', '保存范围')).status(), 200);
     write('PATCH', '/periods/' + old.id, { start_date: '2025-12-31', actual_end_date: '2026-01-02' });
 
-    await button('补录完整经期').click();
+    await openBackfill();
     await previous();
     await dayButton('2025-12-30').click();
     await next();
@@ -189,7 +194,7 @@ async function exercise(browser, origin) {
     write('POST', '/periods', { start_date: '2025-12-30', actual_end_date: '2026-01-01' });
 
     await dayButton('2026-01-06').click();
-    await button('补录完整经期').click();
+    await openBackfill();
     await page.waitForFunction(() => document.activeElement?.closest('td')?.dataset.day === '2026-01-06');
     await page.keyboard.press('Enter');
     await page.getByText('请在月历上选择结束日期。', { exact: true }).waitFor();
@@ -199,7 +204,7 @@ async function exercise(browser, origin) {
     write('POST', '/periods', { start_date: '2026-01-06', actual_end_date: '2026-01-06' });
 
     await dayButton('2026-01-07').click();
-    await button('补录完整经期').click();
+    await openBackfill();
     await dayButton('2026-01-06').click();
     await dayButton('2026-01-07').click();
     assert.equal((await signalWrite('POST', '保存范围')).status(), 409);

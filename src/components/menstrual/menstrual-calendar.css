@@ -75,8 +75,12 @@
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--color-primary);
   pointer-events: none;
+}
+
+.menstrual-calendar :is(.menstrual-draft-start, .menstrual-draft-end).menstrual-daily > button::after {
+  background: var(--color-primary-foreground);
 }
 
 .menstrual-calendar :is(.menstrual-draft-start, .menstrual-draft-middle, .menstrual-draft-end)::after {

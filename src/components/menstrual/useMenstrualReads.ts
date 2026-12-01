@@ -107,6 +107,30 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     setPeriodsRefreshing(true);
   }
 
+  function refreshDaysFor(id: string) {
+    cancel(`days:${id}`);
+    setDays(current => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
+  }
+
+  function applyDailyRecord(id: string, date: string, saved: DailyRecord | undefined) {
+    cancel(`days:${id}`);
+    setDays(current => {
+      const next = new Map(current);
+      const rows = current.get(id)?.data;
+      if (!rows) next.delete(id);
+      else {
+        const remaining = rows.filter(row => row.date !== date);
+        if (saved) remaining.push(saved);
+        next.set(id, { data: remaining });
+      }
+      return next;
+    });
+  }
+
   function refreshAfterWrite(id?: string, confirmed?: Period, deleted = false) {
     if (sessionExpired.current) return;
     refreshPeriods();
@@ -114,12 +138,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     setOverview(undefined);
     if (!id) return;
 
-    cancel(`days:${id}`);
-    setDays(current => {
-      const next = new Map(current);
-      next.delete(id);
-      return next;
-    });
+    refreshDaysFor(id);
     if (confirmed || deleted) {
       setPeriods(current => {
         const remaining = (current?.data ?? []).filter(period => period.id !== id);
@@ -132,7 +151,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
   return {
     periods, overview, days, expired, periodsRefreshing,
     expireSession, sessionAvailable: () => !sessionExpired.current,
-    refreshAfterWrite,
+    refreshAfterWrite, refreshDaysFor, applyDailyRecord,
     retryPeriods: refreshPeriods,
     retryOverview: () => { cancel("overview"); setOverview(undefined); },
     retryDays,

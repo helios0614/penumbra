@@ -127,8 +127,9 @@ async function checkConfirmed(browser, origin, directory, before) {
     await page.getByText('记下每次经期，慢慢了解自己的节奏。', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: '返回桌面', exact: true }).count(), 1);
     const adjust = await page.getByRole('button', { name: '调整经期范围', exact: true }).boundingBox();
-    const backfill = await page.getByRole('button', { name: '补录完整经期', exact: true }).boundingBox();
-    assert(adjust && backfill && Math.abs(adjust.y - backfill.y) < 1);
+    const daily = await page.getByRole('button', { name: '记录当天状态', exact: true }).boundingBox();
+    assert(adjust && daily && Math.abs(adjust.y - daily.y) < 1);
+    assert.equal(await page.getByRole('button', { name: '补录完整经期', exact: true }).count(), 0);
     await capture(page, directory, 'menstrual-confirmed-after-light-390');
     const fill = await pseudo(cell(page, start), '::before');
     assert.equal(fill.left, '2px');

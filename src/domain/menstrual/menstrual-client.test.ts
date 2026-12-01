@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
-import { createMenstrualPeriod, deleteMenstrualPeriod, patchMenstrualPeriod, menstrualWriteError, getMenstrualDays, getMenstrualOverview, getMenstrualPeriods, menstrualReadError } from "./menstrual-client";
+import {
+  createMenstrualPeriod, deleteMenstrualDay, deleteMenstrualPeriod, getMenstrualDays, getMenstrualOverview,
+  getMenstrualPeriods, menstrualDayWriteError, menstrualReadError, menstrualWriteError, patchMenstrualPeriod, putMenstrualDay,
+} from "./menstrual-client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,6 +40,31 @@ describe("menstrual read client", () => {
       ["/api/menstrual/periods/example", "PATCH", { actual_end_date: null }],
       ["/api/menstrual/periods/example", "DELETE", undefined],
     ]);
+  });
+
+  it("writes daily data to its period and date with explicit cleared fields and a bodyless delete", async () => {
+    const row = { period_id: "example", date: "2026-01-02", flow: null, symptom_status: "none", symptoms: null };
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(row))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    const { signal } = new AbortController();
+    const values = { flow: null, symptom_status: "none", symptoms: null } as const;
+    expect(await putMenstrualDay("example", "2026-01-02", values, signal)).toEqual(row);
+    await deleteMenstrualDay("example", "2026-01-02", signal);
+    const url = "/api/menstrual/periods/example/days/2026-01-02";
+    expect(fetch.mock.calls).toEqual([
+      [url, expect.objectContaining({
+        method: "PUT", cache: "no-store", credentials: "include", signal: expect.any(AbortSignal), body: JSON.stringify(values),
+      })],
+      [url, expect.objectContaining({ method: "DELETE", cache: "no-store", credentials: "include", signal: expect.any(AbortSignal) })],
+    ]);
+    expect(fetch.mock.calls[1][1].body).toBeUndefined();
+  });
+
+  it("explains a daily date conflict without disclosing the backend payload", () => {
+    const conflict = new ApiError("private data", 409, { detail: { code: "daily_record_date_conflict" } });
+    expect(menstrualDayWriteError(conflict)).toBe("这一天已不在该次经期的范围内。请核对经期日期后再试。");
   });
 
   it.each([

@@ -4,18 +4,25 @@ import { Button } from "@/components/ui/button";
 import type { DailyRecord, NextStartPrediction, Period } from "@/domain/menstrual/menstrual-client";
 import { calendarDate, shortDate, type MenstrualDay } from "./menstrual-calendar";
 
-const flowLabels = { spotting: "点滴", light: "少量", medium: "中等", heavy: "大量" };
-const symptomLabels: Readonly<Record<string, string>> = {
-  cramps: "腹痛 / 痛经",
-  lower_back_pain: "腰酸",
-  diarrhea: "腹泻",
-  breast_tenderness: "乳房胀痛",
-  low_appetite: "食欲不振",
-  headache: "头痛",
-  fatigue: "疲劳",
-  mood_changes: "情绪变化",
-  other: "其他",
-};
+import { flowLabels, symptomLabels } from "./menstrual-daily-options";
+
+export type EditMenstrualDay = (period: Period, daily: DailyRecord | undefined, trigger: HTMLButtonElement) => void;
+
+export function DailyRecordAction({ period, daily, busy, overlapLabel, onEdit }: {
+  readonly period: Period;
+  readonly daily: DailyRecord | undefined;
+  readonly busy: boolean;
+  readonly overlapLabel?: string;
+  readonly onEdit: EditMenstrualDay;
+}) {
+  const label = daily ? "编辑当天记录" : "记录当天状态";
+  return <Button variant={overlapLabel ? "ghost" : "soft-primary"} size="compact"
+    className={overlapLabel ? "px-2 text-primary-ink" : undefined}
+    aria-label={overlapLabel ? `${label}，${overlapLabel}开始` : undefined} aria-haspopup="dialog"
+    disabled={busy} onClick={event => onEdit(period, daily, event.currentTarget)}>
+    {overlapLabel ? daily ? "编辑记录" : "记录当天" : label}
+  </Button>;
+}
 
 function DailySummary({ daily }: { readonly daily: DailyRecord }) {
   const symptoms = daily.symptom_status === "recorded"
@@ -29,19 +36,21 @@ function DailySummary({ daily }: { readonly daily: DailyRecord }) {
   </div>;
 }
 
-export function MenstrualDateDetail({ date, today, day, next, empty, busy, onAdjust }: {
+export function MenstrualDateDetail({ date, today, day, next, empty, busy, canEditDaily, onEditDaily, onAdjust }: {
   readonly date: string;
   readonly today: string;
   readonly day: MenstrualDay;
   readonly next: NextStartPrediction | null;
   readonly empty: boolean;
   readonly busy: boolean;
+  readonly canEditDaily: (periodId: string) => boolean;
+  readonly onEditDaily: EditMenstrualDay;
   readonly onAdjust: (period: Period) => void;
 }) {
   const elapsed = next?.status === "past_center" || next?.status === "past_range";
   const overlap = day.records.length > 1;
   const estimates = day.endEstimates.filter(estimate => !day.records.some(record => record.period.id === estimate.period.id));
-  return <section className="mt-3 space-y-2 border-t border-border pt-3" aria-labelledby="menstrual-date-heading" aria-live="polite">
+  return <section className="mt-3 space-y-2 border-t border-border pt-3" aria-labelledby="menstrual-date-heading" aria-live="polite" data-toast-obstacle={day.records.length > 0 || undefined}>
     <h3 id="menstrual-date-heading" className="text-base font-semibold">
       <time dateTime={date}>{shortDate(date, today)} · {format(calendarDate(date), "EEEE", { locale: zhCN })}</time>
     </h3>
@@ -59,8 +68,11 @@ export function MenstrualDateDetail({ date, today, day, next, empty, busy, onAdj
             </p>}
             {daily && <DailySummary daily={daily} />}
           </div>
-          {overlap && <Button variant="ghost" size="compact" className="shrink-0 px-2 text-primary-ink" disabled={busy}
-            aria-label={`调整范围，${startLabel}开始`} onClick={() => onAdjust(period)}>调整范围</Button>}
+          {overlap && <div className="flex shrink-0 flex-col items-end">
+            {canEditDaily(period.id) && <DailyRecordAction period={period} daily={daily} busy={busy} overlapLabel={startLabel} onEdit={onEditDaily} />}
+            <Button variant="ghost" size="compact" className="px-2 text-muted-strong" disabled={busy}
+              aria-label={`调整范围，${startLabel}开始`} onClick={() => onAdjust(period)}>调整范围</Button>
+          </div>}
         </li>;
       })}
     </ul>}
