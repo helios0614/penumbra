@@ -1,3 +1,5 @@
+import { ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import type { MenstrualOverview, NextStartPrediction } from "@/domain/menstrual/menstrual-client";
 import { Loading, ReadError } from "./MenstrualReadFeedback";
@@ -45,21 +47,25 @@ function SampleCount({ label, count, unit }: { readonly label: string; readonly 
   </div>;
 }
 
-export function MenstrualStatistics({ overview, onRetry }: {
+export function MenstrualStatistics({ overview, onRetry, onOpenCycleDetail }: {
   readonly overview: MenstrualRead<MenstrualOverview> | undefined;
   readonly onRetry: () => void;
+  readonly onOpenCycleDetail: () => void;
 }) {
   return <PageScrollArea label="经期统计页面内容" topLabel="回到经期统计顶部" className="mt-3 sm:mt-4">
     <div className="mist-glass-strong mist-paper divide-y divide-border rounded-[24px] px-4 sm:px-5">
       {!overview && <div className="py-4"><Loading>正在读取经期统计</Loading></div>}
       {overview?.error && <div className="py-4"><ReadError title="经期统计读取失败" message={overview.error}
         retry={onRetry} label="重试经期统计" /></div>}
-      {overview?.data && <StatisticsContent overview={overview.data} />}
+      {overview?.data && <StatisticsContent overview={overview.data} onOpenCycleDetail={onOpenCycleDetail} />}
     </div>
   </PageScrollArea>;
 }
 
-function StatisticsContent({ overview }: { readonly overview: MenstrualOverview }) {
+function StatisticsContent({ overview, onOpenCycleDetail }: {
+  readonly overview: MenstrualOverview;
+  readonly onOpenCycleDetail: () => void;
+}) {
   const cycle = overview.cycle_statistics;
   const duration = overview.duration_statistics;
   return <>
@@ -82,11 +88,22 @@ function StatisticsContent({ overview }: { readonly overview: MenstrualOverview 
         <SampleCount label="实际结束样本" count={duration.actual_sample_count} unit="条" />
         <SampleCount label="预计结束样本" count={duration.estimated_sample_count} unit="条" />
       </dl>
-      {duration.estimated_sample_count > 0 && <p className="text-xs text-primary-ink">本次统计包含已保存的预计结束日期。</p>}
     </section>
 
     <section className="space-y-3 py-4" aria-labelledby="menstrual-recent-cycles">
-      <h2 id="menstrual-recent-cycles" className="text-sm font-semibold">最近的周期</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="menstrual-recent-cycles" className="text-sm font-semibold">最近的周期</h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="compact"
+          onClick={onOpenCycleDetail}
+          className="-mr-2 min-h-9 gap-0.5 px-2 text-xs font-medium text-primary-ink hover:bg-primary/10 hover:text-primary-ink active:bg-primary/15 dark:hover:bg-primary/15"
+        >
+          查看明细
+          <ChevronRight className="size-3.5" aria-hidden="true" />
+        </Button>
+      </div>
       {cycle.recent_cycle_lengths.length > 0 ? <ol className="flex flex-wrap gap-2" aria-label="最近周期天数">
         {cycle.recent_cycle_lengths.map((days, index) => <li key={index}
           className="rounded-lg bg-primary/10 px-2.5 py-1 text-sm tabular-nums text-primary-ink">{number.format(days)} 天</li>)}

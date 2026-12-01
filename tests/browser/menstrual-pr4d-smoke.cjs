@@ -269,7 +269,7 @@ async function exercise(browser, origin, width, directory) {
     await checkMetric(duration, '预计结束样本', '2 条');
     await checkMetric(duration, '持续时间中位数', '6 天');
     await checkMetric(duration, '平均持续时间', '5.33 天');
-    await shown(duration, '本次统计包含已保存的预计结束日期。');
+    assert.equal(await duration.getByText(/本次统计包含/).count(), 0);
     await fit(duration);
     await screenshot('statistics-dark');
     await switchAppearance('light');

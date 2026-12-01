@@ -10,6 +10,7 @@ import {
   type DailyPut, type DailyRecord, type MenstrualSettingsPatch, type Period,
 } from "@/domain/menstrual/menstrual-client";
 import { focusMenstrualCalendar, MenstrualCalendar } from "./MenstrualCalendar";
+import { MenstrualCycleDetail } from "./MenstrualCycleDetail";
 import { MenstrualDailySheet, type DailyEditorTarget } from "./MenstrualDailySheet";
 import { DailyRecordAction, MenstrualDateDetail, type EditMenstrualDay } from "./MenstrualDateDetail";
 import { MenstrualPageHeader, type MenstrualPage } from "./MenstrualPageHeader";
@@ -93,6 +94,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   function navigate(target: MenstrualPage) {
     if (write.current || draft || editingDay || target === page) return;
     if (target === "statistics" && reads.overview) reads.retryOverview();
+    if (target === "cycles" && reads.periods && !reads.periodsRefreshing) reads.retryPeriods();
     if (target === "settings") setSettingsRequested(true);
     setWriteError(null);
     setPage(target);
@@ -281,19 +283,17 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
           </section>
         </>}
       </PageScrollArea>
-      {!reads.expired && page === "statistics" && <MenstrualStatistics overview={reads.overview} onRetry={reads.retryOverview} />}
+      {!reads.expired && page === "statistics" && <MenstrualStatistics overview={reads.overview} onRetry={reads.retryOverview} onOpenCycleDetail={() => navigate("cycles")} />}
+      {!reads.expired && page === "cycles" && <MenstrualCycleDetail periods={reads.periods} onRetry={reads.retryPeriods} />}
       {!reads.expired && settingsRequested && <MenstrualSettingsView hidden={page !== "settings"} settings={reads.settings}
         busy={busy} error={page === "settings" ? writeError : null} onRetry={reads.retrySettings} onSave={saveSettings} />}
       {!reads.expired && editingDay && <MenstrualDailySheet target={editingDay} today={today} busy={busy}
         error={writeError} trigger={dailyTrigger} onClose={closeDaily} onSave={saveDaily} />}
       {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy} finalFocus={menuTrigger}
         error={writeError} onClose={() => { setDeleting(false); setWriteError(null); }}
-        onConfirm={() => {
-          void submit(signal => deleteMenstrualPeriod(deleteTarget.id, signal), "已删除经期", deleteTarget.id, () => {
-            setDeleting(false);
-            setDraft(null);
-          });
-        }} />}
+        onConfirm={() => void submit(signal => deleteMenstrualPeriod(deleteTarget.id, signal), "已删除经期", deleteTarget.id, () => {
+          setDeleting(false); setDraft(null);
+        })} />}
     </main>
   </TooltipProvider>;
 }

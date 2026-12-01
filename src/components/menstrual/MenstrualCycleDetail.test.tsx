@@ -1,0 +1,290 @@
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MenstrualOverview, Period } from "@/domain/menstrual/menstrual-client";
+import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/ui/selection-control";
+import { elements, find, hookSession } from "@/components/chat/test-utils/hook-session";
+import { MenstrualCycleDetail } from "./MenstrualCycleDetail";
+import { MenstrualPageHeader } from "./MenstrualPageHeader";
+import { MenstrualStatistics } from "./MenstrualStatistics";
+import { MenstrualView } from "./MenstrualView";
+
+vi.mock("react", async original => {
+  const actual = await original<typeof React>();
+  return {
+    ...actual,
+    ...Object.fromEntries(
+      ["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect", "useSyncExternalStore"].map(key => [
+        key,
+        vi.fn(actual[key as keyof typeof actual] as never),
+      ]),
+    ),
+  };
+});
+
+vi.mock("@/components/ui/toast", () => ({
+  useToast: () => ({ show: vi.fn(), clear: vi.fn(), dismiss: vi.fn() }),
+}));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function period(
+  id: string,
+  start_date: string,
+  actual_end_date: string | null = null,
+  estimated_end_date: string | null = null,
+): Period {
+  return {
+    id,
+    start_date,
+    actual_end_date,
+    estimated_end_date,
+    actual_end_date_source: actual_end_date ? "user" : null,
+    record_source: "manual",
+    created_at: "",
+    updated_at: "",
+  };
+}
+
+const sampleOverview: MenstrualOverview = {
+  as_of: "2026-11-18",
+  cycle_statistics: {
+    mean_days: 63,
+    median_days: 63,
+    min_days: 30,
+    max_days: 96,
+    period_count: 3,
+    complete_cycle_count: 2,
+    latest_start_date: "2026-11-04",
+    recent_cycle_lengths: [30, 96],
+    recent_statistics: { mean_days: 63, median_days: 63, min_days: 30, max_days: 96 },
+    sample_count: 2,
+  },
+  duration_statistics: {
+    mean_days: 5.33,
+    median_days: 6,
+    min_days: 4,
+    max_days: 6,
+    actual_sample_count: 1,
+    estimated_sample_count: 2,
+  },
+  next_start_prediction: {
+    anchor_date: "2026-11-04",
+    center_date: "2027-01-06",
+    cycle_days: 63,
+    source: "history",
+    algorithm: "median",
+    window: 6,
+    sample_count: 2,
+    limited_data: true,
+    range_start_date: null,
+    range_end_date: null,
+    range_kind: null,
+    status: "upcoming",
+    days_until_center: 49,
+    data_note: "limited_cycles",
+  },
+  period_end_prediction: null,
+};
+
+describe("MenstrualStatistics follow-up contract", () => {
+  it("omits the redundant estimated-end hint while keeping sample counts, recent cycle tags, and detail entry", () => {
+    const onOpenCycleDetail = vi.fn();
+    const html = renderToStaticMarkup(
+      <MenstrualStatistics overview={{ data: sampleOverview }} onRetry={vi.fn()} onOpenCycleDetail={onOpenCycleDetail} />,
+    );
+    expect(html).toContain("实际结束样本");
+    expect(html).toContain("预计结束样本");
+    expect(html).toContain("5.33");
+    expect(html).toContain("30 天");
+    expect(html).toContain("96 天");
+    expect(html).toContain("查看明细");
+    expect(html).not.toContain("本次统计包含已保存的预计结束日期");
+    expect(html).not.toContain("data-cycle-bar");
+  });
+});
+
+describe("MenstrualCycleDetail rendering and interactions", () => {
+  it("renders clean empty states for 0 and 1 period without blank charts", () => {
+    const empty0 = renderToStaticMarkup(<MenstrualCycleDetail periods={{ data: [] }} onRetry={vi.fn()} />);
+    expect(empty0).toContain("暂无完整周期记录");
+    expect(empty0).not.toContain("data-cycle-bar");
+    expect(empty0).not.toContain("按年份筛选周期");
+
+    const empty1 = renderToStaticMarkup(
+      <MenstrualCycleDetail periods={{ data: [period("p1", "2026-11-04")] }} onRetry={vi.fn()} />,
+    );
+    expect(empty1).toContain("暂无完整周期记录");
+    expect(empty1).toContain("目前有 1 条经期记录");
+    expect(empty1).not.toContain("data-cycle-bar");
+  });
+
+  it("renders reverse-chronological proportional bars, keeps long gaps, excludes latest open start, and avoids non-goal features", () => {
+    const periods = [
+      period("p1", "2025-11-07"),
+      period("p2", "2025-12-08"),
+      period("p3", "2026-01-12"),
+      period("p4", "2026-07-01"),
+      period("p5", "2026-11-04"),
+    ];
+    const html = renderToStaticMarkup(<MenstrualCycleDetail periods={{ data: periods }} onRetry={vi.fn()} />);
+    expect(html).toContain("2026 年");
+    expect(html).toContain("2025 年");
+    expect(html).toContain("7月1日 → 11月4日");
+    expect(html).toContain("1月12日 → 7月1日");
+    expect(html).toContain("12月8日 → 2026年1月12日");
+    expect(html).toContain("11月7日 → 12月8日");
+    expect(html.indexOf("7月1日 → 11月4日")).toBeLessThan(html.indexOf("1月12日 → 7月1日"));
+    expect(html.indexOf("1月12日 → 7月1日")).toBeLessThan(html.indexOf("12月8日 → 2026年1月12日"));
+    expect(html.indexOf("12月8日 → 2026年1月12日")).toBeLessThan(html.indexOf("11月7日 → 12月8日"));
+    expect(html).not.toContain("11月4日 →");
+    expect(html).not.toMatch(/提前|推迟|正常范围|当前周期|bg-pink|#[0-9a-f]{3,6}/i);
+    // Longest gap is 2026-01-12 -> 2026-07-01 = 170 days; 2025-11-07 -> 2025-12-08 = 31 days.
+    expect(html).toContain('data-cycle-days="170"');
+    expect(html).toContain('style="width:100%"');
+    expect(html).toContain(`style="width:${(31 / 170) * 100}%"`);
+  });
+
+  it("filters by year using a shared scale and recovers gracefully when a selected year becomes empty", () => {
+    let currentPeriods: readonly Period[] = [
+      period("p1", "2025-11-07"),
+      period("p2", "2025-12-08"),
+      period("p3", "2026-01-12"),
+      period("p4", "2026-04-18"),
+    ];
+    const onRetry = vi.fn();
+    const hooks = hookSession(() => {
+      const outer = MenstrualCycleDetail({ periods: { data: currentPeriods }, onRetry });
+      const content = elements(outer).find(node => typeof node.type === "function" && node.type.name === "CycleDetailContent")!;
+      return (content.type as (props: Record<string, unknown>) => React.ReactNode)(content.props);
+    });
+    try {
+      const initial = hooks.render();
+      const chips = elements(initial).filter(node => node.type === FilterChip);
+      expect(chips.map(chip => React.Children.toArray(chip.props.children as React.ReactNode).join(""))).toEqual([
+        "全部",
+        "2026 年",
+        "2025 年",
+      ]);
+
+      // Select 2025: scale must remain 96 (from 2026-01-12 -> 2026-04-18), NOT re-normalized to 35!
+      const chip2025 = chips.find(chip => React.Children.toArray(chip.props.children as React.ReactNode).join("") === "2025 年")!;
+      (chip2025.props.onClick as () => void)();
+      const filtered = hooks.render();
+      const rows = elements(filtered).filter(node => node.type === "li");
+      expect(rows.map(row => row.props["data-cycle-key"])).toEqual([
+        "2025-12-08_2026-01-12",
+        "2025-11-07_2025-12-08",
+      ]);
+      const bars = elements(filtered).filter(node => node.props["data-cycle-bar"] === "true");
+      expect((bars[0].props.style as { width: string }).width).toBe(`${(35 / 96) * 100}%`);
+      expect((bars[1].props.style as { width: string }).width).toBe(`${(31 / 96) * 100}%`);
+
+      // Simulate backend refresh removing 2025 records while 2025 is still selected.
+      currentPeriods = [period("p3", "2026-01-12"), period("p4", "2026-04-18")];
+      const emptyFiltered = hooks.render();
+      const emptyHtml = renderToStaticMarkup(<>{emptyFiltered}</>);
+      expect(emptyHtml).toContain("2025 年暂无完整周期记录。");
+      const showAll = find(emptyFiltered, Button, props => React.Children.toArray(props.children as React.ReactNode).includes("查看全部记录"));
+      (showAll.props.onClick as () => void)();
+      const recovered = hooks.render();
+      expect(elements(recovered).filter(node => node.type === "li")).toHaveLength(1);
+    } finally {
+      hooks.dispose();
+    }
+  });
+});
+
+describe("MenstrualView cycle detail navigation, refresh, and auth", () => {
+  it("opens cycle detail from statistics, refreshes periods on entry, returns to statistics, and clears data on 401", async () => {
+    let periodList: Period[] = [
+      period("p1", "2026-07-01"),
+      period("p2", "2026-07-31"),
+    ];
+    let rejectWith401 = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (rejectWith401) {
+        return new Response(JSON.stringify({ detail: "unauthorized" }), { status: 401 });
+      }
+      if (url.endsWith("/api/menstrual/periods")) return Response.json(periodList);
+      if (url.includes("/api/menstrual/overview")) return Response.json(sampleOverview);
+      if (url.includes("/days")) return Response.json([]);
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const hooks = hookSession(() => MenstrualView({ onBack: vi.fn() }));
+    try {
+      hooks.render();
+      hooks.commit();
+      let tree = hooks.render();
+      await vi.waitFor(() => {
+        tree = hooks.render();
+        hooks.commit();
+        expect(find(tree, MenstrualPageHeader)).toBeDefined();
+        expect(fetchMock).toHaveBeenCalledWith("/api/menstrual/periods", expect.objectContaining({ cache: "no-store", credentials: "include" }));
+      });
+      // Navigate calendar -> statistics and wait for overview + periods reads to commit.
+      find(tree, MenstrualPageHeader).props.onNavigate("statistics");
+      await vi.waitFor(() => {
+        tree = hooks.render();
+        hooks.commit();
+        const statsNode = find(tree, MenstrualStatistics);
+        expect(statsNode.props.overview?.data?.cycle_statistics.complete_cycle_count).toBe(2);
+      });
+
+      const stats = find(tree, MenstrualStatistics);
+      expect(find(tree, MenstrualPageHeader).props.page).toBe("statistics");
+
+      // Backend adds a new period before user enters cycle detail.
+      periodList = [...periodList, period("p3", "2026-11-04")];
+      const periodCallsBefore = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/menstrual/periods")).length;
+
+      stats.props.onOpenCycleDetail();
+      await vi.waitFor(() => {
+        tree = hooks.render();
+        hooks.commit();
+        const periodCallsAfter = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/api/menstrual/periods")).length;
+        expect(periodCallsAfter).toBe(periodCallsBefore + 1);
+      });
+      await vi.waitFor(() => {
+        tree = hooks.render();
+        hooks.commit();
+        const detail = find(tree, MenstrualCycleDetail);
+        expect(detail.props.periods?.data?.map(item => item.start_date)).toEqual(["2026-07-01", "2026-07-31", "2026-11-04"]);
+      });
+
+      const headerCycles = find(tree, MenstrualPageHeader);
+      expect(headerCycles.props.page).toBe("cycles");
+
+      // Header back from cycles returns to statistics, not calendar.
+      const renderedHeader = MenstrualPageHeader(headerCycles.props);
+      const backTrigger = elements(renderedHeader.props.actions as React.ReactNode).find(
+        node => React.isValidElement<Record<string, unknown>>(node.props.render) && node.props.render.props["aria-label"] === "返回经期统计",
+      )!;
+      const backButton = backTrigger.props.render as React.ReactElement<{ onClick?: () => void }>;
+      backButton.props.onClick!();
+      tree = hooks.render();
+      hooks.commit();
+      expect(find(tree, MenstrualPageHeader).props.page).toBe("statistics");
+
+      // Re-enter cycles with expired session (401): detail unmounts and login-expired UI takes over.
+      rejectWith401 = true;
+      find(tree, MenstrualStatistics).props.onOpenCycleDetail();
+      tree = hooks.render();
+      hooks.commit();
+      await vi.waitFor(() => {
+        tree = hooks.render();
+        expect(find(tree, MenstrualPageHeader).props.loginExpired).toBe(true);
+      });
+      expect(elements(tree).some(node => node.type === MenstrualCycleDetail)).toBe(false);
+    } finally {
+      hooks.dispose();
+    }
+  });
+});
