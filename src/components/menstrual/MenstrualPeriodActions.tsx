@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { format } from "date-fns";
 import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,56 +9,84 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Period } from "@/domain/menstrual/menstrual-client";
+import { cn } from "@/lib/utils";
 import { calendarDate, shortDate } from "./menstrual-calendar";
+import type { DeleteMenstrualPeriod } from "./MenstrualDateDetail";
 import { isInvertedRange, rangeWrite, type PeriodDraft, type RangeEndpoint } from "./menstrual-period-edit";
 
 function fullDate(date: string) {
   return format(calendarDate(date), "yyyy年M月d日");
 }
 
-export function PeriodActions({ singlePeriod, dailyAction, candidates, canStart, canBackfill, busy, onAdjust, onStart, onBackfill, onEnd }: {
+export function PeriodActions({
+  singlePeriod, dailyAction, hasDivider = false, candidates, canStart, canBackfill, busy, deleting = false,
+  onAdjust, onDelete, onStart, onBackfill, onEnd,
+}: {
   readonly singlePeriod?: Period;
   readonly dailyAction?: ReactNode;
+  readonly hasDivider?: boolean;
   readonly candidates: readonly Period[];
   readonly canStart: boolean;
   readonly canBackfill: boolean;
   readonly busy: boolean;
+  readonly deleting?: boolean;
   readonly onAdjust: (period: Period) => void;
+  readonly onDelete: DeleteMenstrualPeriod;
   readonly onStart: () => void;
   readonly onBackfill: () => void;
   readonly onEnd: (period: Period) => Promise<boolean>;
 }) {
   const [choosing, setChoosing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const onlyCandidate = candidates.length === 1 ? candidates[0] : undefined;
+  const backfillOnly = !singlePeriod && !canStart && candidates.length === 0 && canBackfill;
+  const hasMenu = Boolean(singlePeriod || (canBackfill && !backfillOnly));
   if (!singlePeriod && !canStart && !canBackfill && !candidates.length) return null;
+
   function end() {
     if (onlyCandidate) void onEnd(onlyCandidate);
     else setChoosing(current => !current);
   }
-  return <div className="space-y-2 pt-2" data-toast-obstacle="true">
+  function runMenuAction(action: () => void) {
+    setMenuOpen(false);
+    action();
+  }
+  const menuLabel = singlePeriod ? "更多经期操作" : "更多日期操作";
+
+  return <div className={cn("space-y-2", hasDivider || backfillOnly ? "mt-3 border-t border-border/70 pt-2.5" : "pt-3")} data-toast-obstacle="true">
     <div className="flex flex-wrap items-center gap-2">
       {dailyAction}
-      {singlePeriod && <Button variant={dailyAction ? "ghost" : "soft-primary"} size="compact"
-        className={dailyAction ? "px-2 text-primary-ink" : undefined}
-        disabled={busy} onClick={() => onAdjust(singlePeriod)}>调整经期范围</Button>}
-      {canStart && <Button size="compact" disabled={busy} onClick={onStart}>月经来了</Button>}
+      {canStart && <Button size="compact" className="min-h-9 px-3.5" disabled={busy} onClick={onStart}>月经来了</Button>}
       {candidates.length > 0 && <>
-        <Button variant={dailyAction ? "ghost" : "soft-primary"} size="compact" disabled={busy} onClick={end}
+        <Button variant={dailyAction ? "outline" : "soft-primary"} size="compact" className="min-h-9 px-3.5"
+          disabled={busy} onClick={end}
           aria-describedby={onlyCandidate ? "menstrual-end-candidate" : undefined}
           aria-expanded={onlyCandidate ? undefined : choosing}
           aria-controls={choosing && !onlyCandidate ? "menstrual-end-candidates" : undefined}>月经结束了</Button>
         {onlyCandidate && <span id="menstrual-end-candidate" className="text-xs text-muted-strong">始于 {fullDate(onlyCandidate.start_date)}</span>}
       </>}
-      {canBackfill && (singlePeriod ? <Popover>
+      {backfillOnly && <Button type="button" variant="ghost" size="compact"
+        className="-ml-2 min-h-9 px-2 text-xs text-muted-strong hover:text-foreground" disabled={busy} onClick={onBackfill}>
+        补录完整经期
+      </Button>}
+      {hasMenu && <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <Tooltip>
-          <TooltipTrigger render={<PopoverTrigger render={<Button variant="ghost" size="compact" className="ml-auto size-9 px-0"
-            aria-label="更多日期操作" disabled={busy} />} />}><MoreHorizontal aria-hidden="true" /></TooltipTrigger>
-          <TooltipContent>更多日期操作</TooltipContent>
+          <TooltipTrigger render={<PopoverTrigger render={<Button ref={moreRef} type="button" variant="ghost" size="compact"
+            className="ml-auto size-9 rounded-xl px-0 text-muted-strong hover:text-foreground"
+            aria-label={menuLabel} disabled={busy} />} />}><MoreHorizontal aria-hidden="true" /></TooltipTrigger>
+          <TooltipContent>{menuLabel}</TooltipContent>
         </Tooltip>
-        <PopoverContent align="end" side="top" className="w-auto p-1.5" aria-label="更多日期操作">
-          <Button variant="ghost" size="compact" onClick={onBackfill}>补录完整经期</Button>
+        <PopoverContent align="end" side="top" className="w-40 gap-1 p-1.5" aria-label={menuLabel}
+          finalFocus={deleting ? false : moreRef}>
+          {singlePeriod && <Button type="button" variant="ghost" size="compact" className="justify-start"
+            onClick={() => runMenuAction(() => onAdjust(singlePeriod))}>调整经期范围</Button>}
+          {canBackfill && <Button type="button" variant="ghost" size="compact" className="justify-start"
+            onClick={() => runMenuAction(onBackfill)}>补录完整经期</Button>}
+          {singlePeriod && <Button type="button" variant="ghost" size="compact" className="justify-start text-destructive"
+            onClick={() => runMenuAction(() => onDelete(singlePeriod, moreRef.current))}>删除经期</Button>}
         </PopoverContent>
-      </Popover> : <Button variant="ghost" size="compact" className="text-muted-strong" disabled={busy} onClick={onBackfill}>补录完整经期</Button>)}
+      </Popover>}
     </div>
     {choosing && candidates.length > 1 && <div id="menstrual-end-candidates" className="space-y-1 border-t border-border pt-2">
       <p className="text-sm font-medium">请选择要结束的经期</p>

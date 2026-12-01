@@ -12,7 +12,7 @@ import {
 import { focusMenstrualCalendar, MenstrualCalendar } from "./MenstrualCalendar";
 import { MenstrualCycleDetail } from "./MenstrualCycleDetail";
 import { MenstrualDailySheet, type DailyEditorTarget } from "./MenstrualDailySheet";
-import { DailyRecordAction, MenstrualDateDetail, type EditMenstrualDay } from "./MenstrualDateDetail";
+import { DailyRecordAction, hasDailySummary, MenstrualDateDetail, type DeleteMenstrualPeriod, type EditMenstrualDay } from "./MenstrualDateDetail";
 import { MenstrualPageHeader, type MenstrualPage } from "./MenstrualPageHeader";
 import { Loading, ReadError } from "./MenstrualReadFeedback";
 import { MenstrualSettingsView } from "./MenstrualSettingsView";
@@ -34,13 +34,14 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const [draft, setDraft] = useState<PeriodDraft | null>(null);
   const [editingDay, setEditingDay] = useState<DailyEditorTarget | null>(null);
   const dailyTrigger = useRef<HTMLButtonElement>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Pick<Period, "id" | "start_date"> | null>(null);
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string | null>(null);
   const write = useRef<AbortController | null>(null);
   const beforeEdit = useRef(month);
   const calendarGrid = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
   const toast = useToast("menstrual");
   const reads = useMenstrualReads(today, month, selected, settingsRequested);
 
@@ -54,11 +55,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
     const request = write.current;
     write.current = null;
     request?.abort();
-    setDraft(null);
-    setEditingDay(null);
-    setDeleting(false);
-    setWriteError(null);
-    setBusy(false);
+    setDraft(null); setEditingDay(null); setDeleteTarget(null); setWriteError(null); setBusy(false);
   }, [reads.expired]);
 
   async function runWrite<T>(
@@ -122,7 +119,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
         if (error.status === 404 && menstrualErrorCode(error) === "period_not_found") {
           reads.refreshAfterWrite(id, undefined, true);
           setDraft(null);
-          setDeleting(false);
+          setDeleteTarget(null);
         }
         if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") reads.refreshAfterWrite(id);
       }
@@ -219,8 +216,6 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const needed = periodsForDays(periods, dateKey(startOfMonth(month)), dateKey(endOfMonth(month)), selected);
   const failure = needed.map(({ id }) => reads.days.get(id)?.error).find(Boolean);
   const pending = needed.some(({ id }) => !reads.days.has(id));
-  const selectedIsKnown = Boolean(reads.periods?.data) && needed.every(period =>
-    !mayHaveDailyRecord(period, selected) || Boolean(reads.days.get(period.id)?.data));
 
   const selectedDay = describeDay(selected);
   const singleRecord = selectedDay.records.length === 1 ? selectedDay.records[0] : undefined;
@@ -231,13 +226,15 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
     setEditingDay({ id: period.id, date: selected, initial,
       startLabel: singleRecord ? undefined : shortDate(period.start_date, selected) });
   };
-  const deleteTarget = deleting ? draft?.original : null;
+  const openDelete: DeleteMenstrualPeriod = (period, trigger) => {
+    deleteTrigger.current = trigger; setWriteError(null); setDeleteTarget(period);
+  };
   const canBackfill = Boolean(reads.periods?.data) && !periods.some(period => period.start_date === selected);
 
   return <TooltipProvider>
     <main className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
       aria-labelledby="menstrual-title">
-      <MenstrualPageHeader page={page} disabled={busy || Boolean(draft || editingDay)} loginExpired={reads.expired}
+      <MenstrualPageHeader page={page} disabled={busy || Boolean(draft || editingDay || deleteTarget)} loginExpired={reads.expired}
         onNavigate={navigate} onBack={onBack} />
       <PageScrollArea label="经期日历页面内容" topLabel="回到经期日历顶部" hidden={page !== "calendar" && !reads.expired}
         className="mt-3 sm:mt-4" contentClassName="space-y-3 sm:space-y-4">
@@ -253,19 +250,19 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
           <section className="mist-glass-strong mist-paper rounded-[24px] px-3 py-3 sm:px-5" aria-label="月历与日期详情">
             <MenstrualCalendar gridRef={calendarGrid} today={today} month={month} selected={selected} draft={draft} busy={busy}
               onMonthChange={setMonth} onSelect={selectDate} describeDay={describeDay} />
-            {draft ? <PeriodRangeControls draft={draft} today={today} busy={busy} deleting={deleting} menuTrigger={menuTrigger}
+            {draft ? <PeriodRangeControls draft={draft} today={today} busy={busy} deleting={Boolean(deleteTarget)} menuTrigger={menuTrigger}
               onEndpoint={selectEndpoint}
               onClearEnd={() => { setDraft(clearDraftEnd(draft)); setWriteError(null); }}
               onRestoreEnd={() => { setDraft(restoreDraftEnd(draft)); setWriteError(null); }}
               onSave={saveRange} onCancel={() => { setDraft(null); setMonth(beforeEdit.current); setWriteError(null); }}
-              onDelete={() => { setDeleting(true); setWriteError(null); }} /> : <div className="px-1">
-              <MenstrualDateDetail date={selected} today={today} day={selectedDay} next={next} empty={selectedIsKnown} busy={busy}
-                canEditDaily={canEditDaily} onEditDaily={openDaily} onAdjust={openDraft} />
-              <PeriodActions key={selected} singlePeriod={singleRecord?.period}
+              onDelete={() => { if (draft.original) { deleteTrigger.current = menuTrigger.current; setDeleteTarget(draft.original); setWriteError(null); } }} /> : <div className="px-1">
+              <MenstrualDateDetail date={selected} today={today} day={selectedDay} next={next} busy={busy}
+                deleting={Boolean(deleteTarget)} canEditDaily={canEditDaily} onEditDaily={openDaily} onAdjust={openDraft} onDelete={openDelete} />
+              <PeriodActions key={selected} singlePeriod={singleRecord?.period} hasDivider={hasDailySummary(singleRecord?.daily)}
                 dailyAction={singleRecord && canEditDaily(singleRecord.period.id) && <DailyRecordAction period={singleRecord.period}
                   daily={singleRecord.daily} busy={busy} onEdit={openDaily} />}
-                onAdjust={openDraft} candidates={endCandidates(periods, selected)} canBackfill={canBackfill}
-                canStart={canBackfill && !selectedDay.records.length} busy={busy}
+                onAdjust={openDraft} onDelete={openDelete} candidates={endCandidates(periods, selected)} canBackfill={canBackfill}
+                canStart={canBackfill && !selectedDay.records.length} busy={busy} deleting={Boolean(deleteTarget)}
                 onStart={() => void submit(signal => createMenstrualPeriod({ start_date: selected }, signal), "已记录经期开始")}
                 onBackfill={() => openDraft()}
                 onEnd={period => submit(signal => patchMenstrualPeriod(period.id, { actual_end_date: selected }, signal), "已记录实际结束日", period.id)} />
@@ -273,7 +270,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
             <div className="px-1">
               <div className="empty:hidden mt-2 space-y-1.5">
                 {busy && page === "calendar" && !draft && !editingDay && <Loading>正在提交经期记录</Loading>}
-                {writeError && page === "calendar" && !deleting && !editingDay && <p className="text-sm text-destructive" role="alert">{writeError}</p>}
+                {writeError && page === "calendar" && !deleteTarget && !editingDay && <p className="text-sm text-destructive" role="alert">{writeError}</p>}
                 {(!reads.periods || reads.periodsRefreshing) && <Loading>正在读取经期记录</Loading>}
                 {reads.periods?.error && <ReadError title="经期读取失败" message={reads.periods.error} retry={reads.retryPeriods} label="重试经期记录" />}
                 {failure && <ReadError title="部分每日记录读取失败" message={failure} retry={reads.retryDays} label="重试每日明细" />}
@@ -289,10 +286,10 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
         busy={busy} error={page === "settings" ? writeError : null} onRetry={reads.retrySettings} onSave={saveSettings} />}
       {!reads.expired && editingDay && <MenstrualDailySheet target={editingDay} today={today} busy={busy}
         error={writeError} trigger={dailyTrigger} onClose={closeDaily} onSave={saveDaily} />}
-      {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy} finalFocus={menuTrigger}
-        error={writeError} onClose={() => { setDeleting(false); setWriteError(null); }}
+      {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy} finalFocus={deleteTrigger}
+        error={writeError} onClose={() => { setDeleteTarget(null); setWriteError(null); }}
         onConfirm={() => void submit(signal => deleteMenstrualPeriod(deleteTarget.id, signal), "已删除经期", deleteTarget.id, () => {
-          setDeleting(false); setDraft(null);
+          setDeleteTarget(null); if (draft?.original?.id === deleteTarget.id) setDraft(null);
         })} />}
     </main>
   </TooltipProvider>;

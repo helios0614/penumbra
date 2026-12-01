@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ArrowLeft, ChartNoAxesColumnIncreasing, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumnIncreasing, Settings, X } from "lucide-react";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -44,7 +44,7 @@ export function MenstrualPageHeader({ page, disabled, loginExpired, onNavigate, 
       )}
       {(page === "statistics" || page === "settings") && action("返回经期日历", ArrowLeft, () => onNavigate("calendar"), disabled)}
       {!loginExpired && page !== "statistics" && page !== "cycles" && action("经期统计", ChartNoAxesColumnIncreasing, () => onNavigate("statistics"), disabled)}
-      {!loginExpired && page !== "settings" && page !== "cycles" && action("经期设置", SlidersHorizontal, () => onNavigate("settings"), disabled)}
+      {!loginExpired && page !== "settings" && page !== "cycles" && action("经期设置", Settings, () => onNavigate("settings"), disabled)}
       {page === "calendar" && action("返回桌面", X, onBack)}
     </>} />;
 }
