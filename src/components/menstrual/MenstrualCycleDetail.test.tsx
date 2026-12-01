@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MenstrualOverview, Period } from "@/domain/menstrual/menstrual-client";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterChip } from "@/components/ui/selection-control";
 import { elements, find, hookSession } from "@/components/chat/test-utils/hook-session";
 import { MenstrualCycleDetail } from "./MenstrualCycleDetail";
@@ -170,6 +171,7 @@ describe("MenstrualCycleDetail rendering and interactions", () => {
         "2026 年",
         "2025 年",
       ]);
+      expect(elements(initial).some(node => node.type === Popover)).toBe(false);
 
       // Select 2025: scale must remain 96 (from 2026-01-12 -> 2026-04-18), NOT re-normalized to 35!
       const chip2025 = chips.find(chip => React.Children.toArray(chip.props.children as React.ReactNode).join("") === "2025 年")!;
@@ -193,6 +195,117 @@ describe("MenstrualCycleDetail rendering and interactions", () => {
       (showAll.props.onClick as () => void)();
       const recovered = hooks.render();
       expect(elements(recovered).filter(node => node.type === "li")).toHaveLength(1);
+    } finally {
+      hooks.dispose();
+    }
+  });
+
+  it("shows All plus the two most recent years inline and puts older years into a More dropdown", () => {
+    let currentPeriods: readonly Period[] = [
+      period("p1", "2023-10-01"),
+      period("p2", "2023-11-01"),
+      period("p3", "2024-02-01"),
+      period("p4", "2024-03-02"),
+      period("p5", "2025-11-07"),
+      period("p6", "2025-12-08"),
+      period("p7", "2026-01-12"),
+      period("p8", "2026-04-18"),
+    ];
+    const onRetry = vi.fn();
+
+    const ssrHtml = renderToStaticMarkup(<MenstrualCycleDetail periods={{ data: currentPeriods }} onRetry={onRetry} />);
+    expect(ssrHtml).toContain("全部");
+    expect(ssrHtml).toContain("2026 年");
+    expect(ssrHtml).toContain("2025 年");
+    expect(ssrHtml).toContain("更多");
+    expect(ssrHtml.match(/data-slot="popover-trigger"/g)).toHaveLength(1);
+    expect(ssrHtml).not.toMatch(/#[0-9a-f]{3,6}/i);
+
+    const hooks = hookSession(() => {
+      const outer = MenstrualCycleDetail({ periods: { data: currentPeriods }, onRetry });
+      const content = elements(outer).find(node => typeof node.type === "function" && node.type.name === "CycleDetailContent")!;
+      return (content.type as (props: Record<string, unknown>) => React.ReactNode)(content.props);
+    });
+    const textOf = (node: React.ReactNode) => renderToStaticMarkup(<>{node}</>).replace(/<[^>]*>/g, "").trim();
+    try {
+      const initial = hooks.render();
+      const inlineChips = elements(initial).filter(node => node.type === FilterChip);
+      expect(inlineChips.map(chip => textOf(chip.props.children as React.ReactNode))).toEqual([
+        "全部",
+        "2026 年",
+        "2025 年",
+      ]);
+
+      const popover = find(initial, Popover);
+      expect(popover.props.open).toBe(false);
+      const trigger = find(initial, PopoverTrigger);
+      expect(trigger.props["aria-haspopup"]).toBe("menu");
+      expect(textOf(trigger.props.children as React.ReactNode)).toBe("更多");
+      const triggerChip = trigger.props.render as React.ReactElement<React.ComponentProps<typeof FilterChip>>;
+      expect(triggerChip.type).toBe(FilterChip);
+      expect(triggerChip.props.selected).toBe(false);
+
+      const menuButtons = elements(find(initial, PopoverContent).props.children as React.ReactNode).filter(
+        node => node.type === Button && node.props.role === "menuitemradio",
+      );
+      expect(menuButtons.map(item => textOf(item.props.children as React.ReactNode))).toEqual([
+        "2024 年",
+        "2023 年",
+      ]);
+      expect(menuButtons.every(item => item.props["aria-checked"] === false)).toBe(true);
+
+      // Open dropdown and select 2024 年.
+      popover.props.onOpenChange?.(true, {} as never);
+      expect(find(hooks.render(), Popover).props.open).toBe(true);
+
+      const option2024 = menuButtons[0];
+      (option2024.props.onClick as () => void)();
+      const selected2024 = hooks.render();
+      expect(find(selected2024, Popover).props.open).toBe(false);
+
+      const activeTrigger = find(selected2024, PopoverTrigger);
+      expect(textOf(activeTrigger.props.children as React.ReactNode)).toBe("2024 年");
+      expect((activeTrigger.props.render as React.ReactElement<React.ComponentProps<typeof FilterChip>>).props.selected).toBe(true);
+
+      const checked2024 = elements(find(selected2024, PopoverContent).props.children as React.ReactNode).filter(
+        node => node.type === Button && node.props.role === "menuitemradio",
+      );
+      expect(checked2024[0].props["aria-checked"]).toBe(true);
+      expect(checked2024[1].props["aria-checked"]).toBe(false);
+
+      const rows = elements(selected2024).filter(node => node.type === "li");
+      expect(rows.map(row => row.props["data-cycle-key"])).toEqual([
+        "2024-03-02_2025-11-07",
+        "2024-02-01_2024-03-02",
+      ]);
+      // Shared scale uses max cycle days across all years (2024-03-02 -> 2025-11-07 = 615 days).
+      const bars = elements(selected2024).filter(node => node.props["data-cycle-bar"] === "true");
+      expect((bars[0].props.style as { width: string }).width).toBe("100%");
+      expect((bars[1].props.style as { width: string }).width).toBe(`${(30 / 615) * 100}%`);
+
+      // Switching back to 全部 resets the More trigger to unselected "更多".
+      const allChip = elements(selected2024).filter(node => node.type === FilterChip)[0];
+      (allChip.props.onClick as () => void)();
+      const backToAll = hooks.render();
+      const resetTrigger = find(backToAll, PopoverTrigger);
+      expect(textOf(resetTrigger.props.children as React.ReactNode)).toBe("更多");
+      expect((resetTrigger.props.render as React.ReactElement<React.ComponentProps<typeof FilterChip>>).props.selected).toBe(false);
+
+      // Re-select 2024 年, then simulate backend refresh removing older years so overflow becomes empty.
+      const reOption2024 = elements(find(backToAll, PopoverContent).props.children as React.ReactNode).filter(
+        node => node.type === Button && node.props.role === "menuitemradio",
+      )[0];
+      (reOption2024.props.onClick as () => void)();
+      hooks.render();
+      currentPeriods = [
+        period("p5", "2025-11-07"),
+        period("p6", "2025-12-08"),
+        period("p7", "2026-01-12"),
+        period("p8", "2026-04-18"),
+      ];
+      const emptied = hooks.render();
+      expect(elements(emptied).some(node => node.type === Popover)).toBe(false);
+      expect(renderToStaticMarkup(<>{emptied}</>)).toContain("2024 年暂无完整周期记录。");
     } finally {
       hooks.dispose();
     }

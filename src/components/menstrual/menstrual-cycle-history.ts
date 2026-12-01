@@ -15,6 +15,13 @@ export interface CycleYearGroup {
   readonly cycles: readonly CompleteCycle[];
 }
 
+export const DEFAULT_VISIBLE_CYCLE_YEARS = 2;
+
+export interface CycleYearTabs {
+  readonly visibleYears: readonly number[];
+  readonly overflowYears: readonly number[];
+}
+
 const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 const msPerDay = 86_400_000;
 
@@ -85,6 +92,17 @@ export function cycleYears(cycles: readonly CompleteCycle[]): readonly number[] 
   const years = new Set<number>();
   for (const cycle of cycles) years.add(cycle.year);
   return Array.from(years).sort((a, b) => b - a);
+}
+
+export function partitionCycleYears(
+  years: readonly number[],
+  visibleCount: number = DEFAULT_VISIBLE_CYCLE_YEARS,
+): CycleYearTabs {
+  const limit = Math.max(0, Math.floor(visibleCount));
+  return {
+    visibleYears: years.slice(0, limit),
+    overflowYears: years.slice(limit),
+  };
 }
 
 export function filterCyclesByYear(

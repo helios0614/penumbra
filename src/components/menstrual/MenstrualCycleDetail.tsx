@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterChip } from "@/components/ui/selection-control";
 import { cn } from "@/lib/utils";
 import type { Period } from "@/domain/menstrual/menstrual-client";
@@ -13,6 +15,7 @@ import {
   filterCyclesByYear,
   formatCycleDateRange,
   groupCyclesByYear,
+  partitionCycleYears,
   type CycleYearFilter,
 } from "./menstrual-cycle-history";
 import type { MenstrualRead } from "./useMenstrualReads";
@@ -39,6 +42,7 @@ export function MenstrualCycleDetail({
 
 function CycleDetailContent({ periods }: { readonly periods: readonly Period[] }) {
   const [selectedYear, setSelectedYear] = useState<CycleYearFilter>("all");
+  const [moreOpen, setMoreOpen] = useState(false);
   const allCycles = buildCompleteCycles(periods);
 
   if (allCycles.length === 0) {
@@ -53,6 +57,8 @@ function CycleDetailContent({ periods }: { readonly periods: readonly Period[] }
   }
 
   const years = cycleYears(allCycles);
+  const { visibleYears, overflowYears } = partitionCycleYears(years);
+  const isOverflowSelected = selectedYear !== "all" && overflowYears.includes(selectedYear);
   const scaleMax = cycleScaleMaxDays(allCycles);
   const visibleCycles = filterCyclesByYear(allCycles, selectedYear);
   const groups = groupCyclesByYear(visibleCycles);
@@ -62,21 +68,97 @@ function CycleDetailContent({ periods }: { readonly periods: readonly Period[] }
       <div className="flex flex-wrap gap-1.5">
         <FilterChip
           selected={selectedYear === "all"}
-          onClick={() => setSelectedYear("all")}
+          onClick={() => {
+            setSelectedYear("all");
+            setMoreOpen(false);
+          }}
           className="[&_[data-slot=selection-surface]]:px-3"
         >
           全部
         </FilterChip>
-        {years.map(year => (
+        {visibleYears.map(year => (
           <FilterChip
             key={year}
             selected={selectedYear === year}
-            onClick={() => setSelectedYear(year)}
+            onClick={() => {
+              setSelectedYear(year);
+              setMoreOpen(false);
+            }}
             className="[&_[data-slot=selection-surface]]:px-3"
           >
             {year} 年
           </FilterChip>
         ))}
+        {overflowYears.length > 0 && (
+          <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+            <PopoverTrigger
+              aria-haspopup="menu"
+              aria-label={isOverflowSelected ? `更多年份，当前已选 ${selectedYear} 年` : "更多年份"}
+              render={
+                <FilterChip
+                  selected={isOverflowSelected}
+                  className="[&_[data-slot=selection-surface]]:px-3"
+                />
+              }
+            >
+              <span className="tabular-nums">{isOverflowSelected ? `${selectedYear} 年` : "更多"}</span>
+              <ChevronDown
+                className={cn(
+                  "size-3.5 transition-transform duration-200 motion-reduce:transition-none",
+                  moreOpen && "rotate-180",
+                )}
+                aria-hidden="true"
+              />
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              className="scrollbar-none max-h-60 w-36 max-w-[calc(100vw-2rem)] gap-0.5 overflow-y-auto rounded-xl p-1"
+              role="menu"
+              aria-label="更多年份"
+              onKeyDown={event => {
+                if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                const items = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)'),
+                );
+                if (!items.length) return;
+                event.preventDefault();
+                const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                const next = event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? items.length - 1
+                    : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                items[next].focus();
+              }}
+            >
+              {overflowYears.map(year => {
+                const active = selectedYear === year;
+                return (
+                  <Button
+                    key={year}
+                    type="button"
+                    variant="ghost"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    className={cn(
+                      "min-h-11 w-full justify-between rounded-lg px-2.5 py-2 text-xs font-medium tabular-nums",
+                      active
+                        ? "bg-primary/12 text-primary-ink hover:bg-primary/18 hover:text-primary-ink"
+                        : "text-muted-strong hover:text-foreground",
+                    )}
+                    onClick={() => {
+                      setSelectedYear(year);
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <span>{year} 年</span>
+                    {active && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                  </Button>
+                );
+              })}
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
     </div>
 

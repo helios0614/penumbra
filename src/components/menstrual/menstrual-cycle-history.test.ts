@@ -9,6 +9,7 @@ import {
   filterCyclesByYear,
   formatCycleDateRange,
   groupCyclesByYear,
+  partitionCycleYears,
 } from "./menstrual-cycle-history";
 
 function period(
@@ -148,5 +149,19 @@ describe("menstrual cycle history calculation contract", () => {
     expect(cycleBarWidthPercent(in2025[1].cycleDays, scaleMax)).toBeCloseTo((31 / 96) * 100, 6);
     expect(cycleBarWidthPercent(0, scaleMax)).toBe(0);
     expect(cycleBarWidthPercent(30, 0)).toBe(0);
+  });
+
+  it("partitions years into the two most recent inline tabs and older overflow years", () => {
+    expect(partitionCycleYears([])).toEqual({ visibleYears: [], overflowYears: [] });
+    expect(partitionCycleYears([2026])).toEqual({ visibleYears: [2026], overflowYears: [] });
+    expect(partitionCycleYears([2026, 2025])).toEqual({ visibleYears: [2026, 2025], overflowYears: [] });
+    expect(partitionCycleYears([2026, 2025, 2024])).toEqual({
+      visibleYears: [2026, 2025],
+      overflowYears: [2024],
+    });
+    expect(partitionCycleYears([2026, 2025, 2024, 2023])).toEqual({
+      visibleYears: [2026, 2025],
+      overflowYears: [2024, 2023],
+    });
   });
 });
