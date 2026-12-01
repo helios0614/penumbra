@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { calendarDate, dateKey, menstrualDayMarkers, type MenstrualDay } from "./menstrual-calendar";
+import { calendarDate, dateKey, menstrualDayMarkers, type MenstrualDay, type NextPeriodRange } from "./menstrual-calendar";
 import { isInvertedRange, type PeriodDraft } from "./menstrual-period-edit";
 import "./menstrual-calendar.css";
 
@@ -14,6 +14,8 @@ const markerClasses = {
   actualBefore: "menstrual-actual-before",
   actualAfter: "menstrual-actual-after",
   forecast: "menstrual-forecast",
+  nextPeriod: "menstrual-next-period",
+  nextPeriodStart: "menstrual-next-period-start",
   estimated: "menstrual-estimated",
   estimatedBefore: "menstrual-estimated-before",
   estimatedAfter: "menstrual-estimated-after",
@@ -37,12 +39,13 @@ interface MenstrualCalendarProps {
   readonly busy: boolean;
   readonly month: Date;
   readonly selected: string;
+  readonly nextRange: NextPeriodRange | null;
   readonly onMonthChange: (month: Date) => void;
   readonly onSelect: (date: string) => void;
   readonly describeDay: (date: string) => MenstrualDay;
 }
 
-export function MenstrualCalendar({ gridRef, today, month, selected, draft, busy, onMonthChange, onSelect, describeDay }: MenstrualCalendarProps) {
+export function MenstrualCalendar({ gridRef, today, month, selected, nextRange, draft, busy, onMonthChange, onSelect, describeDay }: MenstrualCalendarProps) {
   const editing = Boolean(draft);
   const wasEditing = useRef(editing);
   useEffect(() => {
@@ -67,7 +70,7 @@ export function MenstrualCalendar({ gridRef, today, month, selected, draft, busy
     const key = dateKey(date);
     const existing = markersByDate.get(key);
     if (existing) return existing;
-    const result = menstrualDayMarkers(key, describeDay(key));
+    const result = menstrualDayMarkers(key, describeDay(key), isSameMonth(date, month) ? nextRange : null);
     markersByDate.set(key, result);
     return result;
   }
@@ -121,6 +124,8 @@ export function MenstrualCalendar({ gridRef, today, month, selected, draft, busy
           actualBefore: date => markers(date).actualBefore,
           actualAfter: date => markers(date).actualAfter,
           forecast: date => markers(date).forecast,
+          nextPeriod: date => markers(date).nextPeriod,
+          nextPeriodStart: date => dateKey(date) === nextRange?.start && markers(date).nextPeriod,
           estimated: date => markers(date).estimated,
           estimatedBefore: date => markers(date).estimatedBefore,
           estimatedAfter: date => markers(date).estimatedAfter,
@@ -136,7 +141,7 @@ export function MenstrualCalendar({ gridRef, today, month, selected, draft, busy
             draft?.end === dateKey(date) && "草稿结束日",
             modifiers.actual && "已记录经期",
             modifiers.daily && "有每日记录",
-            modifiers.forecast && "有预测信息",
+            modifiers.nextPeriodStart ? "预计开始日" : modifiers.forecast && "有预测信息",
           ].filter(Boolean).join("，"),
         }}
       />

@@ -22,7 +22,7 @@ import {
   clearDraftEnd, endCandidates, periodDraft, pickRangeDate, rangeWrite, restoreDraftEnd, selectDraftEndpoint,
   type PeriodDraft, type RangeEndpoint,
 } from "./menstrual-period-edit";
-import { calendarDate, dateKey, mayHaveDailyRecord, periodsForDays, projectMenstrualDay, shortDate, type MenstrualDay } from "./menstrual-calendar";
+import { calendarDate, dateKey, mayHaveDailyRecord, nextPeriodRange, periodsForDays, projectMenstrualDay, shortDate, type MenstrualDay } from "./menstrual-calendar";
 import { useMenstrualReads } from "./useMenstrualReads";
 
 export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
@@ -197,6 +197,8 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const periods = reads.periods?.data ?? [];
   const overview = reads.overview?.data;
   const next = overview?.next_start_prediction ?? null;
+  const predictedEnd = overview?.period_end_prediction ?? null;
+  const nextRange = nextPeriodRange(next, today);
   const dailyByDate = new Map<string, DailyRecord[]>();
   for (const { data } of reads.days.values()) {
     for (const row of data ?? []) {
@@ -209,7 +211,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   function describeDay(date: string) {
     const cached = projected.get(date);
     if (cached) return cached;
-    const projection = projectMenstrualDay(date, periods, dailyByDate.get(date) ?? [], next, overview?.period_end_prediction ?? null);
+    const projection = projectMenstrualDay(date, periods, dailyByDate.get(date) ?? [], next, predictedEnd);
     projected.set(date, projection);
     return projection;
   }
@@ -248,7 +250,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
             {reads.overview?.error && <ReadError title="预测读取失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" />}
           </section>
           <section className="mist-glass-strong mist-paper rounded-[24px] px-3 py-3 sm:px-5" aria-label="月历与日期详情">
-            <MenstrualCalendar gridRef={calendarGrid} today={today} month={month} selected={selected} draft={draft} busy={busy}
+            <MenstrualCalendar gridRef={calendarGrid} today={today} month={month} selected={selected} nextRange={nextRange} draft={draft} busy={busy}
               onMonthChange={setMonth} onSelect={selectDate} describeDay={describeDay} />
             {draft ? <PeriodRangeControls draft={draft} today={today} busy={busy} deleting={Boolean(deleteTarget)} menuTrigger={menuTrigger}
               onEndpoint={selectEndpoint}

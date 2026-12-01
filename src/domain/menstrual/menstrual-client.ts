@@ -38,6 +38,7 @@ interface DayStatistics {
 export interface NextStartPrediction {
   readonly anchor_date: string | null;
   readonly center_date: string | null;
+  readonly predicted_duration_days?: number | null;
   readonly cycle_days: number | null;
   readonly source: "history" | "reference" | null;
   readonly algorithm: "mean" | "median" | "weighted_mean";

@@ -10,10 +10,10 @@ export function PredictionSummary({ next, today }: { readonly next: NextStartPre
   const note = nextStartNote(next);
   const start = next.range_start_date, end = next.range_end_date;
   return <>
-    {next.center_date && <p className="mt-0.5 text-2xl leading-8 font-semibold text-foreground">
+    {next.center_date && <p className="mt-0.5 text-xl leading-8 font-semibold text-foreground">
       {shortDate(next.center_date, today)}
     </p>}
-    {start && end && <p className="text-sm text-muted-strong">参考范围 {shortDate(start, today)} – {shortDate(end, start)}</p>}
+    {start && end && <p className="text-sm text-muted-strong">开始范围参考 {shortDate(start, today)} – {shortDate(end, start)}</p>}
     {note && <p className="text-xs leading-5 text-muted-strong">{note}</p>}
   </>;
 }

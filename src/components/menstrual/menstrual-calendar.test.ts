@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DailyRecord, Period, PeriodEndPrediction, NextStartPrediction } from "@/domain/menstrual/menstrual-client";
-import { calendarDate, dateKey, menstrualDayMarkers, nextStartNote, periodsForDays, projectMenstrualDay } from "./menstrual-calendar";
+import { calendarDate, dateKey, menstrualDayMarkers, nextPeriodRange, nextStartNote, periodsForDays, projectMenstrualDay } from "./menstrual-calendar";
 
 function period(id: string, start_date: string, actual_end_date: string | null, estimated_end_date: string | null = null): Period {
   return { id, start_date, actual_end_date, estimated_end_date, actual_end_date_source: actual_end_date ? "user" : null,
@@ -16,6 +16,13 @@ const nextStart: NextStartPrediction = {
   sample_count: 0, limited_data: true, range_start_date: null, range_end_date: null, range_kind: null,
   status: "insufficient_data", days_until_center: null, data_note: "no_period_records",
 };
+
+const forecastStart: NextStartPrediction = {
+  ...nextStart, anchor_date: "2026-11-12", center_date: "2026-12-10", status: "upcoming", source: "history",
+  range_start_date: "2026-12-06", range_end_date: "2026-12-16", range_kind: "empirical_min_max",
+  predicted_duration_days: 8,
+};
+const today = "2026-12-01";
 
 describe("menstrual calendar display contract", () => {
   it("round-trips local calendar dates and keeps inclusive year-crossing ranges", () => {
@@ -122,5 +129,47 @@ describe("menstrual calendar display contract", () => {
     expect(nextStartNote(elapsed)).toBe("已过参考范围");
     expect(projectMenstrualDay("2026-03-01", [], [], elapsed, null)).toMatchObject({ records: [], nextStart: "range" });
     expect(projectMenstrualDay("2026-03-01", [], [], { ...elapsed, range_end_date: null }, null).nextStart).toBeNull();
+  });
+});
+
+describe("next period calendar forecast", () => {
+  it.each([
+    ["2026-12-01", 4, "2026-12-04"],
+    ["2026-12-10", 8, "2026-12-17"],
+    ["2026-12-30", 5, "2027-01-03"],
+    ["2027-01-30", 4, "2027-02-02"],
+    ["2026-12-10", 1, "2026-12-10"],
+  ])("projects an inclusive range from %s for %s days", (start, predicted_duration_days, end) => {
+    expect(nextPeriodRange({ ...forecastStart, center_date: start, predicted_duration_days }, today)).toEqual({ start, end });
+  });
+
+  it("requires the center and a usable duration prediction, even when the reference bounds exist", () => {
+    expect(nextPeriodRange({ ...forecastStart, center_date: null }, today)).toBeNull();
+    expect(nextPeriodRange(null, today)).toBeNull();
+    for (const predicted_duration_days of [null, undefined, 0, 2.5]) {
+      expect(nextPeriodRange({ ...forecastStart, predicted_duration_days }, today)).toBeNull();
+    }
+    expect(nextPeriodRange({ ...forecastStart, center_date: "2026-02-30" }, today)).toBeNull();
+    expect(nextPeriodRange({ ...forecastStart, center_date: "9999-12-30" }, today)).toBeNull();
+  });
+
+  it("omits elapsed forecasts while retaining a range that still includes today", () => {
+    const elapsed = { ...forecastStart, status: "past_range" } as const;
+    expect(nextPeriodRange(elapsed, "2026-12-18")).toBeNull();
+    expect(nextPeriodRange(elapsed, "2026-12-17")).toEqual({ start: "2026-12-10", end: "2026-12-17" });
+  });
+
+  it("uses the projected period for the band and keeps it out of actual records", () => {
+    const range = nextPeriodRange(forecastStart, today);
+    const markers = (date: string, periods: readonly Period[] = []) => {
+      const day = projectMenstrualDay(date, periods, [], forecastStart, null);
+      return menstrualDayMarkers(date, day, range);
+    };
+    expect(markers("2026-12-06")).toMatchObject({ nextPeriod: false, forecast: false });
+    expect(markers("2026-12-10")).toMatchObject({ nextPeriod: true, forecast: true, actual: false, daily: false });
+    expect(markers("2026-12-17")).toMatchObject({ nextPeriod: true, forecast: true, actual: false });
+    expect(markers("2026-12-18")).toMatchObject({ nextPeriod: false, forecast: false });
+    expect(markers("2026-12-10", [period("actual", "2026-12-10", "2026-12-11")])).toMatchObject({ nextPeriod: false, forecast: false, actual: true });
+    expect(markers("2026-12-10", [period("older-open", "2026-12-09", null, "2026-12-11")])).toMatchObject({ nextPeriod: false, forecast: true, estimated: true });
   });
 });

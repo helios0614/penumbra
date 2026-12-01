@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format } from "date-fns";
+import { addDays, differenceInCalendarDays, format, isValid } from "date-fns";
 import type { DailyRecord, NextStartPrediction, Period, PeriodEndPrediction } from "@/domain/menstrual/menstrual-client";
 
 export function dateKey(date: Date): string {
@@ -86,16 +86,41 @@ export function projectMenstrualDay(
   return { records, endEstimates, nextStart: next?.center_date === date ? "center" : inNextStartRange ? "range" : null };
 }
 
-export function menstrualDayMarkers(date: string, day: MenstrualDay) {
+export interface NextPeriodRange {
+  readonly start: string;
+  readonly end: string;
+}
+
+export function nextPeriodRange(
+  next: NextStartPrediction | null,
+  today: string,
+): NextPeriodRange | null {
+  const start = next?.center_date;
+  const duration = next?.predicted_duration_days;
+  if (!start || duration == null || !Number.isSafeInteger(duration) || duration < 1) return null;
+
+  const startDate = calendarDate(start);
+  if (!isValid(startDate) || dateKey(startDate) !== start) return null;
+  const endDate = addDays(startDate, duration - 1);
+  if (!isValid(endDate) || endDate.getFullYear() > 9999) return null;
+
+  const end = dateKey(endDate);
+  return end >= today ? { start, end } : null;
+}
+
+export function menstrualDayMarkers(date: string, day: MenstrualDay, nextRange: NextPeriodRange | null = null) {
   const confirmed = day.records.filter(({ period }) => period.actual_end_date !== null);
   const estimates = day.endEstimates.filter(({ period }) => period.start_date < date);
   const previous = estimates.length ? dateKey(addDays(calendarDate(date), -1)) : "";
+  const actual = day.records.length > 0;
+  const nextPeriod = !actual && estimates.length === 0 && nextRange !== null && nextRange.start <= date && date <= nextRange.end;
 
   return {
-    actual: day.records.length > 0,
+    actual,
     actualBefore: confirmed.some(record => !record.isStart),
     actualAfter: confirmed.some(record => !record.isEnd),
-    forecast: Boolean(day.nextStart || estimates.length),
+    forecast: nextPeriod || estimates.length > 0,
+    nextPeriod,
     estimated: estimates.length > 0,
     estimatedBefore: estimates.some(({ period }) => period.start_date < previous),
     estimatedAfter: estimates.some(estimate => date < estimate.date),
