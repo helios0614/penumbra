@@ -41,7 +41,16 @@ async function exercise(browser, origin) {
   const button = name => page.getByRole('button', { name, exact: true });
   const heading = page.getByRole('heading', { name: '经期日历', exact: true });
   const edit = page.getByRole('region', { name: '调整经期范围', exact: true });
-  const draft = page.locator('dl[aria-label="范围草稿"]');
+  const draft = page.getByRole('group', { name: '范围草稿' });
+  const startSummary = draft.getByRole('button', { name: /^开始日期/ });
+  const endSummary = draft.getByRole('button', { name: /^结束日期/ });
+  const more = button('更多经期操作');
+  const menu = page.getByRole('dialog', { name: '更多经期操作', exact: true });
+  async function chooseMore(name) {
+    await more.click();
+    await menu.getByRole('button', { name, exact: true }).click();
+    await menu.waitFor({ state: 'hidden' });
+  }
   const dayButton = date => page.locator(`td[data-day="${date}"]`).getByRole('button');
   const previous = () => button('上个月').click();
   const next = () => button('下个月').click();
@@ -104,27 +113,46 @@ async function exercise(browser, origin) {
     await dayButton('2026-01-03').click();
     await button('调整经期范围').click();
     await dayButton('2026-01-01').click();
-    assert.match(await draft.innerText(), /未填写/);
+    assert.match(await draft.innerText(), /未记录/);
     await signalWrite('PATCH', '保存范围');
     write('PATCH', '/periods/' + historical.id, { start_date: '2026-01-01' });
 
     await dayButton('2026-01-05').click();
     await button('调整经期范围').click();
     const beforeDraft = writes.length;
+    assert.equal(await startSummary.getAttribute('aria-pressed'), 'true');
     await dayButton('2026-01-06').click();
+    assert.equal(await endSummary.getAttribute('aria-pressed'), 'true');
     await page.getByText('结束日期不能早于开始日期。', { exact: true }).waitFor();
     assert(await button('保存范围').isDisabled());
-    await button('重新选开始日').click();
+    await startSummary.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.closest('td')?.dataset.day === '2026-01-06');
+    assert.equal(await startSummary.getAttribute('aria-pressed'), 'true');
     await dayButton('2026-01-03').click();
-    assert.match(await draft.innerText(), /2026年1月5日/);
+    assert.equal(await endSummary.locator('time').getAttribute('datetime'), '2026-01-05');
+    assert.equal(await endSummary.getAttribute('aria-pressed'), 'false');
     assert.equal(writes.length, beforeDraft);
     assert.equal((await signalWrite('PATCH', '保存范围')).status(), 200);
     write('PATCH', '/periods/' + current.id, { start_date: '2026-01-03' });
+    assert.equal(writes.length, beforeDraft + 1);
     assert.equal((await find('2026-01-03')).actual_end_date, '2026-01-05');
 
     await button('调整经期范围').click();
-    await button('清除结束日期').click();
-    assert.match(await draft.innerText(), /未填写/);
+    const beforeClear = writes.length;
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await menu.waitFor();
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '更多经期操作');
+    await chooseMore('清除结束日期');
+    assert.match(await draft.innerText(), /未记录/);
+    assert.equal(writes.length, beforeClear);
+    assert.equal((await find('2026-01-03')).actual_end_date, '2026-01-05');
+    await chooseMore('撤销清除结束日期');
+    assert.equal(await endSummary.locator('time').getAttribute('datetime'), '2026-01-05');
+    await chooseMore('清除结束日期');
     assert.equal((await signalWrite('PATCH', '保存范围')).status(), 200);
     write('PATCH', '/periods/' + current.id, { actual_end_date: null });
     assert.equal((await find('2026-01-03')).actual_end_date, null);
@@ -143,8 +171,11 @@ async function exercise(browser, origin) {
     await edit.waitFor();
     const retained = await (await page.request.get(api + '/periods/' + old.id + '/days')).json();
     assert.equal(retained[0].date, '2026-01-02');
-    await button('重新选结束日').click();
+    await endSummary.click();
+    assert.equal(await endSummary.getAttribute('aria-pressed'), 'true');
     await dayButton('2026-01-02').click();
+    assert.equal(await startSummary.locator('time').getAttribute('datetime'), '2025-12-31');
+    assert.equal(await endSummary.getAttribute('aria-pressed'), 'false');
     assert.equal((await signalWrite('PATCH', '保存范围')).status(), 200);
     write('PATCH', '/periods/' + old.id, { start_date: '2025-12-31', actual_end_date: '2026-01-02' });
 
@@ -162,7 +193,7 @@ async function exercise(browser, origin) {
     await page.waitForFunction(() => document.activeElement?.closest('td')?.dataset.day === '2026-01-06');
     await page.keyboard.press('Enter');
     await page.getByText('请在月历上选择结束日期。', { exact: true }).waitFor();
-    assert.match(await draft.innerText(), /未填写/);
+    assert.match(await draft.innerText(), /未记录/);
     await page.keyboard.press('Enter');
     assert.equal((await signalWrite('POST', '保存范围')).status(), 201);
     write('POST', '/periods', { start_date: '2026-01-06', actual_end_date: '2026-01-06' });
@@ -174,29 +205,36 @@ async function exercise(browser, origin) {
     assert.equal((await signalWrite('POST', '保存范围')).status(), 409);
     await page.getByText('这个开始日期已有经期记录。', { exact: true }).waitFor();
     const beforeCancel = writes.length;
+    await previous();
+    await page.getByRole('heading', { name: '2025 年 12 月', exact: true }).waitFor();
     await button('取消调整').click();
+    await page.getByRole('heading', { name: '2026 年 1 月', exact: true }).waitFor();
     assert.equal(writes.length, beforeCancel);
     assert.equal(await page.locator('td[data-day="2026-01-07"]').getAttribute('aria-selected'), 'true');
 
-    await dayButton('2026-01-02').click();
-    await button('调整经期范围').click();
-    await button('删除经期').click();
+    await dayButton('2026-01-01').click();
+    await button('调整范围，2025年12月31日开始').click();
+    await chooseMore('删除经期');
     const dialog = page.getByRole('alertdialog');
-    await dialog.getByText(/及其每日记录都将被删除/).waitFor();
+    await dialog.getByText('2025年12月31日开始的经期及其每日记录都将被删除。', { exact: true }).waitFor();
     await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '更多经期操作');
     assert.equal(writes.length, beforeCancel);
-    await button('删除经期').click();
+    await chooseMore('删除经期');
     assert.equal((await signalWrite('DELETE', '确认删除')).status(), 204);
     write('DELETE', '/periods/' + old.id, null);
-    await page.getByText('症状 头痛', { exact: true }).waitFor({ state: 'hidden' });
     assert.equal((await page.request.get(api + '/periods/' + old.id + '/days')).status(), 404);
-    assert.equal(await page.locator('td[data-day="2026-01-02"]').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('td[data-day="2026-01-01"]').getAttribute('aria-selected'), 'true');
+    await button('调整范围，2025年12月30日开始').waitFor();
+    await button('调整范围，1月1日开始').waitFor();
+    await dayButton('2026-01-02').click();
+    assert.equal(await page.getByText('症状 头痛', { exact: true }).count(), 0);
 
     await dayButton('2026-01-06').click();
     await button('调整经期范围').click();
     const removed = await find('2026-01-06');
     assert.equal((await page.request.delete(api + '/periods/' + removed.id)).status(), 204);
-    await button('清除结束日期').click();
+    await chooseMore('清除结束日期');
     assert.equal((await signalWrite('PATCH', '保存范围')).status(), 404);
     await page.getByText(/这次经期已不存在/).waitFor();
 

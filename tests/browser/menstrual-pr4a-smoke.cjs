@@ -89,7 +89,7 @@ async function exercise(browser, origin) {
   });
 
   const heading = page.getByRole('heading', { name: '经期日历', exact: true });
-  const detail = page.getByRole('region', { name: /^2026年/ });
+  const detail = page.locator('section[aria-labelledby="menstrual-date-heading"]');
   const dayCell = date => page.locator(`td[data-day="${date}"]`);
   const dayButton = date => dayCell(date).getByRole('button');
   const goPrevious = () => page.getByRole('button', { name: '上个月', exact: true }).click();
@@ -109,8 +109,10 @@ async function exercise(browser, origin) {
     assert.equal(await detail.getByText('没有不适', { exact: true }).count(), 0);
     await page.getByRole('button', { name: '重试每日明细' }).click();
     await detail.getByText('没有不适', { exact: true }).waitFor();
-    assert.equal(await detail.getByText(/^经期第/).count(), 2);
-    assert.equal(await detail.getByText(/^始于/).count(), 2);
+    assert.equal(await detail.getByText(/^第 \d+ 天$/).count(), 2);
+    assert.equal(await detail.getByRole('listitem').count(), 2);
+    await detail.getByRole('button', { name: '调整范围，1月30日开始', exact: true }).waitFor();
+    await detail.getByRole('button', { name: '调整范围，2月27日开始', exact: true }).waitFor();
     assert.equal(await dayCell('2026-03-02').getAttribute('aria-selected'), 'true');
     assert.match(await dayCell('2026-03-02').getAttribute('class'), /menstrual-actual.*menstrual-daily/);
 
@@ -125,7 +127,7 @@ async function exercise(browser, origin) {
 
     await dayButton('2026-03-05').click();
     await detail.getByText(/预计结束 3月6日/).waitFor();
-    assert.equal(await detail.getByText(/^经期第/).count(), 0);
+    assert.equal(await detail.getByText(/^第 \d+ 天$/).count(), 0);
     assert.match(await dayCell('2026-03-05').getAttribute('class'), /menstrual-forecast/);
     assert.doesNotMatch(await dayCell('2026-03-05').getAttribute('class'), /menstrual-actual/);
     await dayButton('2026-03-29').click();

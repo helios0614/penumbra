@@ -103,7 +103,7 @@ async function checkConfirmed(browser, origin, directory, before) {
     await capture(page, directory, 'memory-light-390');
 
     await open('menstrual');
-    await page.getByText('经期第 7 天', { exact: true }).waitFor();
+    await page.getByText(before ? '经期第 7 天' : '第 7 天', { exact: true }).waitFor();
     const calendar = await material(panel(page));
     const marked = (await page.locator('td.menstrual-actual:not([data-outside])').evaluateAll(nodes => nodes.map(node => node.dataset.day)));
     assert.deepEqual(marked, between);
@@ -126,6 +126,9 @@ async function checkConfirmed(browser, origin, directory, before) {
     assert.deepEqual(newHeader, header);
     await page.getByText('记下每次经期，慢慢了解自己的节奏。', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: '返回桌面', exact: true }).count(), 1);
+    const adjust = await page.getByRole('button', { name: '调整经期范围', exact: true }).boundingBox();
+    const backfill = await page.getByRole('button', { name: '补录完整经期', exact: true }).boundingBox();
+    assert(adjust && backfill && Math.abs(adjust.y - backfill.y) < 1);
     await capture(page, directory, 'menstrual-confirmed-after-light-390');
     const fill = await pseudo(cell(page, start), '::before');
     assert.equal(fill.left, '2px');
@@ -152,6 +155,8 @@ async function checkConfirmed(browser, origin, directory, before) {
     assert(await page.locator('td.menstrual-actual.menstrual-draft-middle').count() > 0);
     assert.equal((await pseudo(cell(page, '2026-11-09'), '::before')).background, fill.background);
     assert.notEqual((await pseudo(cell(page, '2026-11-09'), '::after')).background, 'rgba(0, 0, 0, 0)');
+    await button(page, start).click();
+    await button(page, '2026-11-11').click();
     await capture(page, directory, 'menstrual-draft-after-light-390');
     await page.getByRole('button', { name: '取消调整', exact: true }).click();
     assert.equal(await page.locator('td.menstrual-draft-middle').count(), 0);
@@ -216,17 +221,52 @@ async function checkAcrossYear(browser, origin) {
   } finally { await context.close(); }
 }
 
+async function checkActionLayout(browser, origin, directory) {
+  const rows = [period(end, null), { ...period(end, null), id: 'overlap-same-day', start_date: end }];
+  const { context, page, open } = await openFixture(browser, origin, { width: 320, rows });
+  const action = name => page.getByRole('button', { name, exact: true });
+  try {
+    await open('menstrual');
+    const detail = page.getByRole('region', { name: '11月12日 · 星期四', exact: true });
+    const items = detail.getByRole('listitem');
+    assert.equal(await items.count(), 2);
+    await detail.getByText('经期开始及结束', { exact: true }).waitFor();
+    await capture(page, directory, 'menstrual-actions-overlap-320');
+
+    const summaries = page.getByRole('group', { name: '范围草稿' });
+    for (const [label, date] of [['11月6日开始', start], ['11月12日开始', end]]) {
+      await action('调整范围，' + label).click();
+      assert.equal(await summaries.getByRole('button', { name: /^开始日期/ }).locator('time').getAttribute('datetime'), date);
+      assert.equal(await action('调整范围，' + label).count(), 0);
+      await action('取消调整').click();
+    }
+    await action('调整范围，11月6日开始').click();
+    const controls = page.getByRole('region', { name: '调整经期范围', exact: true });
+    assert.equal(await controls.getByRole('button').count(), 5);
+    const save = await action('保存范围').boundingBox();
+    const cancel = await action('取消调整').boundingBox();
+    const more = await action('更多经期操作').boundingBox();
+    assert(save && cancel && more && save.y === cancel.y && Math.abs(save.y - more.y) < 5 && more.x + more.width <= 320);
+    await capture(page, directory, 'menstrual-actions-edit-320');
+    await action('更多经期操作').click();
+    const menu = page.getByRole('dialog', { name: '更多经期操作' });
+    await menu.getByRole('button', { name: '清除结束日期' }).waitFor();
+    await menu.getByRole('button', { name: '删除经期' }).waitFor();
+    await capture(page, directory, 'menstrual-actions-more-320');
+  } finally { await context.close(); }
+}
+
 async function checkNaturalScroll(browser, origin) {
-  const rows = Array.from({ length: 6 }, (_, index) => ({ ...period(end, null), id: 'overlap-' + index,
-    start_date: `2026-11-0${index + 1}` }));
+  const rows = Array.from({ length: 11 }, (_, index) => ({ ...period(end, null), id: 'overlap-' + index,
+    start_date: `2026-11-${String(index + 1).padStart(2, '0')}` }));
   const { context, page, open } = await openFixture(browser, origin, { width: 320, rows });
   try {
     await open('menstrual');
-    await page.getByText('经期第 12 天', { exact: true }).waitFor();
-    assert.equal(await page.getByRole('button', { name: /^调整经期范围/ }).count(), 6);
+    await page.getByText('第 12 天', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: /^调整范围，/ }).count(), 11);
     const pageScroll = page.locator('[data-page-scroll-region]');
     assert(await pageScroll.evaluate(node => node.scrollHeight > node.clientHeight));
-    const last = page.getByRole('button', { name: /^调整经期范围/ }).last();
+    const last = page.getByRole('button', { name: /^调整范围，/ }).last();
     await last.scrollIntoViewIfNeeded();
     assert(await pageScroll.evaluate(node => node.scrollTop > 0));
     assert.equal(await panel(page).evaluate(node => getComputedStyle(node).overflowY), 'visible');
@@ -247,6 +287,8 @@ async function main() {
       await checkVariants(browser, origin.origin, output);
       await checkAcrossYear(browser, origin.origin);
       await checkNaturalScroll(browser, origin.origin);
+      await checkActionLayout(browser, origin.origin, output);
+      console.log("Menstrual calendar materials, day ranges, natural scrolling, and 320px/390px action layout passed.");
     }
   } finally { await browser.close(); }
 }

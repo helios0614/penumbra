@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { addMonths, format, isSameMonth } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -23,7 +23,15 @@ const markerClasses = {
 const firstMonth = calendarDate("0001-01-01");
 const lastMonth = calendarDate("9999-12-01");
 
+export function focusMenstrualCalendar(grid: HTMLDivElement | null, preferredDate?: string | null) {
+  const preferred = preferredDate
+    ? grid?.querySelector<HTMLButtonElement>(`td[data-day="${preferredDate}"]:not([data-hidden]) > button`)
+    : null;
+  (preferred ?? grid?.querySelector<HTMLButtonElement>('tbody button[tabindex="0"]'))?.focus({ preventScroll: true });
+}
+
 interface MenstrualCalendarProps {
+  readonly gridRef: RefObject<HTMLDivElement | null>;
   readonly today: string;
   readonly draft: PeriodDraft | null;
   readonly busy: boolean;
@@ -34,15 +42,14 @@ interface MenstrualCalendarProps {
   readonly describeDay: (date: string) => MenstrualDay;
 }
 
-export function MenstrualCalendar({ today, month, selected, draft, busy, onMonthChange, onSelect, describeDay }: MenstrualCalendarProps) {
-  const grid = useRef<HTMLDivElement>(null);
+export function MenstrualCalendar({ gridRef, today, month, selected, draft, busy, onMonthChange, onSelect, describeDay }: MenstrualCalendarProps) {
   const editing = Boolean(draft);
   const wasEditing = useRef(editing);
   useEffect(() => {
     if (wasEditing.current === editing) return;
     wasEditing.current = editing;
-    grid.current?.querySelector<HTMLButtonElement>('tbody button[tabindex="0"]')?.focus({ preventScroll: true });
-  }, [editing]);
+    focusMenstrualCalendar(gridRef.current);
+  }, [editing, gridRef]);
 
   const range = draft ? {
     mode: "range" as const,
@@ -83,7 +90,7 @@ export function MenstrualCalendar({ today, month, selected, draft, busy, onMonth
         <TooltipContent>下个月</TooltipContent>
       </Tooltip>
     </div>
-    <div ref={grid}>
+    <div ref={gridRef}>
       <Calendar
         {...range}
         hideNavigation

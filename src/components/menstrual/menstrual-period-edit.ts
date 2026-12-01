@@ -1,13 +1,15 @@
 import type { Period, PeriodCreate, PeriodPatch } from "@/domain/menstrual/menstrual-client";
 
 type PeriodDates = Pick<Period, "id" | "start_date" | "actual_end_date">;
-export type RangeStep = "start" | "end" | "complete";
+export type RangeEndpoint = "start" | "end";
+export type RangeStep = RangeEndpoint | "start-only" | "complete";
 
 export interface PeriodDraft {
   readonly original: PeriodDates | null;
   readonly start: string;
   readonly end: string | null;
   readonly step: RangeStep;
+  readonly clearedEnd?: string;
 }
 
 export function periodDraft(date: string, original: PeriodDates | null = null): PeriodDraft {
@@ -15,8 +17,24 @@ export function periodDraft(date: string, original: PeriodDates | null = null): 
 }
 
 export function pickRangeDate(draft: PeriodDraft, date: string): PeriodDraft {
-  if (draft.step === "end") return { ...draft, end: date, step: "complete" };
+  if (draft.step === "end") return { ...draft, end: date, step: "complete", clearedEnd: undefined };
+  if (draft.step === "start-only") return { ...draft, start: date, step: "complete" };
   return { ...draft, start: date, step: "end" };
+}
+
+export function selectDraftEndpoint(draft: PeriodDraft, endpoint: RangeEndpoint): PeriodDraft {
+  if (endpoint === "end") return { ...draft, step: "end" };
+  return { ...draft, step: draft.original || draft.end ? "start-only" : "start" };
+}
+
+export function clearDraftEnd(draft: PeriodDraft): PeriodDraft {
+  if (!draft.original?.actual_end_date || !draft.end) return draft;
+  return { ...draft, end: null, clearedEnd: draft.end, step: "complete" };
+}
+
+export function restoreDraftEnd(draft: PeriodDraft): PeriodDraft {
+  if (!draft.clearedEnd) return draft;
+  return { ...draft, end: draft.clearedEnd, clearedEnd: undefined, step: "complete" };
 }
 
 export function isInvertedRange(draft: PeriodDraft): boolean {

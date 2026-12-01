@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endCandidates, periodDraft, pickRangeDate, rangeWrite } from "./menstrual-period-edit";
+import { clearDraftEnd, endCandidates, periodDraft, pickRangeDate, rangeWrite, restoreDraftEnd, selectDraftEndpoint } from "./menstrual-period-edit";
 
 describe("menstrual range writes", () => {
   const closed = { id: "closed", start_date: "2025-12-28", actual_end_date: "2026-01-04" };
@@ -32,6 +32,34 @@ describe("menstrual range writes", () => {
     expect(rangeWrite(pickRangeDate(first, "2026-01-05"))).toEqual({
       kind: "create", body: { start_date: "2026-01-05", actual_end_date: "2026-01-05" },
     });
+  });
+
+  it("can reselect a single endpoint without advancing into the other one", () => {
+    const draft = periodDraft(closed.start_date, closed);
+    const start = pickRangeDate(selectDraftEndpoint(draft, "start"), "2025-12-30");
+    expect(start).toMatchObject({ start: "2025-12-30", end: closed.actual_end_date, step: "complete" });
+    expect(rangeWrite(start)).toEqual({ kind: "patch", id: "closed", body: { start_date: "2025-12-30" } });
+    const end = pickRangeDate(selectDraftEndpoint(start, "end"), "2026-01-06");
+    expect(end).toMatchObject({ start: start.start, end: "2026-01-06", step: "complete" });
+
+    const create = periodDraft("2026-01-04");
+    expect(pickRangeDate(selectDraftEndpoint(create, "start"), "2026-01-05").step).toBe("end");
+  });
+
+  it("clears a saved end in the draft and can restore the previously chosen date", () => {
+    const draft = periodDraft(closed.start_date, closed);
+    const cleared = clearDraftEnd(draft);
+    expect(cleared).toMatchObject({ end: null, step: "complete" });
+    expect(rangeWrite(cleared)).toEqual({ kind: "patch", id: "closed", body: { actual_end_date: null } });
+    expect(rangeWrite(restoreDraftEnd(cleared))).toBeNull();
+
+    const changed = pickRangeDate(selectDraftEndpoint(draft, "end"), "2026-01-06");
+    expect(restoreDraftEnd(clearDraftEnd(changed)).end).toBe(changed.end);
+    const replacement = pickRangeDate(selectDraftEndpoint(cleared, "end"), "2026-01-08");
+    expect(restoreDraftEnd(replacement).end).toBe(replacement.end);
+
+    const openWithDraftEnd = pickRangeDate(selectDraftEndpoint(periodDraft(open.start_date, open), "end"), "2026-01-06");
+    expect(clearDraftEnd(openWithDraftEnd)).toBe(openWithDraftEnd);
   });
 
   it("returns every eligible open event and excludes a future start and closed records", () => {

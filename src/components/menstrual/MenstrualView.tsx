@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { endOfMonth, format, startOfMonth } from "date-fns";
-import { zhCN } from "date-fns/locale";
+import { endOfMonth, startOfMonth } from "date-fns";
 import { LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
@@ -12,28 +11,15 @@ import {
   createMenstrualPeriod, deleteMenstrualPeriod, menstrualErrorCode, menstrualWriteError, patchMenstrualPeriod,
   type DailyRecord, type NextStartPrediction, type Period,
 } from "@/domain/menstrual/menstrual-client";
-import { MenstrualCalendar } from "./MenstrualCalendar";
+import { focusMenstrualCalendar, MenstrualCalendar } from "./MenstrualCalendar";
+import { MenstrualDateDetail } from "./MenstrualDateDetail";
 import { PeriodActions, PeriodDeleteDialog, PeriodRangeControls } from "./MenstrualPeriodActions";
-import { endCandidates, periodDraft, pickRangeDate, rangeWrite, type PeriodDraft } from "./menstrual-period-edit";
-import { calendarDate, dateKey, mayHaveDailyRecord, nextStartNote, periodsForDays, projectMenstrualDay, type MenstrualDay } from "./menstrual-calendar";
+import {
+  clearDraftEnd, endCandidates, periodDraft, pickRangeDate, rangeWrite, restoreDraftEnd, selectDraftEndpoint,
+  type PeriodDraft, type RangeEndpoint,
+} from "./menstrual-period-edit";
+import { calendarDate, dateKey, mayHaveDailyRecord, nextStartNote, periodsForDays, projectMenstrualDay, shortDate, type MenstrualDay } from "./menstrual-calendar";
 import { useMenstrualReads } from "./useMenstrualReads";
-
-const flowLabels = { spotting: "点滴", light: "少量", medium: "中等", heavy: "大量" };
-const symptomLabels: Readonly<Record<string, string>> = {
-  cramps: "腹痛 / 痛经",
-  lower_back_pain: "腰酸",
-  diarrhea: "腹泻",
-  breast_tenderness: "乳房胀痛",
-  low_appetite: "食欲不振",
-  headache: "头痛",
-  fatigue: "疲劳",
-  mood_changes: "情绪变化",
-  other: "其他",
-};
-
-function shortDate(date: string, reference: string): string {
-  return format(calendarDate(date), date.slice(0, 4) === reference.slice(0, 4) ? "M月d日" : "yyyy年M月d日");
-}
 
 function Loading({ children }: { readonly children: string }) {
   return <p className="flex items-center gap-2 text-sm text-muted-strong" role="status">
@@ -62,51 +48,6 @@ function PredictionSummary({ next, today }: { readonly next: NextStartPrediction
   </>;
 }
 
-function DailySummary({ daily }: { readonly daily: DailyRecord }) {
-  const symptoms = daily.symptom_status === "recorded"
-    ? daily.symptoms?.map(code => Object.prototype.hasOwnProperty.call(symptomLabels, code) ? symptomLabels[code] : "其他不适")
-    : null;
-  return <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-foreground">
-    {daily.flow && <span>流量 {flowLabels[daily.flow]}</span>}
-    {daily.symptom_status === "none" && <span>没有不适</span>}
-    {symptoms?.length ? <span>症状 {Array.from(new Set(symptoms)).join("、")}</span> : null}
-    {!daily.flow && daily.symptom_status === "unrecorded" && <span className="text-muted-strong">当日未填写流量或症状</span>}
-  </div>;
-}
-
-function DateDetail({ date, day, next, empty, busy, onAdjust }: {
-  readonly date: string; readonly day: MenstrualDay; readonly next: NextStartPrediction | null; readonly empty: boolean;
-  readonly busy: boolean; readonly onAdjust: (period: Period) => void;
-}) {
-  const elapsed = next?.status === "past_center" || next?.status === "past_range";
-  return <section className="mt-3 space-y-2 border-t border-border pt-3" aria-labelledby="menstrual-date-heading" aria-live="polite">
-    <h3 id="menstrual-date-heading" className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
-      <span>{format(calendarDate(date), "yyyy年M月d日")}</span>
-      <span className="text-xs font-normal text-muted-strong">{format(calendarDate(date), "EEEE", { locale: zhCN })}</span>
-    </h3>
-    {day.records.map(({ period, dayNumber, daily, isStart, isEnd }) => <div key={period.id} className="space-y-0.5">
-      <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
-        {isStart && <span>经期开始</span>}
-        {isEnd && <span>经期结束</span>}
-        <span>经期第 {dayNumber} 天</span>
-        {day.records.length > 1 && <span className="text-xs font-normal text-muted-strong">始于 {shortDate(period.start_date, date)}</span>}
-        {!period.actual_end_date && <span className="text-xs font-normal text-muted-strong">结束日未确认</span>}
-      </p>
-      {daily && <DailySummary daily={daily} />}
-      <Button variant="ghost" size="compact" className="px-1 text-primary-ink" disabled={busy}
-        aria-label={day.records.length > 1 ? `调整经期范围，始于 ${shortDate(period.start_date, date)}` : undefined}
-        onClick={() => onAdjust(period)}>调整经期范围</Button>
-    </div>)}
-    {day.nextStart && <p className="text-sm text-primary-ink">
-      {elapsed ? "此前" : ""}{day.nextStart === "center" ? "预计开始日" : "在预计开始参考范围内"}
-    </p>}
-    {day.endEstimates.map(estimate => <p key={estimate.period.id} className="text-sm text-primary-ink">
-      {shortDate(estimate.period.start_date, date)}开始的经期 · {estimate.kind === "dynamic" ? "预计结束" : "已存结束估算"} {shortDate(estimate.date, date)}
-    </p>)}
-    {empty && !day.records.length && <p className="text-sm text-muted-strong">当天暂无经期记录。</p>}
-  </section>;
-}
-
 export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const [today] = useState(() => dateKey(new Date()));
   const [month, setMonth] = useState(() => startOfMonth(calendarDate(today)));
@@ -117,6 +58,8 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const [writeError, setWriteError] = useState<string | null>(null);
   const write = useRef<AbortController | null>(null);
   const beforeEdit = useRef(month);
+  const calendarGrid = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const toast = useToast("menstrual");
   const reads = useMenstrualReads(today, month, selected);
 
@@ -195,6 +138,13 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
     }
   }
 
+  function selectEndpoint(endpoint: RangeEndpoint) {
+    if (!draft || write.current) return;
+    setWriteError(null);
+    setDraft(selectDraftEndpoint(draft, endpoint));
+    focusMenstrualCalendar(calendarGrid.current, draft[endpoint]);
+  }
+
   function saveRange() {
     const change = draft && rangeWrite(draft);
     if (!change) return;
@@ -257,14 +207,17 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
             {reads.overview?.error && <ReadError title="预测读取失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" />}
           </section>
           <section className="mist-glass-strong mist-paper rounded-[24px] px-3 py-3 sm:px-5" aria-label="月历与日期详情">
-            <MenstrualCalendar today={today} month={month} selected={selected} draft={draft} busy={busy}
+            <MenstrualCalendar gridRef={calendarGrid} today={today} month={month} selected={selected} draft={draft} busy={busy}
               onMonthChange={setMonth} onSelect={selectDate} describeDay={describeDay} />
-            {draft ? <PeriodRangeControls draft={draft} busy={busy} onStep={step => { setDraft({ ...draft, step }); setWriteError(null); }}
-              onClearEnd={() => { setDraft({ ...draft, end: null, step: "complete" }); setWriteError(null); }}
+            {draft ? <PeriodRangeControls draft={draft} today={today} busy={busy} deleting={deleting} menuTrigger={menuTrigger}
+              onEndpoint={selectEndpoint}
+              onClearEnd={() => { setDraft(clearDraftEnd(draft)); setWriteError(null); }}
+              onRestoreEnd={() => { setDraft(restoreDraftEnd(draft)); setWriteError(null); }}
               onSave={saveRange} onCancel={() => { setDraft(null); setMonth(beforeEdit.current); setWriteError(null); }}
               onDelete={() => { setDeleting(true); setWriteError(null); }} /> : <div className="px-1">
-              <DateDetail date={selected} day={selectedDay} next={next} empty={selectedIsKnown} busy={busy} onAdjust={openDraft} />
-              <PeriodActions key={selected} candidates={endCandidates(periods, selected)} canBackfill={canBackfill}
+              <MenstrualDateDetail date={selected} today={today} day={selectedDay} next={next} empty={selectedIsKnown} busy={busy} onAdjust={openDraft} />
+              <PeriodActions key={selected} singlePeriod={selectedDay.records.length === 1 ? selectedDay.records[0].period : undefined}
+                onAdjust={openDraft} candidates={endCandidates(periods, selected)} canBackfill={canBackfill}
                 canStart={canBackfill && !selectedDay.records.length} busy={busy}
                 onStart={() => void submit(signal => createMenstrualPeriod({ start_date: selected }, signal), "已记录经期开始")}
                 onBackfill={() => openDraft()}
@@ -283,7 +236,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
           </section>
         </>}
       </PageScrollArea>
-      {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy}
+      {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy} finalFocus={menuTrigger}
         error={writeError} onClose={() => { setDeleting(false); setWriteError(null); }}
         onConfirm={() => {
           void submit(signal => deleteMenstrualPeriod(deleteTarget.id, signal), "已删除经期", deleteTarget.id, () => {

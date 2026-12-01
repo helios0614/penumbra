@@ -14,6 +14,10 @@ export function calendarDate(key: string): Date {
   return date;
 }
 
+export function shortDate(date: string, reference: string): string {
+  return format(calendarDate(date), date.slice(0, 4) === reference.slice(0, 4) ? "M月d日" : "yyyy年M月d日");
+}
+
 export function mayHaveDailyRecord(period: Period, date: string): boolean {
   return period.start_date <= date && (!period.actual_end_date || date <= period.actual_end_date);
 }
