@@ -145,7 +145,7 @@ export function MenstrualCalendar({ gridRef, today, month, selected, draft, busy
       {draft && <li className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded-full bg-primary-ink" aria-hidden="true" />范围草稿</li>}
       <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-(--menstrual-actual-fill)" aria-hidden="true" />已记录经期</li>
       <li className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-primary-ink/60" aria-hidden="true" />预计</li>
-      <li className="flex items-center gap-1.5 text-primary-ink"><span className="size-1 rounded-full bg-primary" aria-hidden="true" />有每日记录</li>
+      <li className="flex items-center gap-1.5"><span className="size-1 rounded-full bg-primary" aria-hidden="true" />有每日记录</li>
     </ul>
   </>;
 }
