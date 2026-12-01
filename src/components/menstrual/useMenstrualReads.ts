@@ -2,19 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { endOfMonth, startOfMonth } from "date-fns";
 import { ApiError } from "@/lib/api";
 import {
-  getMenstrualDays, getMenstrualOverview, getMenstrualPeriods, menstrualReadError,
-  type DailyRecord, type MenstrualOverview, type Period,
+  getMenstrualDays, getMenstrualOverview, getMenstrualPeriods, getMenstrualSettings, menstrualReadError,
+  type DailyRecord, type MenstrualOverview, type MenstrualSettings, type Period,
 } from "@/domain/menstrual/menstrual-client";
 import { dateKey, periodsForDays } from "./menstrual-calendar";
 
-type Read<T> = { readonly data: T; readonly error?: never } | { readonly error: string; readonly data?: T };
+export type MenstrualRead<T> = { readonly data: T; readonly error?: never } | { readonly error: string; readonly data?: T };
 const emptyPeriods: readonly Period[] = [];
 
-export function useMenstrualReads(today: string, month: Date, selected: string) {
-  const [periods, setPeriods] = useState<Read<readonly Period[]>>();
+export function useMenstrualReads(today: string, month: Date, selected: string, settingsRequested: boolean) {
+  const [periods, setPeriods] = useState<MenstrualRead<readonly Period[]>>();
   const [periodsRefreshing, setPeriodsRefreshing] = useState(false);
-  const [overview, setOverview] = useState<Read<MenstrualOverview>>();
-  const [days, setDays] = useState<ReadonlyMap<string, Read<readonly DailyRecord[]>>>(() => new Map());
+  const [overview, setOverview] = useState<MenstrualRead<MenstrualOverview>>();
+  const [settings, setSettings] = useState<MenstrualRead<MenstrualSettings>>();
+  const [days, setDays] = useState<ReadonlyMap<string, MenstrualRead<readonly DailyRecord[]>>>(() => new Map());
   const [expired, setExpired] = useState(false);
   const sessionExpired = useRef(false);
   const requests = useRef(new Map<string, AbortController>()).current;
@@ -35,11 +36,12 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     setPeriods(undefined);
     setPeriodsRefreshing(false);
     setOverview(undefined);
+    setSettings(undefined);
     setDays(new Map());
     setExpired(true);
   }, [cancelAll]);
 
-  const load = useCallback(<T,>(key: string, read: (signal: AbortSignal) => Promise<T>, settle: (result: Read<T>) => void) => {
+  const load = useCallback(<T,>(key: string, read: (signal: AbortSignal) => Promise<T>, settle: (result: MenstrualRead<T>) => void) => {
     const controller = new AbortController();
     requests.set(key, controller);
     void read(controller.signal).then(data => {
@@ -73,6 +75,8 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
     }
     if (overview) requests.delete("overview");
     else if (!requests.has("overview")) load("overview", signal => getMenstrualOverview(today, signal), setOverview);
+    if (settings) requests.delete("settings");
+    else if (settingsRequested && !requests.has("settings")) load("settings", getMenstrualSettings, setSettings);
 
     const needed = new Set(periodsForDays(periodData, monthStart, monthEnd, selected).map(period => period.id));
     for (const key of requests.keys()) {
@@ -88,7 +92,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
         setDays(current => new Map(current).set(id, result));
       });
     }
-  }, [cancel, days, expired, load, monthStart, monthEnd, overview, periodData, periods, periodsRefreshing, requests, selected, today]);
+  }, [cancel, days, expired, load, monthStart, monthEnd, overview, periodData, periods, periodsRefreshing, requests, selected, settings, settingsRequested, today]);
 
   function retryDays() {
     const needed = periodsForDays(periodData, monthStart, monthEnd, selected);
@@ -149,11 +153,13 @@ export function useMenstrualReads(today: string, month: Date, selected: string) 
   }
 
   return {
-    periods, overview, days, expired, periodsRefreshing,
+    periods, overview, settings, days, expired, periodsRefreshing,
     expireSession, sessionAvailable: () => !sessionExpired.current,
     refreshAfterWrite, refreshDaysFor, applyDailyRecord,
     retryPeriods: refreshPeriods,
     retryOverview: () => { cancel("overview"); setOverview(undefined); },
+    retrySettings: () => { cancel("settings"); setSettings(undefined); },
+    applySettings: (data: MenstrualSettings) => { cancel("settings"); setSettings({ data }); },
     retryDays,
     retrySession: () => {
       sessionExpired.current = false;

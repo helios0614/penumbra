@@ -83,6 +83,15 @@ export interface MenstrualOverview {
   readonly period_end_prediction: PeriodEndPrediction | null;
 }
 
+export interface MenstrualSettings {
+  readonly reference_cycle_length_days: number | null;
+  readonly reference_period_duration_days: number | null;
+  readonly include_predicted_end_dates_in_statistics: boolean;
+  readonly updated_at: string | null;
+}
+
+export type MenstrualSettingsPatch = Partial<Omit<MenstrualSettings, "updated_at">>;
+
 export interface PeriodCreate {
   readonly start_date: string;
   readonly actual_end_date?: string;
@@ -102,6 +111,14 @@ export function getMenstrualPeriods(signal: AbortSignal) {
 
 export function getMenstrualOverview(today: string, signal: AbortSignal) {
   return apiGet<MenstrualOverview>(`${base}/overview`, { query: { as_of: today }, cache: "no-store", signal });
+}
+
+export function getMenstrualSettings(signal: AbortSignal) {
+  return apiGet<MenstrualSettings>(`${base}/settings`, { cache: "no-store", signal });
+}
+
+export function patchMenstrualSettings(body: MenstrualSettingsPatch, signal: AbortSignal) {
+  return apiRequest<MenstrualSettings>(`${base}/settings`, { method: "PATCH", body: { ...body }, cache: "no-store", signal });
 }
 
 export function getMenstrualDays(periodId: string, signal: AbortSignal) {
@@ -157,6 +174,15 @@ export function menstrualDayWriteError(error: unknown): string {
     return "这一天已不在该次经期的范围内。请核对经期日期后再试。";
   }
   return menstrualWriteError(error);
+}
+
+export function menstrualSettingsWriteError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 422) return "请检查参考天数。可留空，或填写 1–366 的整数。";
+    if (error.status === 503) return "服务正在维护，请稍后重试。";
+    if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") return "未收到保存结果，请重试。";
+  }
+  return "暂时无法保存设置，请重试。";
 }
 
 export function menstrualReadError(error: unknown): string {

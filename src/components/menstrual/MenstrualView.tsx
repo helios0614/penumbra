@@ -1,55 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { endOfMonth, startOfMonth } from "date-fns";
-import { LoaderCircle, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import {
   createMenstrualPeriod, deleteMenstrualDay, deleteMenstrualPeriod, menstrualDayWriteError, menstrualErrorCode,
-  menstrualWriteError, patchMenstrualPeriod, putMenstrualDay, type DailyPut, type DailyRecord, type NextStartPrediction, type Period,
+  menstrualSettingsWriteError, menstrualWriteError, patchMenstrualPeriod, patchMenstrualSettings, putMenstrualDay,
+  type DailyPut, type DailyRecord, type MenstrualSettingsPatch, type Period,
 } from "@/domain/menstrual/menstrual-client";
 import { focusMenstrualCalendar, MenstrualCalendar } from "./MenstrualCalendar";
 import { MenstrualDailySheet, type DailyEditorTarget } from "./MenstrualDailySheet";
 import { DailyRecordAction, MenstrualDateDetail, type EditMenstrualDay } from "./MenstrualDateDetail";
+import { MenstrualPageHeader, type MenstrualPage } from "./MenstrualPageHeader";
+import { Loading, ReadError } from "./MenstrualReadFeedback";
+import { MenstrualSettingsView } from "./MenstrualSettingsView";
+import { MenstrualStatistics, PredictionSummary } from "./MenstrualStatistics";
 import { PeriodActions, PeriodDeleteDialog, PeriodRangeControls } from "./MenstrualPeriodActions";
 import {
   clearDraftEnd, endCandidates, periodDraft, pickRangeDate, rangeWrite, restoreDraftEnd, selectDraftEndpoint,
   type PeriodDraft, type RangeEndpoint,
 } from "./menstrual-period-edit";
-import { calendarDate, dateKey, mayHaveDailyRecord, nextStartNote, periodsForDays, projectMenstrualDay, shortDate, type MenstrualDay } from "./menstrual-calendar";
+import { calendarDate, dateKey, mayHaveDailyRecord, periodsForDays, projectMenstrualDay, shortDate, type MenstrualDay } from "./menstrual-calendar";
 import { useMenstrualReads } from "./useMenstrualReads";
 
-function Loading({ children }: { readonly children: string }) {
-  return <p className="flex items-center gap-2 text-sm text-muted-strong" role="status">
-    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{children}
-  </p>;
-}
-
-function ReadError({ title, message, retry, label }: {
-  readonly title: string; readonly message: string; readonly retry: () => void; readonly label: string;
-}) {
-  return <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-    <p role="alert" className="min-w-0 text-muted-strong">{title}。{message}</p>
-    <Button variant="soft-primary" size="compact" onClick={retry}>{label}</Button>
-  </div>;
-}
-
-function PredictionSummary({ next, today }: { readonly next: NextStartPrediction; readonly today: string }) {
-  const note = nextStartNote(next);
-  const start = next.range_start_date, end = next.range_end_date;
-  return <>
-    {next.center_date && <p className="mt-0.5 text-2xl leading-8 font-semibold text-foreground">
-      {shortDate(next.center_date, today)}
-    </p>}
-    {start && end && <p className="text-sm text-muted-strong">参考范围 {shortDate(start, today)} – {shortDate(end, start)}</p>}
-    {note && <p className="text-xs leading-5 text-muted-strong">{note}</p>}
-  </>;
-}
-
 export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
+  const [page, setPage] = useState<MenstrualPage>("calendar");
+  const [settingsRequested, setSettingsRequested] = useState(false);
   const [today] = useState(() => dateKey(new Date()));
   const [month, setMonth] = useState(() => startOfMonth(calendarDate(today)));
   const [selected, setSelected] = useState(today);
@@ -64,7 +41,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const calendarGrid = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const toast = useToast("menstrual");
-  const reads = useMenstrualReads(today, month, selected);
+  const reads = useMenstrualReads(today, month, selected, settingsRequested);
 
   useEffect(() => () => {
     const request = write.current;
@@ -111,6 +88,21 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
         setBusy(false);
       }
     }
+  }
+
+  function navigate(target: MenstrualPage) {
+    if (write.current || draft || editingDay || target === page) return;
+    if (target === "statistics" && reads.overview) reads.retryOverview();
+    if (target === "settings") setSettingsRequested(true);
+    setWriteError(null);
+    setPage(target);
+  }
+
+  function saveSettings(patch: MenstrualSettingsPatch) {
+    void runWrite(signal => patchMenstrualSettings(patch, signal), saved => {
+      reads.applySettings(saved);
+      reads.retryOverview();
+    }, menstrualSettingsWriteError, "已保存经期设置");
   }
 
   function submit(
@@ -243,13 +235,10 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   return <TooltipProvider>
     <main className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
       aria-labelledby="menstrual-title">
-      <PageHeader title="经期日历" titleId="menstrual-title" eyebrow="CYCLE NOTES" description="记下每次经期，慢慢了解自己的节奏。" actions={
-        <Tooltip>
-          <TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" onClick={onBack} />}><X aria-hidden="true" /></TooltipTrigger>
-          <TooltipContent>返回桌面</TooltipContent>
-        </Tooltip>
-      } />
-      <PageScrollArea label="经期日历页面内容" topLabel="回到经期日历顶部" className="mt-3 sm:mt-4" contentClassName="space-y-3 sm:space-y-4">
+      <MenstrualPageHeader page={page} disabled={busy || Boolean(draft || editingDay)} loginExpired={reads.expired}
+        onNavigate={navigate} onBack={onBack} />
+      <PageScrollArea label="经期日历页面内容" topLabel="回到经期日历顶部" hidden={page !== "calendar" && !reads.expired}
+        className="mt-3 sm:mt-4" contentClassName="space-y-3 sm:space-y-4">
         {reads.expired ? <section className="mist-glass rounded-[24px] px-4 py-3">
           <ReadError title="登录状态不可用" message="请登录后重新读取。" retry={reads.retrySession} label="重新读取" />
         </section> : <>
@@ -281,8 +270,8 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
             </div>}
             <div className="px-1">
               <div className="empty:hidden mt-2 space-y-1.5">
-                {busy && !draft && !editingDay && <Loading>正在提交经期记录</Loading>}
-                {writeError && !deleting && !editingDay && <p className="text-sm text-destructive" role="alert">{writeError}</p>}
+                {busy && page === "calendar" && !draft && !editingDay && <Loading>正在提交经期记录</Loading>}
+                {writeError && page === "calendar" && !deleting && !editingDay && <p className="text-sm text-destructive" role="alert">{writeError}</p>}
                 {(!reads.periods || reads.periodsRefreshing) && <Loading>正在读取经期记录</Loading>}
                 {reads.periods?.error && <ReadError title="经期读取失败" message={reads.periods.error} retry={reads.retryPeriods} label="重试经期记录" />}
                 {failure && <ReadError title="部分每日记录读取失败" message={failure} retry={reads.retryDays} label="重试每日明细" />}
@@ -292,6 +281,9 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
           </section>
         </>}
       </PageScrollArea>
+      {!reads.expired && page === "statistics" && <MenstrualStatistics overview={reads.overview} onRetry={reads.retryOverview} />}
+      {!reads.expired && settingsRequested && <MenstrualSettingsView hidden={page !== "settings"} settings={reads.settings}
+        busy={busy} error={page === "settings" ? writeError : null} onRetry={reads.retrySettings} onSave={saveSettings} />}
       {!reads.expired && editingDay && <MenstrualDailySheet target={editingDay} today={today} busy={busy}
         error={writeError} trigger={dailyTrigger} onClose={closeDaily} onSave={saveDaily} />}
       {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy} finalFocus={menuTrigger}

@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import {
   createMenstrualPeriod, deleteMenstrualDay, deleteMenstrualPeriod, getMenstrualDays, getMenstrualOverview,
-  getMenstrualPeriods, menstrualDayWriteError, menstrualReadError, menstrualWriteError, patchMenstrualPeriod, putMenstrualDay,
+  getMenstrualPeriods, getMenstrualSettings, menstrualDayWriteError, menstrualReadError, menstrualWriteError,
+  patchMenstrualPeriod, patchMenstrualSettings, putMenstrualDay,
 } from "./menstrual-client";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("menstrual read client", () => {
-  it("only uses the three same-origin GET shapes, forwards cancellation, and bypasses HTTP cache", async () => {
+  it("uses the three same-origin calendar GET shapes, forwards cancellation, and bypasses HTTP cache", async () => {
     const fetch = vi.fn(async () => Response.json([]));
     vi.stubGlobal("fetch", fetch);
     const { signal } = new AbortController();
@@ -60,6 +61,23 @@ describe("menstrual read client", () => {
       [url, expect.objectContaining({ method: "DELETE", cache: "no-store", credentials: "include", signal: expect.any(AbortSignal) })],
     ]);
     expect(fetch.mock.calls[1][1].body).toBeUndefined();
+  });
+
+  it("reads and patches authenticated settings, preserving explicit null and omitting untouched values", async () => {
+    const settings = { reference_cycle_length_days: 28, reference_period_duration_days: 5,
+      include_predicted_end_dates_in_statistics: false, updated_at: null };
+    const saved = { ...settings, reference_period_duration_days: null, include_predicted_end_dates_in_statistics: true };
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(settings)).mockResolvedValueOnce(Response.json(saved));
+    vi.stubGlobal("fetch", fetch);
+    const { signal } = new AbortController();
+    const patch = { reference_period_duration_days: null, include_predicted_end_dates_in_statistics: true };
+    expect(await getMenstrualSettings(signal)).toEqual(settings);
+    expect(await patchMenstrualSettings(patch, signal)).toEqual(saved);
+    const init = { cache: "no-store", credentials: "include", signal: expect.any(AbortSignal) };
+    expect(fetch.mock.calls).toEqual([
+      ["/api/menstrual/settings", expect.objectContaining({ ...init, method: "GET" })],
+      ["/api/menstrual/settings", expect.objectContaining({ ...init, method: "PATCH", body: JSON.stringify(patch) })],
+    ]);
   });
 
   it("explains a daily date conflict without disclosing the backend payload", () => {
