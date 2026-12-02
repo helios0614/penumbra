@@ -12,6 +12,7 @@ const SHORTCUTS: DesktopAppId[] = [
   "notes",
   "diary",
   "menstrual",
+  "habits",
   "music",
   "weather",
   "clock",

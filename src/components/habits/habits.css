@@ -1,0 +1,115 @@
+/* Habit-scoped color derivation from a single stored base color (--habit-color). */
+.habit-scope {
+  --habit-ink: var(--habit-ink-light, var(--color-primary-ink));
+  --habit-tint: color-mix(in srgb, var(--habit-color, var(--color-primary)) 15%, transparent);
+  --habit-soft: color-mix(in srgb, var(--habit-color, var(--color-primary)) 24%, transparent);
+  --habit-track: color-mix(in srgb, var(--habit-color, var(--color-primary)) 14%, var(--color-muted));
+}
+
+.dark .habit-scope {
+  --habit-ink: var(--habit-ink-dark, var(--color-primary-ink));
+  --habit-tint: color-mix(in srgb, var(--habit-color, var(--color-primary)) 20%, transparent);
+  --habit-soft: color-mix(in srgb, var(--habit-color, var(--color-primary)) 30%, transparent);
+  --habit-track: color-mix(in srgb, var(--habit-color, var(--color-primary)) 18%, var(--color-muted));
+}
+
+.habit-icon-badge {
+  background-color: var(--habit-tint);
+  color: var(--habit-ink);
+}
+
+.habit-ink-text {
+  color: var(--habit-ink);
+}
+
+.habit-solid-fill {
+  background-color: var(--habit-color, var(--color-primary));
+  color: var(--habit-fg, #ffffff);
+}
+
+.habit-bar-track {
+  background-color: var(--habit-track);
+}
+
+.habit-bar-archived {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-muted-foreground) 16%, transparent) 0 3px,
+    transparent 3px 6px
+  );
+}
+
+/* Detail month calendar cells */
+.habit-calendar [data-today] > button {
+  box-shadow: inset 0 0 0 1.5px var(--habit-ink);
+  font-weight: 600;
+}
+
+.habit-calendar .habit-cal-completed > button {
+  background-color: var(--habit-color, var(--color-primary));
+  color: var(--habit-fg, #ffffff);
+  font-weight: 600;
+}
+
+.habit-calendar .habit-cal-completed > button:hover {
+  background-color: color-mix(in srgb, var(--habit-color, var(--color-primary)), black 8%);
+}
+
+.habit-calendar .habit-cal-partial > button {
+  background-color: var(--habit-tint);
+  color: var(--color-foreground);
+  font-weight: 500;
+}
+
+.habit-calendar .habit-cal-planned > button {
+  background-color: color-mix(in srgb, var(--habit-color, var(--color-primary)) 8%, transparent);
+  color: var(--color-foreground);
+}
+
+.habit-calendar .habit-cal-planned > button::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--habit-ink) 55%, transparent);
+  pointer-events: none;
+}
+
+.habit-calendar .habit-cal-unplanned > button {
+  color: var(--color-muted-foreground);
+}
+
+.habit-calendar .habit-cal-archived > button {
+  border: 1px dashed color-mix(in srgb, var(--color-muted-foreground) 40%, transparent);
+  color: var(--color-muted-foreground);
+}
+
+.habit-calendar .habit-cal-archived.habit-cal-completed > button {
+  border-color: color-mix(in srgb, var(--habit-fg, #ffffff) 65%, transparent);
+  color: var(--habit-fg, #ffffff);
+}
+
+.habit-calendar .habit-cal-before-start > button {
+  opacity: 0.32;
+  color: var(--color-muted-foreground);
+  cursor: default;
+}
+
+.habit-calendar .habit-cal-future > button {
+  opacity: 0.48;
+  color: var(--color-muted-foreground);
+  cursor: default;
+}
+
+.habit-calendar .habit-cal-future-planned > button::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--habit-ink) 55%, transparent);
+  pointer-events: none;
+}

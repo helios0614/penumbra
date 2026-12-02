@@ -1,4 +1,5 @@
 import {
+  CalendarCheck2,
   CalendarDays,
   CheckCircle2,
   Clock3,
@@ -29,6 +30,7 @@ const SHORTCUTS: EditorialShortcut[] = [
   { id: "todo", label: "待办", caption: "Focus", icon: CheckCircle2 },
   { id: "diary", label: "日记", caption: "Journal", icon: BookOpen },
   { id: "menstrual", label: "经期日历", caption: "Cycle", icon: Droplet },
+  { id: "habits", label: "打卡", caption: "Rituals", icon: CalendarCheck2 },
   { id: "quick-notes", label: "速记", caption: "Quick Notes", icon: NotebookPen },
   { id: "activity", label: "活动日志", caption: "Activity Log", icon: History },
   { id: "location", label: "定位", caption: "Location", icon: MapPin },

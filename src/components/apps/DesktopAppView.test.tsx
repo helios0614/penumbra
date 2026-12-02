@@ -51,6 +51,19 @@ describe("desktop memory route and navigation", () => {
     expect(renderToStaticMarkup(<DesktopAppView appId="menstrual" onBack={vi.fn()} />)).not.toContain("页面还在搭建中");
   });
 
+  it("adds the independent Habit Tracker app to both desktop grids", () => {
+    expect(isDesktopAppId("habits")).toBe(true);
+    if (!isDesktopAppId("habits")) return;
+    expect(DESKTOP_APP_META.habits.name).toBe("打卡");
+    for (const Grid of [DesktopApps, EditorialQuickApps]) {
+      const html = renderToStaticMarkup(<Grid onLaunch={vi.fn()} onSettings={vi.fn()} />);
+      expect(html).toContain('aria-label="打开打卡"');
+    }
+    const viewHtml = renderToStaticMarkup(<DesktopAppView appId="habits" onBack={vi.fn()} />);
+    expect(viewHtml).not.toContain("页面还在搭建中");
+    expect(viewHtml).not.toContain("desktop-app-mini-icon");
+  });
+
   it("adds a separate Quick Note app and preserves ordinary notes", () => {
     expect(isDesktopAppId("quick-notes")).toBe(true);
     expect(DESKTOP_APP_META["quick-notes"].name).toBe("速记");

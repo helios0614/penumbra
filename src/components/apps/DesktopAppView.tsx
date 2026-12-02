@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, type ComponentType } from "react";
 import { ToastProvider } from "@/components/ui/toast";
 import {
   ArrowLeft,
+  CalendarCheck2,
   CalendarDays,
   Droplet,
   CheckCircle2,
@@ -35,6 +36,9 @@ const DiaryView = lazy(() =>
 const MenstrualView = lazy(() =>
   import("@/components/menstrual/MenstrualView").then((module) => ({ default: module.MenstrualView })),
 );
+const HabitsView = lazy(() =>
+  import("@/components/habits/HabitsView").then((module) => ({ default: module.HabitsView })),
+);
 const ActivityView = lazy(() =>
   import("@/components/activity/ActivityView").then((module) => ({ default: module.ActivityView })),
 );
@@ -49,6 +53,7 @@ export type DesktopAppId =
   | "notes"
   | "diary"
   | "menstrual"
+  | "habits"
   | "clock"
   | "weather"
   | "music"
@@ -70,6 +75,7 @@ export const DESKTOP_APP_META: Record<DesktopAppId, DesktopAppMeta> = {
   notes: { name: "笔记", description: "记录临时想法和重要内容", icon: StickyNote },
   diary: { name: "日记", description: "按日期翻阅留下来的日记", icon: BookOpen },
   menstrual: { name: "经期日历", description: "查看经期记录与预计日期", icon: Droplet },
+  habits: { name: "打卡", description: "记录每日习惯与持续轨迹", icon: CalendarCheck2 },
   clock: { name: "闹钟", description: "一次性提醒与定时唤醒", icon: Clock3 },
   weather: { name: "天气", description: "查看天气和未来预报", icon: CloudSun },
   music: { name: "音乐", description: "播放和管理音乐", icon: Music2 },
@@ -94,7 +100,7 @@ export function DesktopAppView({
   const Icon = app.icon;
   const viewportRef = useRef<HTMLElement>(null);
   const scheduleApp = appId === "calendar" || appId === "todo" || appId === "clock";
-  const ownHeader = scheduleApp || appId === "chat" || appId === "memory" || appId === "quick-notes" || appId === "activity" || appId === "location" || appId === "diary" || appId === "menstrual";
+  const ownHeader = scheduleApp || appId === "chat" || appId === "memory" || appId === "quick-notes" || appId === "activity" || appId === "location" || appId === "diary" || appId === "menstrual" || appId === "habits";
 
   return (
     <ToastProvider key={appId} viewportRef={viewportRef} mobileClearance={16}>
@@ -134,6 +140,7 @@ export function DesktopAppView({
           {appId === "quick-notes" && <QuickNoteView onBack={onBack} />}
           {appId === "diary" && <DiaryView onBack={onBack} />}
           {appId === "menstrual" && <MenstrualView onBack={onBack} />}
+          {appId === "habits" && <HabitsView onBack={onBack} />}
           {appId === "activity" && <ActivityView onBack={onBack} />}
           {appId === "location" && <LocationView onBack={onBack} />}
           {scheduleApp && <ScheduleView key={appId} kind={appId === "calendar" ? "reminder" : appId === "todo" ? "todo" : "alarm"} onBack={onBack} />}
