@@ -20,17 +20,16 @@ import {
   isTodayWriteBlockedByArchive,
 } from "./habits-state";
 
-export type DayEditorSubmit =
-  | { readonly kind: "completion"; readonly completed: boolean; readonly note?: string | null }
-  | { readonly kind: "numeric-set"; readonly value: number; readonly note?: string | null }
-  | { readonly kind: "numeric-adjust"; readonly delta: number; readonly note?: string | null; readonly noteChanged: boolean }
-  | { readonly kind: "note-only"; readonly note: string | null };
+import type { DayEditorSubmit } from "./habit-day-write";
 
 interface HabitDayEditorProps {
   readonly habit: Habit;
   readonly day: HabitDay;
   readonly businessDate: string;
   readonly busy: boolean;
+  readonly writeBlocked?: boolean;
+  readonly dateChanged?: boolean;
+  readonly onReconcile?: () => void;
   readonly error: string | null;
   readonly onClose: () => void;
   readonly onSubmit: (action: DayEditorSubmit) => void;
@@ -46,26 +45,29 @@ export function HabitDayEditor({
   day,
   businessDate,
   busy,
+  writeBlocked = false,
+  dateChanged = false,
+  onReconcile,
   error,
   onClose,
   onSubmit,
 }: HabitDayEditorProps) {
   const isToday = day.date === businessDate;
   const blockedByArchive = isTodayWriteBlockedByArchive(habit, day.date, businessDate);
+  const unavailable = blockedByArchive || day.availability === "before_start";
   const existingRecord = day.record;
   const target = getDayTarget(day, habit.rule.target_value);
   const currentValue = existingRecord?.value ?? 0;
 
-  const [completed, setCompleted] = useState<boolean>(() =>
-    existingRecord ? existingRecord.completed : true,
-  );
+  const [completedDraft, setCompleted] = useState<boolean | null>(null);
+  const completed = completedDraft ?? existingRecord?.completed ?? true;
   const [numericMode, setNumericMode] = useState<"adjust" | "set">("adjust");
   const [adjustSign, setAdjustSign] = useState<1 | -1>(1);
   const [deltaInput, setDeltaInput] = useState("");
-  const [setValueInput, setSetValueInput] = useState(() =>
-    existingRecord && existingRecord.value !== null ? formatHabitNumber(existingRecord.value) : "",
-  );
-  const [note, setNote] = useState(() => existingRecord?.note ?? "");
+  const [setValueDraft, setSetValueInput] = useState<string | null>(null);
+  const [noteDraft, setNote] = useState<string | null>(null);
+  const setValueInput = setValueDraft ?? (existingRecord?.value == null ? "" : String(existingRecord.value));
+  const note = noteDraft ?? existingRecord?.note ?? "";
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const formId = useId();
@@ -73,7 +75,7 @@ export function HabitDayEditor({
   const noteId = useId();
 
   const initialNote = existingRecord?.note ?? null;
-  const nextNote = normalizeOptionalNote(note);
+  const nextNote = noteDraft === null ? initialNote : normalizeOptionalNote(noteDraft);
   const noteChanged = nextNote !== initialNote;
   const steps = suggestQuickSteps(target);
   const unitSuffix = habit.unit ? ` ${habit.unit}` : "";
@@ -96,7 +98,7 @@ export function HabitDayEditor({
 
   function handleFormSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || blockedByArchive) return;
+    if (busy || writeBlocked || onReconcile || unavailable) return;
     setValidationError(null);
 
     if (note.length > 4000) {
@@ -217,8 +219,8 @@ export function HabitDayEditor({
           <Button type="button" variant="ghost" size="comfortable" disabled={busy} onClick={onClose}>
             取消
           </Button>
-          {!blockedByArchive && (
-            <Button type="submit" form={formId} size="comfortable" loading={busy}>
+          {!unavailable && (
+            <Button type="submit" form={formId} size="comfortable" loading={busy} disabled={writeBlocked || Boolean(onReconcile)}>
               保存
             </Button>
           )}
@@ -226,6 +228,11 @@ export function HabitDayEditor({
       }
     >
       <form id={formId} className="space-y-4" onSubmit={handleFormSubmit} noValidate>
+        {dateChanged && (
+          <p className="text-xs leading-5 text-muted-strong" role="status">
+            业务日期已更新为 {day.date}，请核对当天记录后保存。
+          </p>
+        )}
         {blockedByArchive && (
           <p className="rounded-xl bg-muted/80 px-3 py-2.5 text-xs leading-5 text-muted-strong" role="status">
             已归档习惯不能在今日打卡，如需继续请先恢复习惯；历史日期记录仍可查看与修正。
@@ -233,7 +240,7 @@ export function HabitDayEditor({
         )}
 
         {habit.type === "completion" ? (
-          <fieldset className="space-y-2" disabled={busy || blockedByArchive}>
+          <fieldset className="space-y-2" disabled={busy || unavailable}>
             <legend className="text-xs font-medium text-muted-strong">完成状态</legend>
             <div className="grid grid-cols-2 gap-2">
               <Button
@@ -383,7 +390,7 @@ export function HabitDayEditor({
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
-                            setDeltaInput(formatHabitNumber(step));
+                            setDeltaInput(String(step));
                             setValidationError(null);
                           }}
                         >
@@ -423,7 +430,7 @@ export function HabitDayEditor({
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
-                            setSetValueInput(formatHabitNumber(target));
+                            setSetValueInput(String(target));
                             setValidationError(null);
                           }}
                         >
@@ -447,7 +454,7 @@ export function HabitDayEditor({
             surface="translucent"
             rows={2}
             maxLength={4000}
-            disabled={busy || blockedByArchive}
+            disabled={busy || unavailable}
             placeholder="记录一点补充说明…"
             value={note}
             onChange={(event) => {
@@ -456,6 +463,12 @@ export function HabitDayEditor({
             }}
           />
         </div>
+
+        {onReconcile && (
+          <Button type="button" variant="soft-primary" size="compact" disabled={busy} onClick={onReconcile}>
+            刷新并核对记录
+          </Button>
+        )}
 
         {activeError && (
           <p className="text-xs leading-5 text-destructive-foreground" role="alert">

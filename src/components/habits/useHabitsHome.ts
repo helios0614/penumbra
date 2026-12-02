@@ -4,14 +4,15 @@ import {
   adjustHabitDay,
   createHabit,
   getHabitsOverview,
+  habitChangedDay,
   habitErrorCode,
   habitReadError,
   habitWriteError,
+  isHabitWriteUnconfirmed,
   listHabits,
   reorderHabits,
   restoreHabit,
-  setHabitDay,
-  updateHabitDayNote,
+  toggleHabitToday,
 } from "@/domain/habits/habits-client";
 import type {
   Habit,
@@ -20,8 +21,18 @@ import type {
   HabitsOverview,
   OverviewHabit,
 } from "@/domain/habits/habits-types";
-import type { DayEditorSubmit } from "./HabitDayEditor";
+import { saveHabitDayEdit, type DayEditorSubmit, type DayEditResult } from "./habit-day-write";
+import { useHabitWrites, type HabitWrites } from "./useHabitWrites";
 import { patchOverviewWithDay } from "./habits-state";
+
+interface OverviewRefreshOptions {
+  readonly silentOnError?: boolean;
+  readonly afterWrite?: true | string;
+}
+
+type QuickResult =
+  | { readonly ok: true; readonly updatedDay: HabitDay }
+  | { readonly ok: false; readonly error?: string; readonly unconfirmed?: boolean };
 
 export interface UseHabitsHomeResult {
   readonly overview: HabitsOverview | null;
@@ -29,21 +40,22 @@ export interface UseHabitsHomeResult {
   readonly error: string | null;
   readonly refreshError: string | null;
   readonly expired: boolean;
-  readonly togglingIds: ReadonlySet<string>;
+  readonly writes: HabitWrites;
   readonly archivedHabits: readonly Habit[];
   readonly archivedLoading: boolean;
   readonly archivedError: string | null;
   readonly activeListForOrder: readonly Habit[];
-  readonly refreshOverview: (options?: { readonly silentOnError?: boolean }) => Promise<boolean>;
+  readonly refreshOverview: (options?: OverviewRefreshOptions) => Promise<boolean>;
   readonly loadArchived: () => Promise<void>;
   readonly retrySession: () => void;
-  readonly toggleCompletion: (item: OverviewHabit) => Promise<{ readonly ok: boolean; readonly error?: string }>;
-  readonly quickIncrement: (item: OverviewHabit) => Promise<{ readonly ok: boolean; readonly error?: string }>;
+  readonly toggleCompletion: (item: OverviewHabit) => Promise<QuickResult>;
+  readonly quickIncrement: (item: OverviewHabit) => Promise<QuickResult>;
   readonly submitDayEdit: (
     habit: Habit,
     day: HabitDay,
     action: DayEditorSubmit,
-  ) => Promise<{ readonly ok: boolean; readonly error?: string; readonly updatedDay?: HabitDay }>;
+    today?: boolean,
+  ) => Promise<DayEditResult>;
   readonly submitCreate: (body: HabitCreate) => Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly submitReorder: (habitIds: readonly string[]) => Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly submitRestore: (habit: Habit) => Promise<{ readonly ok: boolean; readonly error?: string }>;
@@ -55,7 +67,8 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
   const [error, setError] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
-  const [togglingIds, setTogglingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const writes = useHabitWrites();
+  const { begin } = writes;
 
   const [archivedHabits, setArchivedHabits] = useState<readonly Habit[]>([]);
   const [archivedLoading, setArchivedLoading] = useState(false);
@@ -80,7 +93,7 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
   }, []);
 
   const refreshOverview = useCallback(
-    async (options?: { readonly silentOnError?: boolean }): Promise<boolean> => {
+    async (options?: OverviewRefreshOptions): Promise<boolean> => {
       if (sessionExpired.current) return false;
       overviewReq.current?.abort();
       const controller = new AbortController();
@@ -109,7 +122,8 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
         const message = habitReadError(err);
         setLoading(false);
         if (options?.silentOnError) {
-          setRefreshError(`记录已保存，但统计刷新失败：${message}`);
+          const saved = options.afterWrite === true ? "记录已保存" : options.afterWrite;
+          setRefreshError(saved ? `${saved}，但统计刷新失败：${message}` : message);
         } else {
           setError(message);
         }
@@ -170,142 +184,85 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [active, expired, refreshOverview]);
 
+  const applySavedDay = useCallback((habitId: string, day: HabitDay, displayedDate?: string) => {
+    overviewReq.current?.abort();
+    overviewReq.current = null;
+    setOverview((current) => (current ? patchOverviewWithDay(current, habitId, day) : current));
+    let afterWrite: true | string = true;
+    if (displayedDate && displayedDate !== day.date) {
+      const value = day.record?.value;
+      afterWrite = `已保存 ${day.date} 的打卡${value == null ? "" : `，累计 ${value}`}`;
+    }
+    void refreshOverview({ silentOnError: true, afterWrite });
+  }, [refreshOverview]);
+
+  const runQuickWrite = useCallback(async (
+    item: OverviewHabit,
+    write: () => Promise<HabitDay>,
+  ): Promise<QuickResult> => {
+    if (sessionExpired.current) return { ok: false };
+    const end = begin(item.habit.id);
+    if (!end) return { ok: false };
+    try {
+      const updatedDay = await write();
+      if (mounted.current) applySavedDay(item.habit.id, updatedDay, item.today.date);
+      return { ok: true, updatedDay };
+    } catch (err) {
+      if (!mounted.current) return { ok: false };
+      if (err instanceof ApiError && err.status === 401) {
+        expireSession();
+        return { ok: false };
+      }
+      const error = habitWriteError(err);
+      const unconfirmed = isHabitWriteUnconfirmed(err);
+      if (unconfirmed) setRefreshError(error);
+      return { ok: false, error, unconfirmed };
+    } finally {
+      end();
+    }
+  }, [applySavedDay, begin, expireSession]);
+
   const toggleCompletion = useCallback(
-    async (item: OverviewHabit) => {
-      const habitId = item.habit.id;
-      if (sessionExpired.current || togglingIds.has(habitId)) {
+    (item: OverviewHabit) => runQuickWrite(item, () => toggleHabitToday(item.habit.id)),
+    [runQuickWrite],
+  );
+
+  const quickIncrement = useCallback((item: OverviewHabit): Promise<QuickResult> => {
+    const delta = item.habit.quick_increment;
+    if (delta === null || delta <= 0) return Promise.resolve({ ok: false });
+    return runQuickWrite(item, () => adjustHabitDay(item.habit.id, "today", { delta }));
+  }, [runQuickWrite]);
+
+  const submitDayEdit = useCallback(async (
+    habit: Habit,
+    day: HabitDay,
+    action: DayEditorSubmit,
+    today = false,
+  ): Promise<DayEditResult> => {
+    if (sessionExpired.current) return { ok: false };
+    const end = begin(habit.id);
+    if (!end) return { ok: false };
+    try {
+      const target = today ? { expectedBusinessDate: day.date } : day.date;
+      const updatedDay = await saveHabitDayEdit(habit.id, target, action);
+      if (mounted.current) applySavedDay(habit.id, updatedDay, day.date);
+      return { ok: true, updatedDay };
+    } catch (err) {
+      if (!mounted.current) return { ok: false };
+      if (err instanceof ApiError && err.status === 401) {
+        expireSession();
         return { ok: false };
       }
-      const nextCompleted = !item.today.record?.completed;
-      setTogglingIds((current) => new Set(current).add(habitId));
-      try {
-        const updatedDay = await setHabitDay(habitId, item.today.date, { completed: nextCompleted });
-        if (!mounted.current) return { ok: true };
-        overviewReq.current?.abort();
-        overviewReq.current = null;
-        setOverview((current) => (current ? patchOverviewWithDay(current, habitId, updatedDay) : current));
+      const changedDay = today ? habitChangedDay(err) : undefined;
+      if (changedDay) {
         void refreshOverview({ silentOnError: true });
-        return { ok: true };
-      } catch (err) {
-        if (!mounted.current) return { ok: false };
-        if (err instanceof ApiError && err.status === 401) {
-          expireSession();
-          return { ok: false };
-        }
-        return { ok: false, error: habitWriteError(err) };
-      } finally {
-        if (mounted.current) {
-          setTogglingIds((current) => {
-            const next = new Set(current);
-            next.delete(habitId);
-            return next;
-          });
-        }
+        return { ok: false, changedDay };
       }
-    },
-    [expireSession, refreshOverview, togglingIds],
-  );
-
-  const quickIncrement = useCallback(
-    async (item: OverviewHabit) => {
-      const habitId = item.habit.id;
-      const delta = item.habit.quick_increment;
-      if (sessionExpired.current || delta === null || delta <= 0 || togglingIds.has(habitId)) {
-        return { ok: false };
-      }
-      setTogglingIds((current) => new Set(current).add(habitId));
-      try {
-        const updatedDay = await adjustHabitDay(habitId, item.today.date, { delta });
-        if (!mounted.current) return { ok: true };
-        overviewReq.current?.abort();
-        overviewReq.current = null;
-        setOverview((current) => (current ? patchOverviewWithDay(current, habitId, updatedDay) : current));
-        void refreshOverview({ silentOnError: true });
-        return { ok: true };
-      } catch (err) {
-        if (!mounted.current) return { ok: false };
-        if (err instanceof ApiError && err.status === 401) {
-          expireSession();
-          return { ok: false };
-        }
-        return { ok: false, error: habitWriteError(err) };
-      } finally {
-        if (mounted.current) {
-          setTogglingIds((current) => {
-            const next = new Set(current);
-            next.delete(habitId);
-            return next;
-          });
-        }
-      }
-    },
-    [expireSession, refreshOverview, togglingIds],
-  );
-
-  const submitDayEdit = useCallback(
-    async (habit: Habit, day: HabitDay, action: DayEditorSubmit) => {
-      if (sessionExpired.current) return { ok: false };
-      let writtenDay: HabitDay | undefined;
-      try {
-        if (action.kind === "completion") {
-          writtenDay = await setHabitDay(habit.id, day.date, {
-            completed: action.completed,
-            ...(action.note !== undefined ? { note: action.note } : {}),
-          });
-        } else if (action.kind === "numeric-set") {
-          writtenDay = await setHabitDay(habit.id, day.date, {
-            value: action.value,
-            ...(action.note !== undefined ? { note: action.note } : {}),
-          });
-        } else if (action.kind === "note-only") {
-          writtenDay = await updateHabitDayNote(habit.id, day.date, { note: action.note });
-        } else {
-          writtenDay = await adjustHabitDay(habit.id, day.date, { delta: action.delta });
-          if (mounted.current) {
-            const adjusted = writtenDay;
-            overviewReq.current?.abort();
-            overviewReq.current = null;
-            setOverview((current) => (current ? patchOverviewWithDay(current, habit.id, adjusted) : current));
-          }
-          if (action.noteChanged) {
-            try {
-              writtenDay = await updateHabitDayNote(habit.id, day.date, { note: action.note ?? null });
-            } catch (noteErr) {
-              if (!mounted.current) return { ok: false };
-              if (noteErr instanceof ApiError && noteErr.status === 401) {
-                expireSession();
-                return { ok: false };
-              }
-              void refreshOverview({ silentOnError: true });
-              return {
-                ok: false,
-                updatedDay: writtenDay,
-                error: `数值已保存，但备注更新失败：${habitWriteError(noteErr)}`,
-              };
-            }
-          }
-        }
-
-        if (!mounted.current) return { ok: true, updatedDay: writtenDay };
-        if (writtenDay) {
-          const finalDay = writtenDay;
-          overviewReq.current?.abort();
-          overviewReq.current = null;
-          setOverview((current) => (current ? patchOverviewWithDay(current, habit.id, finalDay) : current));
-        }
-        void refreshOverview({ silentOnError: true });
-        return { ok: true, updatedDay: writtenDay };
-      } catch (err) {
-        if (!mounted.current) return { ok: false };
-        if (err instanceof ApiError && err.status === 401) {
-          expireSession();
-          return { ok: false };
-        }
-        return { ok: false, error: habitWriteError(err) };
-      }
-    },
-    [expireSession, refreshOverview],
-  );
+      return { ok: false, error: habitWriteError(err), unconfirmed: isHabitWriteUnconfirmed(err) };
+    } finally {
+      end();
+    }
+  }, [applySavedDay, begin, expireSession, refreshOverview]);
 
   const submitCreate = useCallback(
     async (body: HabitCreate) => {
@@ -313,7 +270,7 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
       try {
         await createHabit(body);
         if (!mounted.current) return { ok: true };
-        void refreshOverview({ silentOnError: true });
+        void refreshOverview({ silentOnError: true, afterWrite: true });
         return { ok: true };
       } catch (err) {
         if (!mounted.current) return { ok: false };
@@ -333,7 +290,7 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
       try {
         await reorderHabits(habitIds);
         if (!mounted.current) return { ok: true };
-        void refreshOverview({ silentOnError: true });
+        void refreshOverview({ silentOnError: true, afterWrite: true });
         return { ok: true };
       } catch (err) {
         if (!mounted.current) return { ok: false };
@@ -359,11 +316,13 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
   const submitRestore = useCallback(
     async (habit: Habit) => {
       if (sessionExpired.current) return { ok: false };
+      const end = begin(habit.id);
+      if (!end) return { ok: false };
       try {
         await restoreHabit(habit.id);
         if (!mounted.current) return { ok: true };
         setArchivedHabits((current) => current.filter((item) => item.id !== habit.id));
-        void refreshOverview({ silentOnError: true });
+        void refreshOverview({ silentOnError: true, afterWrite: true });
         return { ok: true };
       } catch (err) {
         if (!mounted.current) return { ok: false };
@@ -372,9 +331,11 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
           return { ok: false };
         }
         return { ok: false, error: habitWriteError(err) };
+      } finally {
+        end();
       }
     },
-    [expireSession, refreshOverview],
+    [begin, expireSession, refreshOverview],
   );
 
   const retrySession = useCallback(() => {
@@ -392,7 +353,7 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
     error,
     refreshError,
     expired,
-    togglingIds,
+    writes,
     archivedHabits,
     archivedLoading,
     archivedError,

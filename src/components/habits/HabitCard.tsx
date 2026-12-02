@@ -14,7 +14,7 @@ interface HabitCardProps {
   readonly onOpenDetail: (habitId: string) => void;
   readonly onQuickToggle: (item: OverviewHabit) => void;
   readonly onQuickIncrement: (item: OverviewHabit) => void;
-  readonly onOpenDayEditor: (item: OverviewHabit, day: HabitDay) => void;
+  readonly onOpenDayEditor: (item: OverviewHabit, day: HabitDay, today?: boolean) => void;
 }
 
 function habitStatusCaption(item: OverviewHabit): string {
@@ -143,7 +143,7 @@ export function HabitCard({
                 type="button"
                 disabled={beforeStart || toggling}
                 aria-busy={toggling || undefined}
-                aria-label={`为 ${habit.name} 快速增加 ${formatHabitNumber(habit.quick_increment)}${habit.unit ? ` ${habit.unit}` : ""}`}
+                aria-label={`为 ${habit.name} 快速增加 ${String(habit.quick_increment)}${habit.unit ? ` ${habit.unit}` : ""}`}
                 data-slot="habit-quick-increment"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -156,7 +156,7 @@ export function HabitCard({
                   {toggling ? (
                     <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
-                    `+${formatHabitNumber(habit.quick_increment)}`
+                    `+${String(habit.quick_increment)}`
                   )}
                 </span>
               </button>
@@ -168,7 +168,7 @@ export function HabitCard({
                 data-slot="habit-numeric-record"
                 onClick={(event) => {
                   event.stopPropagation();
-                  if (!beforeStart) onOpenDayEditor(item, today);
+                  if (!beforeStart) onOpenDayEditor(item, today, true);
                 }}
                 onKeyDown={(event) => event.stopPropagation()}
                 className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-45"

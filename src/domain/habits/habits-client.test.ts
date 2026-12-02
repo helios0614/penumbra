@@ -24,7 +24,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("habits HTTP client contracts", () => {
   it("calls all 14 PR1 habit endpoints with expected methods, queries, payloads, credentials, and no-store cache", async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({}));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/overview")) return Response.json({habits: []});
+      if (url.includes("?archived=") || url.endsWith("/order")) return Response.json([]);
+      if (url === "/api/habits/h1" && init?.method === "GET") return Response.json({habit: {}});
+      return Response.json({});
+    });
     vi.stubGlobal("fetch", fetchMock);
     const { signal } = new AbortController();
 
@@ -116,5 +122,35 @@ describe("habits HTTP client contracts", () => {
       detail: { code: "quick_note_config_invalid", message: "速记时段配置不可用" },
     });
     expect(habitReadError(err)).toBe("速记时段配置不可用");
+  });
+});
+
+
+describe("Habit rollout and failure mapping", () => {
+  it("normalizes a PR1 overview response that omits the shortcut", async () => {
+    const habit = {
+      id:"old", name:"Drink", icon:"droplet", color:"#123", type:"numeric", unit:"L",
+      start_date:"2026-01-10", sort_order:0, archived:false, created_at:1, updated_at:1,
+      rule:{effective_from:"2026-01-10",target_value:2,weekdays:null}, pending_rule:null,
+    };
+    const today = {date:"2026-01-12",availability:"active",planned:true,target_value:2,record:null};
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      business_date:"2026-01-12", planned_count:1, completed_planned_count:0,
+      habits:[{habit,today,recent_days:[today],current_streak:0}],
+    })));
+    expect((await getHabitsOverview()).habits[0].habit.quick_increment).toBeNull();
+  });
+
+  it.each(["NETWORK_ERROR", "TIMEOUT", "INVALID_RESPONSE"] as const)("treats a %s write as unconfirmed until read back", (code) => {
+    expect(habitWriteError(new ApiError("raw", 0, undefined, code))).toBe("未收到保存结果，请刷新核对后再试。");
+  });
+
+  it("distinguishes Main maintenance, unclassified server errors, and Quick Note configuration", () => {
+    const maintenance = new ApiError("raw", 503, {detail:{code:"main_migration_only"}});
+    expect(habitReadError(maintenance)).toContain("维护");
+    expect(habitWriteError(maintenance)).not.toContain("速记");
+    expect(habitWriteError(new ApiError("raw", 503))).toBe("未收到保存结果，请刷新核对后再试。");
+    const config = new ApiError("raw", 503, {detail:{code:"invalid_trigger_config",message:"请检查速记时间"}});
+    expect(habitWriteError(config)).toBe("请检查速记时间");
   });
 });

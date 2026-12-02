@@ -21,7 +21,10 @@ import { habitColorStyle } from "./habits-colors";
 import { formatRuleSummary, monthKeyFromIso } from "./habits-format";
 import { HabitIcon } from "./habits-icons";
 import { HabitCalendar } from "./HabitCalendar";
-import { HabitDayEditor, type DayEditorSubmit } from "./HabitDayEditor";
+import { HabitDayEditor } from "./HabitDayEditor";
+import type { DayEditorSubmit } from "./habit-day-write";
+import type { HabitWrites } from "./useHabitWrites";
+import { getHabitDay, habitReadError } from "@/domain/habits/habits-client";
 import { HabitFormModal } from "./HabitFormModal";
 import { HabitHistoryList } from "./HabitHistoryList";
 import { useHabitDetail } from "./useHabitDetail";
@@ -30,10 +33,11 @@ interface HabitDetailViewProps {
   readonly habitId: string;
   readonly initialBusinessDate?: string | null;
   readonly onBack: () => void;
+  readonly writes?: HabitWrites;
 }
 
-export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitDetailViewProps) {
-  const state = useHabitDetail(habitId, initialBusinessDate);
+export function HabitDetailView({ habitId, initialBusinessDate, onBack, writes }: HabitDetailViewProps) {
+  const state = useHabitDetail(habitId, initialBusinessDate, writes);
   const toast = useToast(`habit-detail:${habitId}`);
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -48,20 +52,15 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
   const [editingDay, setEditingDay] = useState<HabitDay | null>(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState<string | null>(null);
+  const [dayUnconfirmed, setDayUnconfirmed] = useState(false);
 
   const detail = state.detail;
   const habit = detail?.habit ?? null;
   const businessDate = detail?.business_date ?? state.calendar?.business_date ?? initialBusinessDate ?? "";
   const activeMonth = state.month ?? (businessDate ? monthKeyFromIso(businessDate) : null);
 
-  const hasKnownRecords = Boolean(
-    (detail && detail.stats.completed_days > 0) ||
-    state.history.length > 0 ||
-    state.calendar?.days.some((d) => d.record !== null),
-  );
-
   async function handleDaySubmit(action: DayEditorSubmit) {
-    if (!editingDay || dayBusy) return;
+    if (!editingDay || dayBusy || state.writeBusy || dayUnconfirmed) return;
     setDayBusy(true);
     setDayError(null);
     const result = await state.submitDayEdit(editingDay, action);
@@ -70,13 +69,28 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
       setEditingDay(null);
       toast.show({ type: "success", text: "已保存打卡记录", dedupeKey: "habit-day-save" });
     } else if (result.error) {
-      if (result.updatedDay) setEditingDay(result.updatedDay);
       setDayError(result.error);
+      setDayUnconfirmed(Boolean(result.unconfirmed));
+    }
+  }
+
+  async function reconcileDay() {
+    if (!editingDay || dayBusy) return;
+    setDayBusy(true);
+    try {
+      setEditingDay(await getHabitDay(habitId, editingDay.date));
+      setDayUnconfirmed(false);
+      setDayError(null);
+      void state.refreshAll({ silentOnError: true });
+    } catch (error) {
+      setDayError(habitReadError(error));
+    } finally {
+      setDayBusy(false);
     }
   }
 
   async function handleArchiveConfirm() {
-    if (archiveBusy) return;
+    if (archiveBusy || state.writeBusy) return;
     setArchiveBusy(true);
     setArchiveError(null);
     const result = await state.submitArchive();
@@ -160,6 +174,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
                   variant="ghost"
                   size="default"
                   className="w-full justify-start"
+                  disabled={state.writeBusy}
                   onClick={() => {
                     setMenuOpen(false);
                     setHabitEditError(null);
@@ -175,6 +190,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
                     variant="ghost"
                     size="default"
                     className="w-full justify-start"
+                    disabled={state.writeBusy}
                     onClick={() => void handleRestore()}
                   >
                     <RotateCcw className="size-4" aria-hidden="true" />
@@ -186,6 +202,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
                     variant="ghost"
                     size="default"
                     className="w-full justify-start text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-foreground"
+                    disabled={state.writeBusy}
                     onClick={() => {
                       setMenuOpen(false);
                       setArchiveError(null);
@@ -298,6 +315,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
                   onRetry={state.retryCalendar}
                   onSelectDay={(day) => {
                     setDayError(null);
+                    setDayUnconfirmed(false);
                     setEditingDay(day);
                   }}
                 />
@@ -312,6 +330,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
                   onRetry={state.retryHistory}
                   onSelectDay={(day) => {
                     setDayError(null);
+                    setDayUnconfirmed(false);
                     setEditingDay(day);
                   }}
                 />
@@ -323,11 +342,13 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
 
       {habit && editingDay && businessDate && (
         <HabitDayEditor
-          key={`${habit.id}:${editingDay.date}:${editingDay.record?.updated_at ?? "new"}`}
+          key={`${habit.id}:${editingDay.date}`}
           habit={habit}
           day={editingDay}
           businessDate={businessDate}
           busy={dayBusy}
+          writeBlocked={state.writeBusy}
+          onReconcile={dayUnconfirmed ? () => void reconcileDay() : undefined}
           error={dayError}
           onClose={() => {
             setEditingDay(null);
@@ -342,7 +363,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack }: HabitD
           mode="edit"
           businessDate={businessDate}
           initialHabit={habit}
-          semanticsLocked={hasKnownRecords}
+          semanticsLocked={detail?.record_semantics_locked}
           busy={habitEditBusy}
           error={habitEditError}
           onClose={() => {

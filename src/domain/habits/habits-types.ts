@@ -58,6 +58,7 @@ export interface HabitDetail {
   readonly business_date: string;
   readonly habit: Habit;
   readonly stats: HabitStats;
+  readonly record_semantics_locked: boolean;
 }
 
 export interface OverviewHabit {
@@ -115,6 +116,7 @@ export interface DayNote {
 
 export interface DayAdjust {
   readonly delta: number;
+  readonly note?: string | null;
 }
 
 export interface HabitOrder {

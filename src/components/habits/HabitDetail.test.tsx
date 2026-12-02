@@ -55,6 +55,7 @@ function makeDetail(overrides: Partial<HabitDetail> = {}): HabitDetail {
   return {
     business_date: "2026-12-02",
     habit: makeNumericHabit(),
+    record_semantics_locked: true,
     stats: {
       completed_days: 14,
       current_streak: 4,
@@ -321,4 +322,48 @@ describe("HabitDetailView & useHabitDetail stats, month switching, backfill, arc
       hooks.dispose();
     }
   });
+});
+
+it("keeps calendar and history scoped to the displayed month through delay, failure and same-month refresh", async () => {
+  const december = makeCalendar("2026-12");
+  let failDecember = false;
+  let failNovember: (response: Response) => void = () => { throw Error("November request not started"); };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("2026-11")) {
+      if (url.includes("/days?")) return new Promise<Response>(resolve=>{ failNovember=resolve; });
+      return Response.json({}, {status:500});
+    }
+    if (url.includes("2026-12")) {
+      if (failDecember) return Response.json({}, {status:500});
+      return Response.json(url.includes("/calendar") ? december : december.days);
+    }
+    return Response.json(makeDetail());
+  });
+  vi.stubGlobal("fetch",fetchMock);
+  const hooks = hookSession(() => useHabitDetail("h-water","2026-12-02"));
+  try {
+    hooks.render(); hooks.commit();
+    await vi.waitFor(() => expect(hooks.render().calendar?.month).toBe("2026-12"));
+    const loaded = hooks.render();
+    expect(loaded.history).toEqual(december.days);
+    loaded.setMonth("2026-11");
+    let state = hooks.render();
+    expect(state.calendar).toBeNull();
+    expect(state.history).toEqual([]);
+    hooks.commit();
+    failNovember(Response.json({}, {status:500}));
+    await vi.waitFor(() => expect(hooks.render().historyError).toBeTruthy());
+    expect(hooks.render().history).toEqual([]);
+    expect(hooks.render().calendar).toBeNull();
+
+    hooks.render().setMonth("2026-12");
+    hooks.render(); hooks.commit();
+    await vi.waitFor(() => expect(hooks.render().history).toEqual(december.days));
+    failDecember = true;
+    await hooks.render().refreshAll({silentOnError:true});
+    state = hooks.render();
+    expect(state.history).toEqual(december.days);
+    expect(state.calendar?.month).toBe("2026-12");
+    expect(state.refreshError).toMatch(/月历或历史刷新失败/);
+  } finally { hooks.dispose(); }
 });

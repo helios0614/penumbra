@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import {
-  adjustHabitDay,
   archiveHabit,
   getHabitCalendar,
   getHabitDays,
   getHabitDetail,
   habitReadError,
   habitWriteError,
+  isHabitWriteUnconfirmed,
   restoreHabit,
-  setHabitDay,
   updateHabit,
-  updateHabitDayNote,
 } from "@/domain/habits/habits-client";
 import type {
   HabitCalendar,
@@ -19,9 +17,15 @@ import type {
   HabitDetail,
   HabitPatch,
 } from "@/domain/habits/habits-types";
-import type { DayEditorSubmit } from "./HabitDayEditor";
+import { saveHabitDayEdit, type DayEditorSubmit, type DayEditResult } from "./habit-day-write";
+import type { HabitWrites } from "./useHabitWrites";
 import { monthBounds, monthKeyFromIso } from "./habits-format";
 import { patchCalendarWithDay, patchHistoryWithDay } from "./habits-state";
+
+interface DetailRefreshOptions {
+  readonly silentOnError?: boolean;
+  readonly afterWrite?: boolean;
+}
 
 export interface UseHabitDetailResult {
   readonly detail: HabitDetail | null;
@@ -36,24 +40,26 @@ export interface UseHabitDetailResult {
   readonly historyError: string | null;
   readonly refreshError: string | null;
   readonly expired: boolean;
+  readonly writeBusy: boolean;
   readonly setMonth: (month: string) => void;
-  readonly refreshAll: (options?: { readonly silentOnError?: boolean }) => Promise<void>;
+  readonly refreshAll: (options?: DetailRefreshOptions) => Promise<void>;
   readonly retryCalendar: () => void;
   readonly retryHistory: () => void;
   readonly retrySession: () => void;
   readonly submitDayEdit: (
     day: HabitDay,
     action: DayEditorSubmit,
-  ) => Promise<{ readonly ok: boolean; readonly error?: string; readonly updatedDay?: HabitDay }>;
+  ) => Promise<DayEditResult>;
   readonly submitUpdate: (body: HabitPatch) => Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly submitArchive: () => Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly submitRestore: () => Promise<{ readonly ok: boolean; readonly error?: string }>;
 }
 
-export function useHabitDetail(habitId: string, initialBusinessDate?: string | null): UseHabitDetailResult {
+export function useHabitDetail(habitId: string, initialBusinessDate?: string | null, writes?: HabitWrites): UseHabitDetailResult {
+  const begin = writes?.begin;
   const [detail, setDetail] = useState<HabitDetail | null>(null);
   const [calendar, setCalendar] = useState<HabitCalendar | null>(null);
-  const [history, setHistory] = useState<readonly HabitDay[]>([]);
+  const [history, setHistory] = useState<{ month: string; days: readonly HabitDay[] } | null>(null);
   const [month, setMonthState] = useState<string | null>(() =>
     initialBusinessDate ? monthKeyFromIso(initialBusinessDate) : null,
   );
@@ -84,7 +90,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
     historyReq.current?.abort();
     setDetail(null);
     setCalendar(null);
-    setHistory([]);
+    setHistory(null);
     setError(null);
     setCalendarError(null);
     setHistoryError(null);
@@ -96,7 +102,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
   }, []);
 
   const loadMonthData = useCallback(
-    async (targetMonth: string, options?: { readonly silentOnError?: boolean }): Promise<boolean> => {
+    async (targetMonth: string, options?: DetailRefreshOptions): Promise<boolean> => {
       if (sessionExpired.current) return false;
       calendarReq.current?.abort();
       historyReq.current?.abort();
@@ -117,12 +123,12 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
 
       const calPromise = getHabitCalendar(habitId, targetMonth, calController.signal).then(
         (data) => {
-          if (!mounted.current || calendarReq.current !== calController) return;
+          if (!mounted.current || calendarReq.current !== calController || monthRef.current !== targetMonth) return;
           setCalendar(data);
           setCalendarError(null);
         },
         (err) => {
-          if (!mounted.current || calendarReq.current !== calController) return;
+          if (!mounted.current || calendarReq.current !== calController || monthRef.current !== targetMonth) return;
           if (err instanceof ApiError && err.code === "ABORTED") return;
           ok = false;
           if (err instanceof ApiError && err.status === 401) {
@@ -139,12 +145,12 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
 
       const histPromise = getHabitDays(habitId, startDate, endDate, histController.signal).then(
         (items) => {
-          if (!mounted.current || historyReq.current !== histController) return;
-          setHistory(items);
+          if (!mounted.current || historyReq.current !== histController || monthRef.current !== targetMonth) return;
+          setHistory({ month: targetMonth, days: items });
           setHistoryError(null);
         },
         (err) => {
-          if (!mounted.current || historyReq.current !== histController) return;
+          if (!mounted.current || historyReq.current !== histController || monthRef.current !== targetMonth) return;
           if (err instanceof ApiError && err.code === "ABORTED") return;
           ok = false;
           if (err instanceof ApiError && err.status === 401) {
@@ -166,7 +172,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
   );
 
   const loadDetail = useCallback(
-    async (options?: { readonly silentOnError?: boolean }): Promise<HabitDetail | null> => {
+    async (options?: DetailRefreshOptions): Promise<HabitDetail | null> => {
       if (sessionExpired.current) return null;
       detailReq.current?.abort();
       const controller = new AbortController();
@@ -199,7 +205,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
         const message = habitReadError(err);
         setLoading(false);
         if (options?.silentOnError) {
-          setRefreshError(`记录已保存，但统计刷新失败：${message}`);
+          setRefreshError(options.afterWrite ? `记录已保存，但统计刷新失败：${message}` : message);
         } else {
           setError(message);
         }
@@ -210,7 +216,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
   );
 
   const refreshAll = useCallback(
-    async (options?: { readonly silentOnError?: boolean }) => {
+    async (options?: DetailRefreshOptions) => {
       const seq = ++refreshSeq.current;
       const loadedDetail = await loadDetail(options);
       if (!mounted.current || sessionExpired.current || seq !== refreshSeq.current) return;
@@ -221,7 +227,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
       if (loadedDetail && monthOk) {
         setRefreshError(null);
       } else if (options?.silentOnError && loadedDetail && !monthOk) {
-        setRefreshError("记录已保存，但月历或历史刷新失败，请点击重新刷新。");
+        setRefreshError(options.afterWrite ? "记录已保存，但月历或历史刷新失败，请点击重新刷新。" : "月历或历史刷新失败，请点击重新刷新。");
       }
     },
     [loadDetail, loadMonthData],
@@ -264,76 +270,54 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
     historyReq.current?.abort();
     historyReq.current = null;
     setCalendar((current) => (current ? patchCalendarWithDay(current, savedDay) : current));
+    if (savedDay.record) {
+      setDetail((current) => current && { ...current, record_semantics_locked: true });
+    }
     const currentMonth = monthRef.current;
     if (currentMonth) {
       const { startDate, endDate } = monthBounds(currentMonth);
-      setHistory((current) => patchHistoryWithDay(current, savedDay, startDate, endDate));
+      if (savedDay.date >= startDate && savedDay.date <= endDate) {
+        setHistory((current) => ({
+          month: currentMonth,
+          days: patchHistoryWithDay(current?.month === currentMonth ? current.days : [], savedDay, startDate, endDate),
+        }));
+      }
     }
   }, []);
 
-  const submitDayEdit = useCallback(
-    async (day: HabitDay, action: DayEditorSubmit) => {
-      if (sessionExpired.current) return { ok: false };
-      let writtenDay: HabitDay | undefined;
-      try {
-        if (action.kind === "completion") {
-          writtenDay = await setHabitDay(habitId, day.date, {
-            completed: action.completed,
-            ...(action.note !== undefined ? { note: action.note } : {}),
-          });
-        } else if (action.kind === "numeric-set") {
-          writtenDay = await setHabitDay(habitId, day.date, {
-            value: action.value,
-            ...(action.note !== undefined ? { note: action.note } : {}),
-          });
-        } else if (action.kind === "note-only") {
-          writtenDay = await updateHabitDayNote(habitId, day.date, { note: action.note });
-        } else {
-          writtenDay = await adjustHabitDay(habitId, day.date, { delta: action.delta });
-          if (mounted.current) applySavedDayLocally(writtenDay);
-          if (action.noteChanged) {
-            try {
-              writtenDay = await updateHabitDayNote(habitId, day.date, { note: action.note ?? null });
-            } catch (noteErr) {
-              if (!mounted.current) return { ok: false };
-              if (noteErr instanceof ApiError && noteErr.status === 401) {
-                expireSession();
-                return { ok: false };
-              }
-              void refreshAll({ silentOnError: true });
-              return {
-                ok: false,
-                updatedDay: writtenDay,
-                error: `数值已保存，但备注更新失败：${habitWriteError(noteErr)}`,
-              };
-            }
-          }
-        }
-
-        if (!mounted.current) return { ok: true, updatedDay: writtenDay };
-        if (writtenDay) applySavedDayLocally(writtenDay);
-        void refreshAll({ silentOnError: true });
-        return { ok: true, updatedDay: writtenDay };
-      } catch (err) {
-        if (!mounted.current) return { ok: false };
-        if (err instanceof ApiError && err.status === 401) {
-          expireSession();
-          return { ok: false };
-        }
-        return { ok: false, error: habitWriteError(err) };
+  const submitDayEdit = useCallback(async (day: HabitDay, action: DayEditorSubmit): Promise<DayEditResult> => {
+    if (sessionExpired.current) return { ok: false };
+    const end = begin?.(habitId);
+    if (end === null) return { ok: false };
+    try {
+      const updatedDay = await saveHabitDayEdit(habitId, day.date, action);
+      if (mounted.current) {
+        applySavedDayLocally(updatedDay);
+        void refreshAll({ silentOnError: true, afterWrite: true });
       }
-    },
-    [applySavedDayLocally, expireSession, habitId, refreshAll],
-  );
+      return { ok: true, updatedDay };
+    } catch (err) {
+      if (!mounted.current) return { ok: false };
+      if (err instanceof ApiError && err.status === 401) {
+        expireSession();
+        return { ok: false };
+      }
+      return { ok: false, error: habitWriteError(err), unconfirmed: isHabitWriteUnconfirmed(err) };
+    } finally {
+      end?.();
+    }
+  }, [applySavedDayLocally, begin, expireSession, habitId, refreshAll]);
 
   const submitUpdate = useCallback(
     async (body: HabitPatch) => {
       if (sessionExpired.current) return { ok: false };
+      const end = begin?.(habitId);
+      if (end === null) return { ok: false };
       try {
         const updatedHabit = await updateHabit(habitId, body);
         if (!mounted.current) return { ok: true };
         setDetail((current) => (current ? { ...current, habit: updatedHabit } : current));
-        void refreshAll({ silentOnError: true });
+        void refreshAll({ silentOnError: true, afterWrite: true });
         return { ok: true };
       } catch (err) {
         if (!mounted.current) return { ok: false };
@@ -342,18 +326,22 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
           return { ok: false };
         }
         return { ok: false, error: habitWriteError(err) };
+      } finally {
+        end?.();
       }
     },
-    [expireSession, habitId, refreshAll],
+    [begin, expireSession, habitId, refreshAll],
   );
 
   const submitArchive = useCallback(async () => {
     if (sessionExpired.current) return { ok: false };
+    const end = begin?.(habitId);
+    if (end === null) return { ok: false };
     try {
       const updatedHabit = await archiveHabit(habitId);
       if (!mounted.current) return { ok: true };
       setDetail((current) => (current ? { ...current, habit: updatedHabit } : current));
-      void refreshAll({ silentOnError: true });
+      void refreshAll({ silentOnError: true, afterWrite: true });
       return { ok: true };
     } catch (err) {
       if (!mounted.current) return { ok: false };
@@ -362,16 +350,20 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
         return { ok: false };
       }
       return { ok: false, error: habitWriteError(err) };
+    } finally {
+      end?.();
     }
-  }, [expireSession, habitId, refreshAll]);
+  }, [begin, expireSession, habitId, refreshAll]);
 
   const submitRestore = useCallback(async () => {
     if (sessionExpired.current) return { ok: false };
+    const end = begin?.(habitId);
+    if (end === null) return { ok: false };
     try {
       const updatedHabit = await restoreHabit(habitId);
       if (!mounted.current) return { ok: true };
       setDetail((current) => (current ? { ...current, habit: updatedHabit } : current));
-      void refreshAll({ silentOnError: true });
+      void refreshAll({ silentOnError: true, afterWrite: true });
       return { ok: true };
     } catch (err) {
       if (!mounted.current) return { ok: false };
@@ -380,8 +372,10 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
         return { ok: false };
       }
       return { ok: false, error: habitWriteError(err) };
+    } finally {
+      end?.();
     }
-  }, [expireSession, habitId, refreshAll]);
+  }, [begin, expireSession, habitId, refreshAll]);
 
   const setMonth = useCallback((nextMonth: string) => {
     monthRef.current = nextMonth;
@@ -397,8 +391,8 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
 
   return {
     detail,
-    calendar,
-    history,
+    calendar: calendar?.month === month ? calendar : null,
+    history: history?.month === month ? history.days : [],
     month,
     loading,
     calendarLoading,
@@ -408,6 +402,7 @@ export function useHabitDetail(habitId: string, initialBusinessDate?: string | n
     historyError,
     refreshError,
     expired,
+    writeBusy: writes?.busyIds.has(habitId) ?? false,
     setMonth,
     refreshAll,
     retryCalendar: () => { if (monthRef.current) void loadMonthData(monthRef.current); },

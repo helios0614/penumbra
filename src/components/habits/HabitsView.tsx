@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Archive, ArrowUpDown, LoaderCircle, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
@@ -9,7 +9,9 @@ import { useToast } from "@/components/ui/toast";
 import type { Habit, HabitDay, OverviewHabit } from "@/domain/habits/habits-types";
 import { formatBusinessHeaderDate } from "./habits-format";
 import { HabitCard } from "./HabitCard";
-import { HabitDayEditor, type DayEditorSubmit } from "./HabitDayEditor";
+import { HabitDayEditor } from "./HabitDayEditor";
+import type { DayEditorSubmit } from "./habit-day-write";
+import { getHabitDay, habitReadError } from "@/domain/habits/habits-client";
 import { HabitDetailView } from "./HabitDetailView";
 import { HabitFormModal } from "./HabitFormModal";
 import { HabitArchivedModal, HabitOrderModal } from "./HabitManageModals";
@@ -19,6 +21,8 @@ import "./habits.css";
 interface DayEditorTarget {
   readonly habit: Habit;
   readonly day: HabitDay;
+  readonly today: boolean;
+  readonly dateChanged?: boolean;
 }
 
 export function HabitsView({ onBack }: { readonly onBack: () => void }) {
@@ -41,21 +45,36 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
   const [dayEditor, setDayEditor] = useState<DayEditorTarget | null>(null);
   const [dayBusy, setDayBusy] = useState(false);
   const [dayError, setDayError] = useState<string | null>(null);
+  const [dayUnconfirmed, setDayUnconfirmed] = useState(false);
+
+  const overview = home.overview;
+  const businessDate = overview?.business_date ?? null;
+  const todayHabitId = dayEditor?.today ? dayEditor.habit.id : null;
+  const todayItem = overview?.habits.find((item) => item.habit.id === todayHabitId);
+  useEffect(() => {
+    if (!todayItem) return;
+    setDayEditor((current) => current?.today && current.habit.id === todayItem.habit.id && current.day !== todayItem.today
+      ? {
+          ...current, habit: todayItem.habit, day: todayItem.today,
+          dateChanged: current.dateChanged || current.day.date !== todayItem.today.date,
+        }
+      : current);
+    // New server snapshots update the base. User-authored drafts stay inside the editor.
+  }, [todayItem]);
 
   if (selectedHabitId) {
     return (
       <TooltipProvider>
         <HabitDetailView
           habitId={selectedHabitId}
-          initialBusinessDate={home.overview?.business_date ?? null}
+          initialBusinessDate={businessDate}
+          writes={home.writes}
           onBack={() => setSelectedHabitId(null)}
         />
       </TooltipProvider>
     );
   }
 
-  const overview = home.overview;
-  const businessDate = overview?.business_date ?? null;
   const headerDateLabel = businessDate
     ? formatBusinessHeaderDate(businessDate)
     : home.loading
@@ -69,32 +88,52 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
 
   async function handleQuickToggle(item: OverviewHabit) {
     const result = await home.toggleCompletion(item);
-    if (!result.ok && result.error) {
+    if (!result.ok && result.error && !result.unconfirmed) {
       toast.show({ type: "error", text: result.error, dedupeKey: `toggle:${item.habit.id}` });
     }
   }
 
   async function handleQuickIncrement(item: OverviewHabit) {
     const result = await home.quickIncrement(item);
-    if (!result.ok && result.error) {
+    if (!result.ok && result.error && !result.unconfirmed) {
       toast.show({ type: "error", text: result.error, dedupeKey: `quick-inc:${item.habit.id}` });
     }
   }
 
   async function handleDaySubmit(action: DayEditorSubmit) {
-    if (!dayEditor || dayBusy) return;
+    if (!dayEditor || dayBusy || dayUnconfirmed) return;
     setDayBusy(true);
     setDayError(null);
-    const result = await home.submitDayEdit(dayEditor.habit, dayEditor.day, action);
+    const result = await home.submitDayEdit(dayEditor.habit, dayEditor.day, action, dayEditor.today);
     setDayBusy(false);
     if (result.ok) {
       setDayEditor(null);
       toast.show({ type: "success", text: "已保存打卡记录", dedupeKey: "habit-home-day" });
+    } else if (result.changedDay) {
+      const day = result.changedDay;
+      setDayEditor((current) => current && { ...current, day, dateChanged: true });
     } else if (result.error) {
-      if (result.updatedDay) {
-        setDayEditor({ habit: dayEditor.habit, day: result.updatedDay });
-      }
       setDayError(result.error);
+      setDayUnconfirmed(Boolean(result.unconfirmed));
+    }
+  }
+
+  async function reconcileDay() {
+    if (!dayEditor || dayBusy) return;
+    setDayBusy(true);
+    try {
+      const day = await getHabitDay(dayEditor.habit.id, dayEditor.today ? "today" : dayEditor.day.date);
+      setDayEditor((current) => current && {
+        ...current, day,
+        dateChanged: current.dateChanged || (current.today && current.day.date !== day.date),
+      });
+      setDayUnconfirmed(false);
+      setDayError(null);
+      void home.refreshOverview({ silentOnError: true });
+    } catch (error) {
+      setDayError(habitReadError(error));
+    } finally {
+      setDayBusy(false);
     }
   }
 
@@ -230,7 +269,7 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
                     type="button"
                     variant="soft-primary"
                     size="compact"
-                    onClick={() => void home.refreshOverview()}
+                    onClick={() => void home.refreshOverview({ silentOnError: true })}
                   >
                     重新刷新
                   </Button>
@@ -303,13 +342,14 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
                       key={item.habit.id}
                       item={item}
                       businessDate={businessDate}
-                      toggling={home.togglingIds.has(item.habit.id)}
+                      toggling={home.writes.busyIds.has(item.habit.id)}
                       onOpenDetail={(id) => setSelectedHabitId(id)}
                       onQuickToggle={(target) => void handleQuickToggle(target)}
                       onQuickIncrement={(target) => void handleQuickIncrement(target)}
-                      onOpenDayEditor={(target, day) => {
+                      onOpenDayEditor={(target, day, today = false) => {
                         setDayError(null);
-                        setDayEditor({ habit: target.habit, day });
+                        setDayUnconfirmed(false);
+                        setDayEditor({ habit: target.habit, day, today });
                       }}
                     />
                   ))}
@@ -346,11 +386,14 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
 
         {dayEditor && businessDate && (
           <HabitDayEditor
-            key={`${dayEditor.habit.id}:${dayEditor.day.date}:${dayEditor.day.record?.updated_at ?? "new"}`}
-            habit={dayEditor.habit}
+            key={`${dayEditor.habit.id}:${dayEditor.today ? "today" : dayEditor.day.date}`}
+            habit={dayEditor.today ? { ...dayEditor.habit, archived: dayEditor.day.availability === "archived" } : dayEditor.habit}
             day={dayEditor.day}
-            businessDate={businessDate}
+            businessDate={dayEditor.today ? dayEditor.day.date : businessDate}
             busy={dayBusy}
+            writeBlocked={home.writes.busyIds.has(dayEditor.habit.id)}
+            dateChanged={dayEditor.dateChanged}
+            onReconcile={dayUnconfirmed ? () => void reconcileDay() : undefined}
             error={dayError}
             onClose={() => {
               setDayEditor(null);

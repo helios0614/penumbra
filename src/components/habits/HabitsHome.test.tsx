@@ -7,12 +7,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import type { Habit, HabitDay, HabitsOverview, OverviewHabit } from "@/domain/habits/habits-types";
 import { HabitCard } from "./HabitCard";
 import { HabitDayEditor } from "./HabitDayEditor";
-import { HabitStartDateField } from "./HabitFormControls";
+import { HabitSegmentedControl, HabitStartDateField } from "./HabitFormControls";
 import { HabitFormModal } from "./HabitFormModal";
 import { HabitOrderModal } from "./HabitManageModals";
 import { HabitResponsiveSheet } from "./HabitResponsiveSheet";
 import { HabitsView } from "./HabitsView";
 import { useHabitsHome } from "./useHabitsHome";
+import { createHabit, updateHabit } from "@/domain/habits/habits-client";
 
 vi.mock("react", async (original) => {
   const actual = await original<typeof React>();
@@ -210,7 +211,7 @@ describe("HabitsCard layout, interactions, over-target display, and 7-day states
     const stop2 = vi.fn();
     (plusBtn!.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: stop2 });
     expect(stop2).toHaveBeenCalledTimes(1);
-    expect(onOpenDayEditor).toHaveBeenCalledWith(overview.habits[0], overview.habits[0].today);
+    expect(onOpenDayEditor).toHaveBeenCalledWith(overview.habits[0], overview.habits[0].today, true);
     expect(onOpenDetail).not.toHaveBeenCalled();
 
     // Numeric habit with quick_increment renders +250 pill button and invokes quick increment directly.
@@ -326,7 +327,7 @@ describe("useHabitsHome write-succeeds / refresh-fails preservation, quick toggl
           headers: { "content-type": "application/json" },
         });
       }
-      if (url.endsWith("/api/habits/h-read/days/2026-12-02") && init?.method === "PUT") {
+      if (url.endsWith("/api/habits/h-read/days/today/toggle") && init?.method === "POST") {
         return Response.json(completedDay);
       }
       return new Response(null, { status: 404 });
@@ -356,9 +357,11 @@ describe("useHabitsHome write-succeeds / refresh-fails preservation, quick toggl
       // Written record is preserved and NOT rolled back!
       expect(afterRefreshFail.overview?.habits[1].today.record?.completed).toBe(true);
       expect(afterRefreshFail.overview?.completed_planned_count).toBe(2);
-      // PUT was called strictly once (no automatic retries)
-      const putCalls = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit)?.method === "PUT");
-      expect(putCalls).toHaveLength(1);
+      const toggleCalls = fetchMock.mock.calls.filter(([url, init]) =>
+        String(url).endsWith("/days/today/toggle") && init?.method === "POST",
+      );
+      expect(toggleCalls).toHaveLength(1);
+      expect(toggleCalls[0][1]?.body).toBeUndefined();
     } finally {
       hooks.dispose();
     }
@@ -460,7 +463,7 @@ describe("useHabitsHome write-succeeds / refresh-fails preservation, quick toggl
         if (overviewCalls === 1) return Response.json(withQuick);
         return Promise.reject(new TypeError("refresh offline"));
       }
-      if (url.endsWith("/api/habits/h-water/days/2026-12-02/adjust") && init?.method === "POST") {
+      if (url.endsWith("/api/habits/h-water/days/today/adjust") && init?.method === "POST") {
         expect(JSON.parse(String(init.body))).toEqual({ delta: 250 });
         return Response.json(adjustedDay);
       }
@@ -529,6 +532,20 @@ describe("useHabitsHome write-succeeds / refresh-fails preservation, quick toggl
   });
 });
 
+function fillHabitField(tree: React.ReactNode, placeholder: string, value: string) {
+  const node = elements(find(tree, HabitResponsiveSheet).props.children).find((element) =>
+    element.props.placeholder === placeholder,
+  );
+  expect(node).toBeDefined();
+  (node!.props.onChange as (event: { currentTarget: { value: string } }) => void)({ currentTarget: { value } });
+}
+
+function submitHabitForm(tree: React.ReactNode) {
+  const form = find(find(tree, HabitResponsiveSheet).props.children, "form");
+  const target = {} as HTMLFormElement;
+  form.props.onSubmit?.({ target, currentTarget: target, preventDefault: vi.fn() } as unknown as Parameters<NonNullable<typeof form.props.onSubmit>>[0]);
+}
+
 describe("HabitFormModal & HabitDayEditor input preservation on API error and rule constraints", () => {
   it("preserves user form inputs when API returns an error and displays pending_rule in edit mode", () => {
     const water = sampleOverview().habits[0].habit;
@@ -576,8 +593,10 @@ describe("HabitFormModal & HabitDayEditor input preservation on API error and ru
     }
   });
 
-  it("uses Penumbra date picker and color picker in create mode without native popups and submits quick_increment", () => {
-    const onCreate = vi.fn();
+  it("uses Penumbra date and color controls and submits the configured quick increment", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json(sampleOverview().habits[0].habit));
+    vi.stubGlobal("fetch", fetchMock);
     const hooks = hookSession(() =>
       HabitFormModal({
         mode: "create",
@@ -585,7 +604,7 @@ describe("HabitFormModal & HabitDayEditor input preservation on API error and ru
         busy: false,
         error: null,
         onClose: vi.fn(),
-        onCreate,
+        onCreate: (body) => { void createHabit(body); },
       }),
     );
     try {
@@ -606,6 +625,61 @@ describe("HabitFormModal & HabitDayEditor input preservation on API error and ru
       const html = renderToStaticMarkup(<>{sheet.props.children}</>);
       expect(html).not.toContain('type="color"');
       expect(html).not.toContain('type="date"');
+
+      find(tree, HabitSegmentedControl, (props) => props.ariaLabel === "选择打卡类型").props.onChange("numeric");
+      tree = hooks.render();
+      fillHabitField(tree, "例如：喝水、阅读、散步", "喝水");
+      fillHabitField(tree, "例如：1500", "1.25");
+      fillHabitField(tree, "例如：ml、km、页", "L");
+      tree = hooks.render();
+      fillHabitField(tree, "例如：250 (L)", "0.00001");
+      submitHabitForm(hooks.render());
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe("/api/habits");
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({
+        name: "喝水", type: "numeric", target_value: 1.25, unit: "L",
+        quick_increment: 0.00001, start_date: "2026-12-01", color: "#A6BEA0",
+      });
+    } finally {
+      hooks.dispose();
+    }
+  });
+
+  it.each([["0.125", 0.125], ["", null]])("sends the edited quick increment %s with its actual PATCH payload", (input, expected) => {
+    const water = { ...sampleOverview().habits[0].habit, quick_increment: 0.25 };
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json(water));
+    vi.stubGlobal("fetch", fetchMock);
+    const hooks = hookSession(() => HabitFormModal({
+      mode: "edit", businessDate: "2026-12-02", initialHabit: water, busy: false, error: null,
+      onClose: vi.fn(), onUpdate: (id, body) => { void updateHabit(id, body); },
+    }));
+    try {
+      fillHabitField(hooks.render(), "例如：250 (ml)", input);
+      submitHabitForm(hooks.render());
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe("/api/habits/h-water");
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ quick_increment: expected });
+    } finally {
+      hooks.dispose();
+    }
+  });
+
+  it("preserves the exact numeric base and only PATCHes the note after switching modes", () => {
+    const {habit, today} = sampleOverview().habits[0];
+    const day = {...today, record: {...today.record!, value: 0.1234567, completed: false}};
+    const onSubmit = vi.fn();
+    const hooks = hookSession(() => HabitDayEditor({
+      habit, day, businessDate: day.date, busy: false, error: null, onClose: vi.fn(), onSubmit,
+    }));
+    try {
+      const tree = hooks.render();
+      find(find(tree, HabitResponsiveSheet).props.children, HabitSegmentedControl).props.onChange("set");
+      const setTree = hooks.render();
+      const fields = elements(find(setTree, HabitResponsiveSheet).props.children);
+      expect(fields.find((node) => node.props.placeholder === "0")?.props.value).toBe("0.1234567");
+      fillHabitField(setTree, "记录一点补充说明…", "only note");
+      submitHabitForm(hooks.render());
+      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ kind: "note-only", note: "only note" });
     } finally {
       hooks.dispose();
     }
@@ -688,5 +762,218 @@ describe("HabitFormModal & HabitDayEditor input preservation on API error and ru
     } finally {
       hooks.dispose();
     }
+  });
+});
+
+
+describe("Habit stabilization write contracts", () => {
+  it("blocks a same-habit edit while a shortcut is pending and lets another habit write and the next shortcut succeed", async () => {
+    const initial = sampleOverview();
+    const [water, read] = initial.habits;
+    const shortcut = {...water, habit: {...water.habit, quick_increment: 0.00001}};
+    const mockOverview = {...initial, habits:[shortcut,read]};
+    let finishFirst: (response: Response) => void = () => { throw Error("First request has not started"); };
+    let increments = 0;
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === "GET") return Response.json(mockOverview);
+      if (url.includes("/h-water/")) {
+        if (++increments === 1) return new Promise<Response>((resolve) => { finishFirst = resolve; });
+        return Response.json({...water.today, record:{...water.today.record!,value:1800.00002}});
+      }
+      return Response.json(read.today);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const hooks = hookSession(() => useHabitsHome(true));
+    try {
+      hooks.render();
+      hooks.commit();
+      await vi.waitFor(() => expect(hooks.render().overview).not.toBeNull());
+      const state = hooks.render();
+      const pending = state.quickIncrement(shortcut);
+      const overlapping = state.submitDayEdit(shortcut.habit, shortcut.today, {
+        kind: "numeric-adjust", delta: 0.3, note: "must wait", noteChanged: true,
+      });
+      expect(fetchMock.mock.calls.filter(([,init]) => init.method !== "GET")).toHaveLength(1);
+      expect(await overlapping).toMatchObject({ok:false});
+      await state.toggleCompletion(read);
+      finishFirst(Response.json({...water.today, record:{...water.today.record!,value:1800.00001}}));
+      await pending;
+      await hooks.render().quickIncrement(shortcut);
+      expect(fetchMock.mock.calls.filter(([,init]) => init.method !== "GET").map(([url,init]) =>
+        [url, init.body ? JSON.parse(String(init.body)) : undefined],
+      )).toEqual([
+        ["/api/habits/h-water/days/today/adjust", {delta:0.00001}],
+        ["/api/habits/h-read/days/today/toggle", undefined],
+        ["/api/habits/h-water/days/today/adjust", {delta:0.00001}],
+      ]);
+      const html = renderToStaticMarkup(<HabitCard item={shortcut} businessDate={initial.business_date}
+        toggling={false} onOpenDetail={vi.fn()} onQuickToggle={vi.fn()} onQuickIncrement={vi.fn()} onOpenDayEditor={vi.fn()} />);
+      expect(html).toContain("+0.00001");
+    } finally {
+      hooks.dispose();
+    }
+  });
+
+  it("preserves the confirmed result when refreshing fails after one atomic adjust and note request", async () => {
+    const initial = sampleOverview();
+    const item = initial.habits[0];
+    const saved = {...item.today, record:{...item.today.record!, value:1800.25, note:"saved"}};
+    let reads = 0;
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === "GET") {
+        return ++reads === 1 ? Response.json(initial) : Response.json({}, {status:503});
+      }
+      return Response.json(saved);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const hooks = hookSession(() => useHabitsHome(true));
+    try {
+      hooks.render();
+      hooks.commit();
+      await vi.waitFor(() => expect(hooks.render().overview).not.toBeNull());
+      const result = await hooks.render().submitDayEdit(item.habit, item.today, {
+        kind:"numeric-adjust", delta:0.25, note:"saved", noteChanged:true,
+      });
+      expect(result.ok).toBe(true);
+      await vi.waitFor(() => expect(hooks.render().refreshError).toContain("记录已保存"));
+      expect(hooks.render().overview?.habits[0].today).toEqual(saved);
+      expect(fetchMock.mock.calls.filter(([,init]) => init.method !== "GET").map(([url,init]) =>
+        [url, init.method, JSON.parse(String(init.body))],
+      )).toEqual([["/api/habits/h-water/days/2026-12-02/adjust", "POST", {delta:0.25,note:"saved"}]]);
+    } finally {
+      hooks.dispose();
+    }
+  });
+});
+
+describe("Today intent, reconciliation, and editor drafts", () => {
+  it("saves a shortcut on the actual business day while a foreground resume read is unresolved", async () => {
+    const initial = sampleOverview();
+    const item = {...initial.habits[0], habit:{...initial.habits[0].habit, quick_increment:0.125}};
+    const next = makeDay("2026-12-03", {target_value:2000, record: {
+      ...item.today.record!, date:"2026-12-03", value:0.125, completed:false, target_value:2000,
+    }});
+    const browser = new EventTarget();
+    Object.assign(browser,{visibilityState:"visible"});
+    vi.stubGlobal("document",browser);
+    let reads = 0;
+    let finishResume: (response: Response) => void = () => {};
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method !== "GET") return Response.json(next);
+      if (++reads === 1) return Response.json({...initial,habits:[item]});
+      if (reads === 2) return new Promise<Response>(resolve => { finishResume = resolve; });
+      return Response.json({}, {status:503});
+    });
+    vi.stubGlobal("fetch",fetchMock);
+    const hooks = hookSession(() => useHabitsHome(true));
+    try {
+      hooks.render(); hooks.commit();
+      await vi.waitFor(() => expect(hooks.render().overview?.business_date).toBe(initial.business_date));
+      browser.dispatchEvent(new Event("visibilitychange"));
+      expect(reads).toBe(2);
+      expect(await hooks.render().quickIncrement(item)).toEqual({ok:true,updatedDay:next});
+      finishResume(Response.json(initial));
+      await vi.waitFor(() => expect(hooks.render().refreshError).toContain("2026-12-03"));
+      expect(hooks.render().refreshError).toContain("0.125");
+      expect(fetchMock.mock.calls.filter(([,init])=>init.method!=="GET").map(([url])=>url))
+        .toEqual(["/api/habits/h-water/days/today/adjust"]);
+    } finally { hooks.dispose(); }
+  });
+
+  it("rebases a today editor on 409 and keeps a date explicitly selected from the seven-day strip", async () => {
+    const initial = sampleOverview();
+    const current = initial.habits[0];
+    const next = makeDay("2026-12-03", {target_value:2000, record:null});
+    let writes = 0;
+    let reads = 0;
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === "GET") {
+        if (++reads === 1) return Response.json(initial);
+        return Response.json({}, {status:503});
+      }
+      if (++writes === 1) {
+        return Response.json({detail:{code:"habit_business_date_changed",day:next}}, {status:409});
+      }
+      return Response.json(url.includes("/today") ? next : current.today);
+    });
+    vi.stubGlobal("fetch",fetchMock);
+    const hooks = hookSession(() => HabitsView({onBack:vi.fn()}));
+    try {
+      hooks.render(); hooks.commit();
+      await vi.waitFor(() => expect(find(hooks.render(), HabitCard, p=>p.item.habit.id==="h-water")).toBeDefined());
+      find(hooks.render(),HabitCard,p=>p.item.habit.id==="h-water").props.onOpenDayEditor(current,current.today,true);
+      const first = find(hooks.render(),HabitDayEditor);
+      expect(first.props.dateChanged).toBeUndefined();
+      hooks.commit();
+      first.props.onSubmit({kind:"numeric-set",value:0.125,note:"draft"});
+      await vi.waitFor(() => expect(find(hooks.render(),HabitDayEditor).props.day).toEqual(next));
+      const updated = find(hooks.render(),HabitDayEditor);
+      expect(updated.props.dateChanged).toBe(true);
+      expect(updated.key).toBe(first.key);
+      expect(writes).toBe(1);
+      updated.props.onSubmit({kind:"numeric-set",value:0.125,note:"draft"});
+      await vi.waitFor(() => expect(elements(hooks.render()).some(node=>node.type===HabitDayEditor)).toBe(false));
+      find(hooks.render(),HabitCard,p=>p.item.habit.id==="h-water").props.onOpenDayEditor(current,current.today);
+      find(hooks.render(),HabitDayEditor).props.onSubmit({kind:"note-only",note:"explicit"});
+      await vi.waitFor(() => expect(writes).toBe(3));
+      expect(fetchMock.mock.calls.filter(([,init])=>init.method!=="GET").map(([url,init])=>[url,init.method,JSON.parse(String(init.body))]))
+        .toEqual([
+          ["/api/habits/h-water/days/today?expected_business_date=2026-12-02","PUT",{value:0.125,note:"draft"}],
+          ["/api/habits/h-water/days/today?expected_business_date=2026-12-03","PUT",{value:0.125,note:"draft"}],
+          ["/api/habits/h-water/days/2026-12-02","PATCH",{note:"explicit"}],
+        ]);
+    } finally { hooks.dispose(); }
+  });
+
+  it("retains authored inputs through a rejected write and a date change, without copying yesterday's defaults", () => {
+    const {habit,today} = sampleOverview().habits[0];
+    let day: HabitDay = {...today,record:{...today.record!,note:"yesterday only"}};
+    let error: string|null = null;
+    const onSubmit = vi.fn();
+    const hooks = hookSession(() => HabitDayEditor({
+      habit, day, businessDate:day.date, busy:false,error,onClose:vi.fn(),onSubmit,
+    }));
+    try {
+      fillHabitField(hooks.render(),"数值 (ml)","0.125");
+      error = "输入内容不符合格式要求，请检查后再提交。";
+      day = {...day,date:"2026-12-03",record:{...day.record!,date:"2026-12-03",value:0.3,note:"actual today"}};
+      let tree = hooks.render();
+      let fields = elements(find(tree,HabitResponsiveSheet).props.children);
+      expect(fields.find(node=>node.props.placeholder==="数值 (ml)")?.props.value).toBe("0.125");
+      expect(fields.find(node=>node.props.placeholder==="记录一点补充说明…")?.props.value).toBe("actual today");
+      fillHabitField(tree,"记录一点补充说明…","my draft");
+      find(find(hooks.render(),HabitResponsiveSheet).props.children,HabitSegmentedControl).props.onChange("set");
+      tree = hooks.render();
+      fields = elements(find(tree,HabitResponsiveSheet).props.children);
+      expect(fields.find(node=>node.props.placeholder==="0")?.props.value).toBe("0.3");
+      fillHabitField(tree,"0","0.56789");
+      day = {...day,date:"2026-12-04",record:{...day.record!,date:"2026-12-04",value:0.4,note:null}};
+      submitHabitForm(hooks.render());
+      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({kind:"numeric-set",value:0.56789,note:"my draft"});
+    } finally { hooks.dispose(); }
+  });
+
+  it("releases a shortcut with a lost response and reconciles with a read without issuing it twice", async () => {
+    const initial = sampleOverview();
+    const item = {...initial.habits[0],habit:{...initial.habits[0].habit, quick_increment:0.25}};
+    let itemOnServer = item;
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method==="GET") return Response.json({...initial,habits:[itemOnServer]});
+      itemOnServer = {...item,today:{...item.today,record:{...item.today.record!,value:1800.25}}};
+      throw new TypeError("connection closed after commit");
+    });
+    vi.stubGlobal("fetch",fetchMock);
+    const hooks = hookSession(() => useHabitsHome(true));
+    try {
+      hooks.render(); hooks.commit();
+      await vi.waitFor(() => expect(hooks.render().overview).not.toBeNull());
+      const outcome = await hooks.render().quickIncrement(item);
+      expect(outcome).toMatchObject({ok:false,unconfirmed:true});
+      expect(hooks.render().refreshError).toBe("未收到保存结果，请刷新核对后再试。");
+      expect(hooks.render().writes.busyIds.has(item.habit.id)).toBe(false);
+      await hooks.render().refreshOverview({silentOnError:true});
+      expect(hooks.render().overview?.habits[0].today.record?.value).toBe(1800.25);
+      expect(fetchMock.mock.calls.filter(([,init])=>init.method!=="GET")).toHaveLength(1);
+    } finally { hooks.dispose(); }
   });
 });
