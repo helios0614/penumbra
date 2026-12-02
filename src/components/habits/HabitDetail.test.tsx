@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,6 +39,7 @@ function makeNumericHabit(overrides: Partial<Habit> = {}): Habit {
     color: "#8EADC8",
     type: "numeric",
     unit: "ml",
+    quick_increment: null,
     start_date: "2026-11-10",
     sort_order: 0,
     archived: false,
@@ -180,6 +182,11 @@ describe("HabitCalendar & HabitHistoryList contracts", () => {
       </TooltipProvider>,
     );
     expect(prevMonthHtml).toContain("回到本月");
+
+    const css = readFileSync(new URL("./habits.css", import.meta.url), "utf8");
+    expect(css).toContain("box-shadow: inset 0 0 0 1.5px var(--habit-color, var(--color-primary));");
+    expect(css).not.toContain("box-shadow: inset 0 0 0 1.5px var(--habit-ink);");
+    expect(css).toMatch(/\.habit-calendar \.habit-cal-future > button \{[\s\S]*?opacity: 0\.72;/);
   });
 });
 

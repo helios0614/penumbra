@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { Check, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SegmentedControlItem } from "@/components/ui/selection-control";
 import { Textarea } from "@/components/ui/textarea";
 import type { Habit, HabitDay } from "@/domain/habits/habits-types";
 import { cn } from "@/lib/utils";
@@ -13,6 +12,7 @@ import {
   suggestQuickSteps,
 } from "./habits-format";
 import { HabitIcon } from "./habits-icons";
+import { HabitSegmentedControl } from "./HabitFormControls";
 import { HabitResponsiveSheet } from "./HabitResponsiveSheet";
 import {
   computeProgressPercent,
@@ -303,26 +303,19 @@ export function HabitDayEditor({
 
             {!blockedByArchive && (
               <>
-                <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-muted/60 p-1" role="group" aria-label="数值录入方式">
-                  <SegmentedControlItem
-                    selected={numericMode === "adjust"}
-                    onClick={() => {
-                      setNumericMode("adjust");
-                      setValidationError(null);
-                    }}
-                  >
-                    增减数值
-                  </SegmentedControlItem>
-                  <SegmentedControlItem
-                    selected={numericMode === "set"}
-                    onClick={() => {
-                      setNumericMode("set");
-                      setValidationError(null);
-                    }}
-                  >
-                    设置累计
-                  </SegmentedControlItem>
-                </div>
+                <HabitSegmentedControl
+                  ariaLabel="数值录入方式"
+                  value={numericMode}
+                  disabled={busy}
+                  options={[
+                    { value: "adjust", label: "增减数值" },
+                    { value: "set", label: "设置累计" },
+                  ]}
+                  onChange={(nextMode) => {
+                    setNumericMode(nextMode);
+                    setValidationError(null);
+                  }}
+                />
 
                 {numericMode === "adjust" ? (
                   <div className="space-y-2.5">

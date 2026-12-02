@@ -32,12 +32,12 @@ describe("habits HTTP client contracts", () => {
     await listHabits(false, signal);
     await listHabits(true, signal);
     await createHabit(
-      { name: "喝水", icon: "droplet", color: "#8EADC8", type: "numeric", target_value: 1500, unit: "ml", weekdays: null, start_date: "2026-12-02" },
+      { name: "喝水", icon: "droplet", color: "#8EADC8", type: "numeric", target_value: 1500, unit: "ml", quick_increment: 250, weekdays: null, start_date: "2026-12-02" },
       signal,
     );
     await reorderHabits(["h1", "h2"], signal);
     await getHabitDetail("h1", signal);
-    await updateHabit("h1", { target_value: 2000, weekdays: [1, 3, 5] }, signal);
+    await updateHabit("h1", { target_value: 2000, weekdays: [1, 3, 5], quick_increment: null }, signal);
     await archiveHabit("h1", signal);
     await restoreHabit("h1", signal);
     await getHabitCalendar("h1", "2026-12", signal);
@@ -64,11 +64,11 @@ describe("habits HTTP client contracts", () => {
         "POST",
         "no-store",
         "include",
-        { name: "喝水", icon: "droplet", color: "#8EADC8", type: "numeric", target_value: 1500, unit: "ml", weekdays: null, start_date: "2026-12-02" },
+        { name: "喝水", icon: "droplet", color: "#8EADC8", type: "numeric", target_value: 1500, unit: "ml", quick_increment: 250, weekdays: null, start_date: "2026-12-02" },
       ],
       ["/api/habits/order", "PUT", "no-store", "include", { habit_ids: ["h1", "h2"] }],
       ["/api/habits/h1", "GET", "no-store", "include", undefined],
-      ["/api/habits/h1", "PATCH", "no-store", "include", { target_value: 2000, weekdays: [1, 3, 5] }],
+      ["/api/habits/h1", "PATCH", "no-store", "include", { target_value: 2000, weekdays: [1, 3, 5], quick_increment: null }],
       ["/api/habits/h1/archive", "POST", "no-store", "include", undefined],
       ["/api/habits/h1/restore", "POST", "no-store", "include", undefined],
       ["/api/habits/h1/calendar?month=2026-12", "GET", "no-store", "include", undefined],

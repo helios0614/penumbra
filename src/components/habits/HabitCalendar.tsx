@@ -216,6 +216,7 @@ export function HabitCalendar({
             day: "group/day relative p-0.5 text-center",
             day_button: "aspect-auto h-10 min-w-0 rounded-xl text-xs sm:h-11",
             today: "bg-transparent",
+            disabled: "text-muted-foreground",
           }}
           modifiers={{
             completed: (date) => getVisual(date)?.state.kind === "completed",

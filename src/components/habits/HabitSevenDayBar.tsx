@@ -93,11 +93,11 @@ export function HabitSevenDayBar({
               aria-hidden="true"
               className={cn(
                 "relative flex h-[7px] w-full items-center justify-center overflow-hidden rounded-full",
-                state.kind === "before_start" && "bg-muted/40 opacity-35",
+                state.kind === "before_start" && "bg-foreground/[0.07] opacity-50",
                 state.kind === "planned_empty" && "habit-bar-track",
                 state.kind === "partial" && "habit-bar-track",
                 state.kind === "completed" && "habit-solid-fill",
-                state.kind === "unplanned_empty" && "bg-muted/75 dark:bg-muted/50",
+                state.kind === "unplanned_empty" && "habit-bar-unplanned",
                 state.kind === "archived_empty" && "habit-bar-archived bg-muted/45",
                 state.isArchivedPeriod && state.hasRecord && "ring-1 ring-inset ring-foreground/20",
               )}
@@ -109,7 +109,7 @@ export function HabitSevenDayBar({
                 />
               )}
               {state.kind === "unplanned_empty" && (
-                <span className="h-[1.5px] w-2 rounded-full bg-muted-foreground/45" />
+                <span className="h-[1.5px] w-2 rounded-full bg-muted-foreground/65" />
               )}
             </span>
           </button>

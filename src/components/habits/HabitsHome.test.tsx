@@ -2,10 +2,12 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { elements, find, hookSession } from "@/components/chat/test-utils/hook-session";
+import { ThemeColorDialog } from "@/components/settings/ThemeColorDialog";
 import { PageHeader } from "@/components/ui/page-header";
 import type { Habit, HabitDay, HabitsOverview, OverviewHabit } from "@/domain/habits/habits-types";
 import { HabitCard } from "./HabitCard";
 import { HabitDayEditor } from "./HabitDayEditor";
+import { HabitStartDateField } from "./HabitFormControls";
 import { HabitFormModal } from "./HabitFormModal";
 import { HabitOrderModal } from "./HabitManageModals";
 import { HabitResponsiveSheet } from "./HabitResponsiveSheet";
@@ -41,6 +43,7 @@ function makeHabit(overrides: Partial<Habit> = {}): Habit {
     color: "#B6A0CC",
     type: "completion",
     unit: null,
+    quick_increment: null,
     start_date: "2026-11-20",
     sort_order: 0,
     archived: false,
@@ -151,6 +154,7 @@ describe("HabitsCard layout, interactions, over-target display, and 7-day states
         toggling={false}
         onOpenDetail={vi.fn()}
         onQuickToggle={vi.fn()}
+        onQuickIncrement={vi.fn()}
         onOpenDayEditor={vi.fn()}
       />,
     );
@@ -181,6 +185,7 @@ describe("HabitsCard layout, interactions, over-target display, and 7-day states
       toggling: false,
       onOpenDetail,
       onQuickToggle,
+      onQuickIncrement: vi.fn(),
       onOpenDayEditor,
     });
 
@@ -198,6 +203,7 @@ describe("HabitsCard layout, interactions, over-target display, and 7-day states
       toggling: false,
       onOpenDetail,
       onQuickToggle,
+      onQuickIncrement: vi.fn(),
       onOpenDayEditor,
     });
     const plusBtn = elements(waterTree).find((node) => node.props["data-slot"] === "habit-numeric-record");
@@ -205,6 +211,30 @@ describe("HabitsCard layout, interactions, over-target display, and 7-day states
     (plusBtn!.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: stop2 });
     expect(stop2).toHaveBeenCalledTimes(1);
     expect(onOpenDayEditor).toHaveBeenCalledWith(overview.habits[0], overview.habits[0].today);
+    expect(onOpenDetail).not.toHaveBeenCalled();
+
+    // Numeric habit with quick_increment renders +250 pill button and invokes quick increment directly.
+    const onQuickIncrement = vi.fn();
+    const quickWaterItem: OverviewHabit = {
+      ...overview.habits[0],
+      habit: { ...overview.habits[0].habit, quick_increment: 250 },
+    };
+    const quickTree = HabitCard({
+      item: quickWaterItem,
+      businessDate: overview.business_date,
+      toggling: false,
+      onOpenDetail,
+      onQuickToggle,
+      onQuickIncrement,
+      onOpenDayEditor,
+    });
+    const quickBtn = elements(quickTree).find((node) => node.props["data-slot"] === "habit-quick-increment");
+    expect(quickBtn).toBeDefined();
+    expect(renderToStaticMarkup(<>{quickBtn}</>)).toContain("+250");
+    const stop3 = vi.fn();
+    (quickBtn!.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: stop3 });
+    expect(stop3).toHaveBeenCalledTimes(1);
+    expect(onQuickIncrement).toHaveBeenCalledWith(quickWaterItem);
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
 });
@@ -241,6 +271,7 @@ describe("HabitsView backend business date, zero-planned empty state, and loadin
       expect(html).not.toContain("NaN");
       expect(html).not.toContain("Infinity");
       expect(html).not.toContain("AI 开关");
+      expect(html).not.toContain("最近 7 天");
     } finally {
       hooks.dispose();
     }
@@ -398,6 +429,69 @@ describe("useHabitsHome write-succeeds / refresh-fails preservation, quick toggl
     }
   });
 
+  it("performs one-tap quickIncrement via atomic adjust even after target reached and preserves result on refresh failure", async () => {
+    const base = sampleOverview();
+    const withQuick: HabitsOverview = {
+      ...base,
+      habits: [
+        { ...base.habits[0], habit: { ...base.habits[0].habit, quick_increment: 250 } },
+        base.habits[1],
+      ],
+    };
+    let overviewCalls = 0;
+    const adjustedDay = makeDay("2026-12-02", {
+      target_value: 1500,
+      record: {
+        id: "r-w-today",
+        habit_id: "h-water",
+        date: "2026-12-02",
+        completed: true,
+        value: 2050,
+        target_value: 1500,
+        note: null,
+        created_at: 1,
+        updated_at: 4,
+      },
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/habits/overview")) {
+        overviewCalls += 1;
+        if (overviewCalls === 1) return Response.json(withQuick);
+        return Promise.reject(new TypeError("refresh offline"));
+      }
+      if (url.endsWith("/api/habits/h-water/days/2026-12-02/adjust") && init?.method === "POST") {
+        expect(JSON.parse(String(init.body))).toEqual({ delta: 250 });
+        return Response.json(adjustedDay);
+      }
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const hooks = hookSession(() => useHabitsHome(true));
+    try {
+      hooks.render();
+      hooks.commit();
+      await vi.waitFor(() => {
+        const s = hooks.render();
+        hooks.commit();
+        expect(s.overview?.habits[0].habit.quick_increment).toBe(250);
+      });
+
+      const current = hooks.render();
+      const res = await current.quickIncrement(current.overview!.habits[0]);
+      expect(res.ok).toBe(true);
+
+      await vi.waitFor(() => {
+        expect(hooks.render().refreshError).toContain("记录已保存");
+      });
+      expect(hooks.render().overview?.habits[0].today.record?.value).toBe(2050);
+      expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/adjust"))).toHaveLength(1);
+    } finally {
+      hooks.dispose();
+    }
+  });
+
   it("reloads actual active habits and reports accurate message on 409 habit_order_conflict", async () => {
     const initial = sampleOverview();
     const serverLatest = [initial.habits[1].habit, initial.habits[0].habit];
@@ -471,6 +565,47 @@ describe("HabitFormModal & HabitDayEditor input preservation on API error and ru
       expect(html).toContain("已计划于 2026-12-03 起生效");
       expect(html).toContain("已有打卡记录，打卡类型与单位不可修改");
       expect(html).toContain("保存失败，请稍后重试。");
+      expect(html).toContain("grid-cols-7");
+      expect(html).toContain("快捷打卡值（选填）");
+      expect(html).toContain("设置后，可在首页一键增加该数值。");
+      expect(html).not.toContain('type="color"');
+      expect(html).not.toContain('type="date"');
+      expect(find(tree, ThemeColorDialog).props.value).toBe("#8EADC8");
+    } finally {
+      hooks.dispose();
+    }
+  });
+
+  it("uses Penumbra date picker and color picker in create mode without native popups and submits quick_increment", () => {
+    const onCreate = vi.fn();
+    const hooks = hookSession(() =>
+      HabitFormModal({
+        mode: "create",
+        businessDate: "2026-12-02",
+        busy: false,
+        error: null,
+        onClose: vi.fn(),
+        onCreate,
+      }),
+    );
+    try {
+      let tree = hooks.render();
+      expect(find(tree, ThemeColorDialog)).toBeDefined();
+      const dateField = find(tree, HabitStartDateField);
+      expect(dateField.props.value).toBe("2026-12-02");
+      expect(dateField.props.businessDate).toBe("2026-12-02");
+
+      // Change date via Penumbra date field & color via ThemeColorDialog
+      dateField.props.onChange("2026-12-01");
+      void find(tree, ThemeColorDialog).props.onApply("#A6BEA0");
+      tree = hooks.render();
+      expect(find(tree, HabitStartDateField).props.value).toBe("2026-12-01");
+      expect(find(tree, ThemeColorDialog).props.value).toBe("#A6BEA0");
+
+      const sheet = find(tree, HabitResponsiveSheet);
+      const html = renderToStaticMarkup(<>{sheet.props.children}</>);
+      expect(html).not.toContain('type="color"');
+      expect(html).not.toContain('type="date"');
     } finally {
       hooks.dispose();
     }

@@ -38,6 +38,7 @@ export interface UseHabitsHomeResult {
   readonly loadArchived: () => Promise<void>;
   readonly retrySession: () => void;
   readonly toggleCompletion: (item: OverviewHabit) => Promise<{ readonly ok: boolean; readonly error?: string }>;
+  readonly quickIncrement: (item: OverviewHabit) => Promise<{ readonly ok: boolean; readonly error?: string }>;
   readonly submitDayEdit: (
     habit: Habit,
     day: HabitDay,
@@ -179,6 +180,42 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
       setTogglingIds((current) => new Set(current).add(habitId));
       try {
         const updatedDay = await setHabitDay(habitId, item.today.date, { completed: nextCompleted });
+        if (!mounted.current) return { ok: true };
+        overviewReq.current?.abort();
+        overviewReq.current = null;
+        setOverview((current) => (current ? patchOverviewWithDay(current, habitId, updatedDay) : current));
+        void refreshOverview({ silentOnError: true });
+        return { ok: true };
+      } catch (err) {
+        if (!mounted.current) return { ok: false };
+        if (err instanceof ApiError && err.status === 401) {
+          expireSession();
+          return { ok: false };
+        }
+        return { ok: false, error: habitWriteError(err) };
+      } finally {
+        if (mounted.current) {
+          setTogglingIds((current) => {
+            const next = new Set(current);
+            next.delete(habitId);
+            return next;
+          });
+        }
+      }
+    },
+    [expireSession, refreshOverview, togglingIds],
+  );
+
+  const quickIncrement = useCallback(
+    async (item: OverviewHabit) => {
+      const habitId = item.habit.id;
+      const delta = item.habit.quick_increment;
+      if (sessionExpired.current || delta === null || delta <= 0 || togglingIds.has(habitId)) {
+        return { ok: false };
+      }
+      setTogglingIds((current) => new Set(current).add(habitId));
+      try {
+        const updatedDay = await adjustHabitDay(habitId, item.today.date, { delta });
         if (!mounted.current) return { ok: true };
         overviewReq.current?.abort();
         overviewReq.current = null;
@@ -364,6 +401,7 @@ export function useHabitsHome(active: boolean): UseHabitsHomeResult {
     loadArchived,
     retrySession,
     toggleCompletion,
+    quickIncrement,
     submitDayEdit,
     submitCreate,
     submitReorder,

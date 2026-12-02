@@ -2,19 +2,47 @@
 .habit-scope {
   --habit-ink: var(--habit-ink-light, var(--color-primary-ink));
   --habit-tint: color-mix(in srgb, var(--habit-color, var(--color-primary)) 15%, transparent);
-  --habit-soft: color-mix(in srgb, var(--habit-color, var(--color-primary)) 24%, transparent);
-  --habit-track: color-mix(in srgb, var(--habit-color, var(--color-primary)) 14%, var(--color-muted));
+  --habit-soft: color-mix(in srgb, var(--habit-color, var(--color-primary)) 26%, transparent);
+  --habit-track: color-mix(
+    in srgb,
+    var(--habit-color, var(--color-primary)) 20%,
+    color-mix(in srgb, var(--color-foreground) 9%, transparent)
+  );
+  --habit-track-border: color-mix(
+    in srgb,
+    var(--habit-color, var(--color-primary)) 28%,
+    color-mix(in srgb, var(--color-foreground) 12%, transparent)
+  );
+  --habit-unplanned-track: color-mix(in srgb, var(--color-foreground) 9%, transparent);
+  --habit-unplanned-border: color-mix(in srgb, var(--color-foreground) 14%, transparent);
 }
 
 .dark .habit-scope {
   --habit-ink: var(--habit-ink-dark, var(--color-primary-ink));
   --habit-tint: color-mix(in srgb, var(--habit-color, var(--color-primary)) 20%, transparent);
-  --habit-soft: color-mix(in srgb, var(--habit-color, var(--color-primary)) 30%, transparent);
-  --habit-track: color-mix(in srgb, var(--habit-color, var(--color-primary)) 18%, var(--color-muted));
+  --habit-soft: color-mix(in srgb, var(--habit-color, var(--color-primary)) 32%, transparent);
+  --habit-track: color-mix(
+    in srgb,
+    var(--habit-color, var(--color-primary)) 24%,
+    rgba(255, 255, 255, 0.12)
+  );
+  --habit-track-border: color-mix(
+    in srgb,
+    var(--habit-color, var(--color-primary)) 34%,
+    rgba(255, 255, 255, 0.16)
+  );
+  --habit-unplanned-track: rgba(255, 255, 255, 0.11);
+  --habit-unplanned-border: rgba(255, 255, 255, 0.16);
 }
 
 .habit-icon-badge {
   background-color: var(--habit-tint);
+  color: var(--habit-ink);
+}
+
+.habit-quick-pill {
+  background-color: var(--habit-tint);
+  border-color: var(--habit-soft);
   color: var(--habit-ink);
 }
 
@@ -29,20 +57,33 @@
 
 .habit-bar-track {
   background-color: var(--habit-track);
+  box-shadow: inset 0 0 0 1px var(--habit-track-border);
+}
+
+.habit-bar-unplanned {
+  background-color: var(--habit-unplanned-track);
+  box-shadow: inset 0 0 0 1px var(--habit-unplanned-border);
 }
 
 .habit-bar-archived {
   background-image: repeating-linear-gradient(
     -45deg,
-    color-mix(in srgb, var(--color-muted-foreground) 16%, transparent) 0 3px,
+    color-mix(in srgb, var(--color-muted-foreground) 24%, transparent) 0 3px,
     transparent 3px 6px
   );
+  box-shadow: inset 0 0 0 1px var(--habit-unplanned-border);
 }
 
 /* Detail month calendar cells */
 .habit-calendar [data-today] > button {
-  box-shadow: inset 0 0 0 1.5px var(--habit-ink);
+  box-shadow: inset 0 0 0 1.5px var(--habit-color, var(--color-primary));
   font-weight: 600;
+}
+
+.habit-calendar [data-today].habit-cal-completed > button {
+  box-shadow:
+    0 0 0 1.5px var(--color-background),
+    0 0 0 3px var(--habit-color, var(--color-primary));
 }
 
 .habit-calendar .habit-cal-completed > button {
@@ -91,15 +132,16 @@
   color: var(--habit-fg, #ffffff);
 }
 
+/* Override stacked disabled opacities so non-writable future dates stay readable. */
 .habit-calendar .habit-cal-before-start > button {
-  opacity: 0.32;
+  opacity: 0.45;
   color: var(--color-muted-foreground);
   cursor: default;
 }
 
 .habit-calendar .habit-cal-future > button {
-  opacity: 0.48;
-  color: var(--color-muted-foreground);
+  opacity: 0.72;
+  color: var(--color-muted-strong);
   cursor: default;
 }
 
@@ -110,6 +152,6 @@
   width: 4px;
   height: 4px;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--habit-ink) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--habit-color, var(--color-primary)) 75%, transparent);
   pointer-events: none;
 }

@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
 import { Check } from "lucide-react";
+import { ThemeColorDialog } from "@/components/settings/ThemeColorDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SegmentedControlItem } from "@/components/ui/selection-control";
 import type { Habit, HabitCreate, HabitPatch, HabitType } from "@/domain/habits/habits-types";
 import { cn } from "@/lib/utils";
 import {
@@ -14,6 +14,7 @@ import {
 } from "./habits-colors";
 import { formatRuleSummary, ISO_WEEKDAYS } from "./habits-format";
 import { DEFAULT_HABIT_ICON, HABIT_ICON_OPTIONS, HabitIcon } from "./habits-icons";
+import { HabitSegmentedControl, HabitStartDateField } from "./HabitFormControls";
 import { HabitResponsiveSheet } from "./HabitResponsiveSheet";
 
 interface HabitFormModalProps {
@@ -34,6 +35,16 @@ function sameWeekdays(a: readonly number[] | null, b: readonly number[] | null):
   if (a.length !== b.length) return false;
   return a.every((day, idx) => day === b[idx]);
 }
+
+const TYPE_OPTIONS = [
+  { value: "completion", label: "完成型" },
+  { value: "numeric", label: "数值型" },
+] as const;
+
+const REPEAT_OPTIONS = [
+  { value: "daily", label: "每天" },
+  { value: "custom", label: "指定星期" },
+] as const;
 
 export function HabitFormModal({
   mode,
@@ -58,6 +69,11 @@ export function HabitFormModal({
       : "",
   );
   const [unit, setUnit] = useState(() => initialHabit?.unit ?? "");
+  const [quickIncrementInput, setQuickIncrementInput] = useState(() =>
+    initialHabit?.quick_increment !== null && initialHabit?.quick_increment !== undefined
+      ? String(initialHabit.quick_increment)
+      : "",
+  );
   const [repeatMode, setRepeatMode] = useState<"daily" | "custom">(() =>
     effectiveRule?.weekdays ? "custom" : "daily",
   );
@@ -72,6 +88,7 @@ export function HabitFormModal({
   const colorId = useId();
   const targetId = useId();
   const unitId = useId();
+  const quickIncrementId = useId();
   const startDateId = useId();
 
   const locked = mode === "edit" && semanticsLocked;
@@ -96,6 +113,8 @@ export function HabitFormModal({
   }
 
   function handleSubmit(event: React.FormEvent) {
+    // Ignore submit events bubbling through React portals from nested ThemeColorDialog.
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (busy) return;
     setValidationError(null);
@@ -114,6 +133,8 @@ export function HabitFormModal({
 
     let parsedTarget: number | null = null;
     let trimmedUnit: string | null = null;
+    let parsedQuickIncrement: number | null = null;
+
     if (type === "numeric") {
       parsedTarget = Number(targetInput);
       if (!targetInput.trim() || !Number.isFinite(parsedTarget) || parsedTarget <= 0) {
@@ -124,6 +145,14 @@ export function HabitFormModal({
       if (!trimmedUnit || trimmedUnit.length > 32) {
         setValidationError("请填写 1–32 字的数值单位，例如 ml、km、页。");
         return;
+      }
+      if (quickIncrementInput.trim() !== "") {
+        const candidate = Number(quickIncrementInput);
+        if (!Number.isFinite(candidate) || candidate <= 0) {
+          setValidationError("快捷打卡值必须为大于 0 的有效数字。");
+          return;
+        }
+        parsedQuickIncrement = candidate;
       }
     }
 
@@ -146,7 +175,13 @@ export function HabitFormModal({
         type,
         weekdays: scheduleWeekdays,
         start_date: startDate,
-        ...(type === "numeric" ? { target_value: parsedTarget, unit: trimmedUnit } : {}),
+        ...(type === "numeric"
+          ? {
+              target_value: parsedTarget,
+              unit: trimmedUnit,
+              ...(parsedQuickIncrement !== null ? { quick_increment: parsedQuickIncrement } : {}),
+            }
+          : {}),
       };
       onCreate?.(payload);
       return;
@@ -164,13 +199,18 @@ export function HabitFormModal({
       if (type === "completion") {
         patch.unit = null;
         patch.target_value = null;
+        patch.quick_increment = null;
       } else {
         patch.unit = trimmedUnit;
         patch.target_value = parsedTarget;
+        patch.quick_increment = parsedQuickIncrement;
       }
     } else if (type === "numeric") {
       if (trimmedUnit !== initialHabit.unit) patch.unit = trimmedUnit;
       if (parsedTarget !== effectiveRule.target_value) patch.target_value = parsedTarget;
+      if (parsedQuickIncrement !== (initialHabit.quick_increment ?? null)) {
+        patch.quick_increment = parsedQuickIncrement;
+      }
     }
 
     if (!sameWeekdays(scheduleWeekdays, effectiveRule.weekdays)) {
@@ -252,7 +292,7 @@ export function HabitFormModal({
 
         <fieldset className="space-y-2" disabled={busy}>
           <legend className="text-xs font-medium text-muted-strong">图标</legend>
-          <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+          <div className="grid grid-cols-7 gap-1.5" data-slot="habit-icon-grid">
             {HABIT_ICON_OPTIONS.map((option) => {
               const selected = option.id === icon;
               const IconComp = option.icon;
@@ -265,7 +305,7 @@ export function HabitFormModal({
                   onClick={() => setIcon(option.id)}
                   style={selected ? habitColorStyle(previewHex) : undefined}
                   className={cn(
-                    "habit-scope grid aspect-square min-h-10 cursor-pointer place-items-center rounded-xl border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+                    "habit-scope grid h-9 w-full cursor-pointer place-items-center rounded-xl border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
                     selected
                       ? "habit-icon-badge border-foreground/25"
                       : "border-border bg-background/25 text-muted-strong hover:bg-background/50 hover:text-foreground",
@@ -280,7 +320,7 @@ export function HabitFormModal({
 
         <fieldset className="space-y-2" disabled={busy}>
           <legend className="text-xs font-medium text-muted-strong">专属颜色</legend>
-          <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+          <div className="grid grid-cols-6 justify-items-center gap-x-1 gap-y-1.5 sm:grid-cols-12" data-slot="habit-color-grid">
             {HABIT_COLOR_PRESETS.map((preset) => {
               const selected = toSixDigitHex(color) === preset.value;
               return (
@@ -293,28 +333,31 @@ export function HabitFormModal({
                     setColor(preset.value);
                     setValidationError(null);
                   }}
-                  style={{ backgroundColor: preset.value }}
-                  className={cn(
-                    "grid aspect-square min-h-8 w-full cursor-pointer place-items-center rounded-full border border-black/10 outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring/40",
-                    selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
-                  )}
+                  className="grid size-8 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
-                  {selected && <Check className="size-3.5 text-white drop-shadow-xs" aria-hidden="true" />}
+                  <span
+                    style={{ backgroundColor: preset.value }}
+                    className={cn(
+                      "grid size-6 place-items-center rounded-full border border-black/10 transition-transform",
+                      selected && "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
+                    )}
+                  >
+                    {selected && <Check className="size-3 text-white drop-shadow-xs" aria-hidden="true" />}
+                  </span>
                 </button>
               );
             })}
           </div>
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="color"
-              aria-label="自定义取色器"
+          <div className="flex items-center gap-2 pt-0.5">
+            <ThemeColorDialog
+              title="自定义习惯颜色"
               value={previewHex}
               disabled={busy}
-              onChange={(event) => {
-                setColor(event.currentTarget.value.toUpperCase());
+              onApply={async (nextHex) => {
+                setColor(nextHex);
                 setValidationError(null);
+                return true;
               }}
-              className="size-10 shrink-0 cursor-pointer rounded-xl border border-border-strong/50 bg-transparent p-0.5"
             />
             <Input
               id={colorId}
@@ -336,100 +379,103 @@ export function HabitFormModal({
 
         <fieldset className="space-y-2" disabled={busy || locked}>
           <legend className="text-xs font-medium text-muted-strong">打卡类型</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-muted/60 p-1">
-            <SegmentedControlItem
-              selected={type === "completion"}
-              disabled={busy || locked}
-              onClick={() => {
-                setType("completion");
-                setValidationError(null);
-              }}
-            >
-              完成型
-            </SegmentedControlItem>
-            <SegmentedControlItem
-              selected={type === "numeric"}
-              disabled={busy || locked}
-              onClick={() => {
-                setType("numeric");
-                setValidationError(null);
-              }}
-            >
-              数值型
-            </SegmentedControlItem>
-          </div>
+          <HabitSegmentedControl
+            options={TYPE_OPTIONS}
+            value={type}
+            disabled={busy || locked}
+            ariaLabel="选择打卡类型"
+            onChange={(nextType) => {
+              setType(nextType);
+              setValidationError(null);
+            }}
+          />
           {locked && (
             <p className="text-xs text-muted-foreground">已有打卡记录，打卡类型与单位不可修改。</p>
           )}
         </fieldset>
 
         {type === "numeric" && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor={targetId} className="block text-xs font-medium text-muted-strong">
+                  每日目标
+                </label>
+                <Input
+                  id={targetId}
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0"
+                  surface="translucent"
+                  controlSize="comfortable"
+                  placeholder="例如：1500"
+                  value={targetInput}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setTargetInput(event.currentTarget.value);
+                    setValidationError(null);
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor={unitId} className="block text-xs font-medium text-muted-strong">
+                  单位
+                </label>
+                <Input
+                  id={unitId}
+                  surface="translucent"
+                  controlSize="comfortable"
+                  maxLength={32}
+                  placeholder="例如：ml、km、页"
+                  value={unit}
+                  disabled={busy || locked}
+                  onChange={(event) => {
+                    setUnit(event.currentTarget.value);
+                    setValidationError(null);
+                  }}
+                />
+              </div>
+            </div>
+
             <div className="space-y-1.5">
-              <label htmlFor={targetId} className="block text-xs font-medium text-muted-strong">
-                每日目标
+              <label htmlFor={quickIncrementId} className="block text-xs font-medium text-muted-strong">
+                快捷打卡值（选填）{unit.trim() ? ` · ${unit.trim()}` : ""}
               </label>
               <Input
-                id={targetId}
+                id={quickIncrementId}
                 type="number"
                 inputMode="decimal"
                 step="any"
                 min="0"
                 surface="translucent"
                 controlSize="comfortable"
-                placeholder="例如：1500"
-                value={targetInput}
+                placeholder={unit.trim() ? `例如：250 (${unit.trim()})` : "例如：250"}
+                value={quickIncrementInput}
                 disabled={busy}
                 onChange={(event) => {
-                  setTargetInput(event.currentTarget.value);
+                  setQuickIncrementInput(event.currentTarget.value);
                   setValidationError(null);
                 }}
               />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor={unitId} className="block text-xs font-medium text-muted-strong">
-                单位
-              </label>
-              <Input
-                id={unitId}
-                surface="translucent"
-                controlSize="comfortable"
-                maxLength={32}
-                placeholder="例如：ml、km、页"
-                value={unit}
-                disabled={busy || locked}
-                onChange={(event) => {
-                  setUnit(event.currentTarget.value);
-                  setValidationError(null);
-                }}
-              />
+              <p className="text-xs text-muted-foreground">设置后，可在首页一键增加该数值。</p>
             </div>
           </div>
         )}
 
         <fieldset className="space-y-2" disabled={busy}>
           <legend className="text-xs font-medium text-muted-strong">重复周期</legend>
-          <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-muted/60 p-1">
-            <SegmentedControlItem
-              selected={repeatMode === "daily"}
-              onClick={() => {
-                setRepeatMode("daily");
-                setValidationError(null);
-              }}
-            >
-              每天
-            </SegmentedControlItem>
-            <SegmentedControlItem
-              selected={repeatMode === "custom"}
-              onClick={() => {
-                setRepeatMode("custom");
-                if (weekdays.length === 0) setWeekdays([1, 2, 3, 4, 5]);
-                setValidationError(null);
-              }}
-            >
-              指定星期
-            </SegmentedControlItem>
-          </div>
+          <HabitSegmentedControl
+            options={REPEAT_OPTIONS}
+            value={repeatMode}
+            disabled={busy}
+            ariaLabel="选择重复周期"
+            onChange={(nextMode) => {
+              setRepeatMode(nextMode);
+              if (nextMode === "custom" && weekdays.length === 0) setWeekdays([1, 2, 3, 4, 5]);
+              setValidationError(null);
+            }}
+          />
 
           {repeatMode === "custom" && (
             <div className="grid grid-cols-7 gap-1 pt-1" role="group" aria-label="选择重复星期">
@@ -443,7 +489,7 @@ export function HabitFormModal({
                     aria-pressed={active}
                     onClick={() => toggleWeekday(dayItem.value)}
                     className={cn(
-                      "min-h-10 cursor-pointer rounded-xl border text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+                      "min-h-9 cursor-pointer rounded-xl border text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
                       active
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border-strong/40 bg-background/25 text-muted-strong hover:bg-background/50",
@@ -462,15 +508,14 @@ export function HabitFormModal({
             开始日期
           </label>
           {mode === "create" ? (
-            <Input
+            <HabitStartDateField
               id={startDateId}
-              type="date"
-              surface="translucent"
-              controlSize="comfortable"
+              label="开始日期"
               value={startDate}
+              businessDate={businessDate}
               disabled={busy}
-              onChange={(event) => {
-                setStartDate(event.currentTarget.value);
+              onChange={(nextDate) => {
+                setStartDate(nextDate);
                 setValidationError(null);
               }}
             />

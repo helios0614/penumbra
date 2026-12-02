@@ -74,6 +74,13 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
     }
   }
 
+  async function handleQuickIncrement(item: OverviewHabit) {
+    const result = await home.quickIncrement(item);
+    if (!result.ok && result.error) {
+      toast.show({ type: "error", text: result.error, dedupeKey: `quick-inc:${item.habit.id}` });
+    }
+  }
+
   async function handleDaySubmit(action: DayEditorSubmit) {
     if (!dayEditor || dayBusy) return;
     setDayBusy(true);
@@ -287,30 +294,25 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
                   </Button>
                 </section>
               ) : (
-                <section aria-labelledby="habits-list-heading" className="space-y-2.5">
-                  <div className="flex items-center justify-between px-1">
-                    <h2 id="habits-list-heading" className="text-xs font-medium text-muted-strong">
-                      我的习惯
-                    </h2>
-                    <span className="text-xs text-muted-foreground">最近 7 天</span>
-                  </div>
-
-                  <div className="space-y-3">
-                    {overview.habits.map((item) => (
-                      <HabitCard
-                        key={item.habit.id}
-                        item={item}
-                        businessDate={businessDate}
-                        toggling={home.togglingIds.has(item.habit.id)}
-                        onOpenDetail={(id) => setSelectedHabitId(id)}
-                        onQuickToggle={(target) => void handleQuickToggle(target)}
-                        onOpenDayEditor={(target, day) => {
-                          setDayError(null);
-                          setDayEditor({ habit: target.habit, day });
-                        }}
-                      />
-                    ))}
-                  </div>
+                <section aria-labelledby="habits-list-heading" className="space-y-3">
+                  <h2 id="habits-list-heading" className="sr-only">
+                    我的习惯
+                  </h2>
+                  {overview.habits.map((item) => (
+                    <HabitCard
+                      key={item.habit.id}
+                      item={item}
+                      businessDate={businessDate}
+                      toggling={home.togglingIds.has(item.habit.id)}
+                      onOpenDetail={(id) => setSelectedHabitId(id)}
+                      onQuickToggle={(target) => void handleQuickToggle(target)}
+                      onQuickIncrement={(target) => void handleQuickIncrement(target)}
+                      onOpenDayEditor={(target, day) => {
+                        setDayError(null);
+                        setDayEditor({ habit: target.habit, day });
+                      }}
+                    />
+                  ))}
                 </section>
               )}
             </>

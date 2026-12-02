@@ -15,6 +15,7 @@ export interface Habit {
   readonly color: string;
   readonly type: HabitType;
   readonly unit: string | null;
+  readonly quick_increment: number | null;
   readonly start_date: string;
   readonly sort_order: number;
   readonly archived: boolean;
@@ -85,6 +86,7 @@ export interface HabitCreate {
   readonly color: string;
   readonly type: HabitType;
   readonly unit?: string | null;
+  readonly quick_increment?: number | null;
   readonly target_value?: number | null;
   readonly weekdays?: readonly number[] | null;
   readonly start_date?: string | null;
@@ -97,6 +99,7 @@ export interface HabitPatch {
   readonly color?: string;
   readonly type?: HabitType;
   readonly unit?: string | null;
+  readonly quick_increment?: number | null;
   readonly target_value?: number | null;
   readonly weekdays?: readonly number[] | null;
   readonly sort_order?: number;

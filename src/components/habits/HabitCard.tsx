@@ -13,6 +13,7 @@ interface HabitCardProps {
   readonly toggling: boolean;
   readonly onOpenDetail: (habitId: string) => void;
   readonly onQuickToggle: (item: OverviewHabit) => void;
+  readonly onQuickIncrement: (item: OverviewHabit) => void;
   readonly onOpenDayEditor: (item: OverviewHabit, day: HabitDay) => void;
 }
 
@@ -40,6 +41,7 @@ export function HabitCard({
   toggling,
   onOpenDetail,
   onQuickToggle,
+  onQuickIncrement,
   onOpenDayEditor,
 }: HabitCardProps) {
   const { habit, today, recent_days } = item;
@@ -136,22 +138,46 @@ export function HabitCard({
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={beforeStart}
-              aria-label={`记录 ${habit.name} 今日数值`}
-              data-slot="habit-numeric-record"
-              onClick={(event) => {
-                event.stopPropagation();
-                if (!beforeStart) onOpenDayEditor(item, today);
-              }}
-              onKeyDown={(event) => event.stopPropagation()}
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <span className="habit-icon-badge grid size-9 place-items-center rounded-full border border-transparent transition-colors hover:brightness-95 dark:hover:brightness-110">
-                <Plus className="size-4" strokeWidth={2.2} aria-hidden="true" />
-              </span>
-            </button>
+            {habit.quick_increment !== null ? (
+              <button
+                type="button"
+                disabled={beforeStart || toggling}
+                aria-busy={toggling || undefined}
+                aria-label={`为 ${habit.name} 快速增加 ${formatHabitNumber(habit.quick_increment)}${habit.unit ? ` ${habit.unit}` : ""}`}
+                data-slot="habit-quick-increment"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (!beforeStart && !toggling) onQuickIncrement(item);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="habit-quick-pill inline-flex h-9 min-w-[3.25rem] items-center justify-center rounded-full border px-2.5 text-xs font-semibold tabular-nums transition-colors hover:brightness-95 dark:hover:brightness-110">
+                  {toggling ? (
+                    <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    `+${formatHabitNumber(habit.quick_increment)}`
+                  )}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={beforeStart}
+                aria-label={`记录 ${habit.name} 今日数值`}
+                data-slot="habit-numeric-record"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (!beforeStart) onOpenDayEditor(item, today);
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="habit-icon-badge grid size-9 place-items-center rounded-full border border-transparent transition-colors hover:brightness-95 dark:hover:brightness-110">
+                  <Plus className="size-4" strokeWidth={2.2} aria-hidden="true" />
+                </span>
+              </button>
+            )}
           </div>
         )}
       </div>

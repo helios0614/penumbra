@@ -30,6 +30,7 @@ function makeHabit(overrides: Partial<Habit> = {}): Habit {
     color: "#8EADC8",
     type: "numeric",
     unit: "ml",
+    quick_increment: null,
     start_date: "2026-11-20",
     sort_order: 0,
     archived: false,
