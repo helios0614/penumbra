@@ -8,7 +8,7 @@ import { FilterChip } from "@/components/ui/selection-control";
 import { elements, find, hookSession } from "@/components/chat/test-utils/hook-session";
 import { MenstrualCycleDetail } from "./MenstrualCycleDetail";
 import { MenstrualPageHeader } from "./MenstrualPageHeader";
-import { MenstrualStatistics } from "./MenstrualStatistics";
+import { MenstrualStatistics, PredictionSummary } from "./MenstrualStatistics";
 import { MenstrualView } from "./MenstrualView";
 
 vi.mock("react", async original => {
@@ -106,6 +106,85 @@ describe("MenstrualStatistics follow-up contract", () => {
     expect(html).toContain("查看明细");
     expect(html).not.toContain("本次统计包含已保存的预计结束日期");
     expect(html).not.toContain("data-cycle-bar");
+  });
+
+  it("renders a compact forecast summary with countdown badge, scaled typography, and distinct status states", () => {
+    const upcoming = renderToStaticMarkup(
+      <PredictionSummary
+        titleId="menstrual-forecast-title"
+        today="2026-12-02"
+        next={{
+          ...sampleOverview.next_start_prediction,
+          center_date: "2026-12-10",
+          range_start_date: "2026-12-06",
+          range_end_date: "2026-12-16",
+          range_kind: "empirical_min_max",
+          limited_data: false,
+          status: "upcoming",
+          days_until_center: 8,
+          data_note: null,
+        }}
+      />,
+    );
+    expect(upcoming).toContain('id="menstrual-forecast-title"');
+    expect(upcoming).toContain("下次经期预计");
+    expect(upcoming).toContain("12月10日");
+    expect(upcoming).toContain('data-forecast-badge="countdown"');
+    expect(upcoming).toContain("还有 8 天");
+    expect(upcoming).toContain("开始范围参考 12月6日 – 12月16日");
+    expect(upcoming).not.toContain("text-xl");
+
+    const preliminary = renderToStaticMarkup(
+      <PredictionSummary
+        titleId="menstrual-forecast-title"
+        today="2026-11-18"
+        next={sampleOverview.next_start_prediction}
+      />,
+    );
+    expect(preliminary).toContain("2027年1月6日");
+    expect(preliminary).toContain("还有 49 天");
+    expect(preliminary).toContain("初步预测");
+
+    const elapsed = renderToStaticMarkup(
+      <PredictionSummary
+        titleId="menstrual-forecast-title"
+        today="2026-12-18"
+        next={{
+          ...sampleOverview.next_start_prediction,
+          center_date: "2026-12-10",
+          range_start_date: "2026-12-06",
+          range_end_date: "2026-12-16",
+          range_kind: "empirical_min_max",
+          limited_data: false,
+          status: "past_range",
+          days_until_center: -8,
+          data_note: null,
+        }}
+      />,
+    );
+    expect(elapsed).toContain('data-forecast-badge="status"');
+    expect(elapsed).toContain("已过参考范围");
+    expect(elapsed).not.toContain("还有");
+
+    const coldStart = renderToStaticMarkup(
+      <PredictionSummary
+        titleId="menstrual-forecast-title"
+        today="2026-12-02"
+        next={{
+          ...sampleOverview.next_start_prediction,
+          anchor_date: null,
+          center_date: null,
+          cycle_days: null,
+          source: null,
+          sample_count: 0,
+          status: "insufficient_data",
+          days_until_center: null,
+          data_note: "no_period_records",
+        }}
+      />,
+    );
+    expect(coldStart).toContain("记录经期后可查看预测");
+    expect(coldStart).not.toContain("data-forecast-badge");
   });
 });
 

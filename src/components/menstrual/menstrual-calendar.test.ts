@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DailyRecord, Period, PeriodEndPrediction, NextStartPrediction } from "@/domain/menstrual/menstrual-client";
-import { calendarDate, dateKey, menstrualDayMarkers, nextPeriodRange, nextStartNote, periodsForDays, projectMenstrualDay } from "./menstrual-calendar";
+import {
+  calendarDate, dateKey, menstrualDayMarkers, nextPeriodRange, nextStartCountdown, nextStartNote, periodsForDays, projectMenstrualDay,
+} from "./menstrual-calendar";
 
 function period(id: string, start_date: string, actual_end_date: string | null, estimated_end_date: string | null = null): Period {
   return { id, start_date, actual_end_date, estimated_end_date, actual_end_date_source: actual_end_date ? "user" : null,
@@ -129,6 +131,18 @@ describe("menstrual calendar display contract", () => {
     expect(nextStartNote(elapsed)).toBe("已过参考范围");
     expect(projectMenstrualDay("2026-03-01", [], [], elapsed, null)).toMatchObject({ records: [], nextStart: "range" });
     expect(projectMenstrualDay("2026-03-01", [], [], { ...elapsed, range_end_date: null }, null).nextStart).toBeNull();
+  });
+
+  it("formats backend days_until_center only for active upcoming or current-day forecasts", () => {
+    expect(nextStartCountdown({ ...forecastStart, status: "upcoming", days_until_center: 8 })).toBe("还有 8 天");
+    expect(nextStartCountdown({ ...forecastStart, status: "in_range", days_until_center: 2 })).toBe("还有 2 天");
+    expect(nextStartCountdown({ ...forecastStart, status: "at_center", days_until_center: 0 })).toBe("预计今天");
+    expect(nextStartCountdown({ ...forecastStart, status: "past_center", days_until_center: -1 })).toBeNull();
+    expect(nextStartCountdown({ ...forecastStart, status: "past_range", days_until_center: -7 })).toBeNull();
+    expect(nextStartCountdown({ ...forecastStart, status: "upcoming", days_until_center: null })).toBeNull();
+    expect(nextStartCountdown({ ...forecastStart, status: "upcoming", days_until_center: 2.5 })).toBeNull();
+    expect(nextStartCountdown({ ...nextStart, status: "insufficient_data", days_until_center: 5 })).toBeNull();
+    expect(nextStartCountdown({ ...nextStart, status: "date_out_of_range", days_until_center: 5 })).toBeNull();
   });
 });
 

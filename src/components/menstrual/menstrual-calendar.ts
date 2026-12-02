@@ -135,3 +135,12 @@ export function nextStartNote(next: NextStartPrediction): string | null {
   if (!next.center_date) return next.data_note === "no_period_records" ? "记录经期后可查看预测" : "预测数据不足";
   return next.limited_data || next.source === "reference" ? "初步预测" : null;
 }
+
+export function nextStartCountdown(next: NextStartPrediction): string | null {
+  if (!next.center_date) return null;
+  if (next.status === "insufficient_data" || next.status === "date_out_of_range"
+    || next.status === "past_center" || next.status === "past_range") return null;
+  const days = next.days_until_center;
+  if (days === null || !Number.isSafeInteger(days) || days < 0) return null;
+  return days === 0 ? "预计今天" : `还有 ${days} 天`;
+}

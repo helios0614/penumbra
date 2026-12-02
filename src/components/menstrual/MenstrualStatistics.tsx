@@ -3,19 +3,44 @@ import { Button } from "@/components/ui/button";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import type { MenstrualOverview, NextStartPrediction } from "@/domain/menstrual/menstrual-client";
 import { Loading, ReadError } from "./MenstrualReadFeedback";
-import { nextStartNote, shortDate } from "./menstrual-calendar";
+import { nextStartCountdown, nextStartNote, shortDate } from "./menstrual-calendar";
 import type { MenstrualRead } from "./useMenstrualReads";
 
-export function PredictionSummary({ next, today }: { readonly next: NextStartPrediction; readonly today: string }) {
+export function PredictionSummary({ titleId, next, today }: {
+  readonly titleId: string;
+  readonly next: NextStartPrediction;
+  readonly today: string;
+}) {
   const note = nextStartNote(next);
+  const countdown = nextStartCountdown(next);
+  const elapsed = next.status === "past_center" || next.status === "past_range";
   const start = next.range_start_date, end = next.range_end_date;
-  return <>
-    {next.center_date && <p className="mt-0.5 text-xl leading-8 font-semibold text-foreground">
-      {shortDate(next.center_date, today)}
+  const badge = countdown ?? (next.center_date && elapsed ? note : null);
+  const inlineNote = badge === note ? null : note;
+
+  return <div className="space-y-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <h2 id={titleId} className="text-xs font-medium text-muted-strong">下次经期预计</h2>
+        {next.center_date && <p className="text-base font-semibold leading-6 tabular-nums text-foreground">
+          <time dateTime={next.center_date}>{shortDate(next.center_date, today)}</time>
+        </p>}
+      </div>
+      {badge && <span
+        data-forecast-badge={countdown ? "countdown" : "status"}
+        className={countdown
+          ? "shrink-0 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-medium tabular-nums text-primary-ink"
+          : "shrink-0 rounded-full border border-border-strong/45 bg-background/45 px-2.5 py-0.5 text-xs font-medium text-muted-strong"}
+      >
+        {badge}
+      </span>}
+    </div>
+    {(start && end || inlineNote) && <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-5 text-muted-foreground">
+      {start && end && <span className="tabular-nums">开始范围参考 {shortDate(start, today)} – {shortDate(end, start)}</span>}
+      {start && end && inlineNote && <span aria-hidden="true">·</span>}
+      {inlineNote && <span className={next.center_date ? "text-muted-strong" : undefined}>{inlineNote}</span>}
     </p>}
-    {start && end && <p className="text-sm text-muted-strong">开始范围参考 {shortDate(start, today)} – {shortDate(end, start)}</p>}
-    {note && <p className="text-xs leading-5 text-muted-strong">{note}</p>}
-  </>;
+  </div>;
 }
 
 const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });

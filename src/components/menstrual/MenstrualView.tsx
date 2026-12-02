@@ -243,11 +243,12 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
         {reads.expired ? <section className="mist-glass rounded-[24px] px-4 py-3">
           <ReadError title="登录状态不可用" message="请登录后重新读取。" retry={reads.retrySession} label="重新读取" />
         </section> : <>
-          <section className="mist-glass space-y-0.5 rounded-[24px] px-4 py-3 sm:px-5" aria-labelledby="menstrual-forecast-title">
-            <h2 id="menstrual-forecast-title" className="text-sm font-medium text-muted-strong">下次经期预计</h2>
-            {next && <PredictionSummary next={next} today={today} />}
-            {!reads.overview && <Loading>正在读取预测</Loading>}
-            {reads.overview?.error && <ReadError title="预测读取失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" />}
+          <section className="mist-glass rounded-[24px] px-4 py-2.5 sm:px-5 sm:py-3" aria-labelledby="menstrual-forecast-title">
+            {next ? <PredictionSummary titleId="menstrual-forecast-title" next={next} today={today} /> : <div className="space-y-1">
+              <h2 id="menstrual-forecast-title" className="text-xs font-medium text-muted-strong">下次经期预计</h2>
+              {!reads.overview && <Loading>正在读取预测</Loading>}
+            </div>}
+            {reads.overview?.error && <div className={next ? "mt-2" : "mt-1"}><ReadError title="预测读取失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" /></div>}
           </section>
           <section className="mist-glass-strong mist-paper rounded-[24px] px-3 py-3 sm:px-5" aria-label="月历与日期详情">
             <MenstrualCalendar gridRef={calendarGrid} today={today} month={month} selected={selected} nextRange={nextRange} draft={draft} busy={busy}
