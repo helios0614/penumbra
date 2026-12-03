@@ -199,6 +199,61 @@ button.capability-header:hover, .capability-technical-toggle:hover {
   border-radius: 14px;
   background: var(--capability-paper, var(--chat-ai-surface));
 }
+.habit-receipt-surface {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-ai, var(--color-theme)) 18%, var(--chat-ai-border));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-ai, var(--color-theme)) 9%, color-mix(in srgb, var(--glass-surface) 28%, transparent));
+  box-shadow: var(--glass-inset-shadow);
+}
+.habit-receipt-track {
+  background: color-mix(in srgb, var(--habit-color, var(--color-primary)) 14%, var(--color-border-strong));
+}
+.habit-receipt-fill {
+  background: var(--habit-color, var(--color-primary));
+  transition: width 300ms ease-in-out;
+}
+.habit-receipt-subrow {
+  background: color-mix(in srgb, var(--color-card) 34%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-ai, var(--color-theme)) 8%, transparent);
+}
+.habit-receipt-status-success {
+  background: color-mix(in srgb, var(--color-success) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-success) 18%, transparent);
+  color: var(--color-success-foreground);
+}
+.habit-receipt-status-neutral {
+  background: color-mix(in srgb, var(--color-foreground) 4.5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 8%, transparent);
+  color: var(--color-muted-strong);
+}
+.habit-receipt-status-warning {
+  background: var(--color-warning-subtle);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 24%, transparent);
+  color: var(--color-warning-foreground);
+}
+.habit-receipt-status-error {
+  background: var(--color-destructive-subtle);
+  border: 1px solid color-mix(in srgb, var(--color-destructive) 22%, transparent);
+  color: var(--color-destructive-foreground);
+}
+.dark .habit-receipt-surface {
+  border-color: color-mix(in srgb, var(--color-ai, var(--color-theme)) 20%, var(--glass-border));
+  background: color-mix(in srgb, var(--color-ai, var(--color-theme)) 8%, color-mix(in srgb, var(--glass-surface) 38%, transparent));
+}
+.dark .habit-receipt-status-success {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 24%, transparent);
+}
+.dark .habit-receipt-subrow {
+  background: color-mix(in srgb, var(--color-foreground) 3.5%, transparent);
+  border-color: color-mix(in srgb, var(--color-ai, var(--color-theme)) 10%, transparent);
+}
+.dark .habit-receipt-status-neutral {
+  background: color-mix(in srgb, var(--color-foreground) 5.5%, transparent);
+  border-color: color-mix(in srgb, var(--color-foreground) 10%, transparent);
+}
 .heart-detail-surface {
   border-color: var(--chat-ai-border);
   background: var(--chat-ai-surface);
@@ -267,7 +322,7 @@ button.capability-header:hover, .capability-technical-toggle:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .capability-header, .capability-technical-toggle, .capability-chevron,
-  .capability-reveal, .capability-reveal-clip { transition: none; }
+  .capability-reveal, .capability-reveal-clip, .habit-receipt-fill { transition: none; }
 }
 .chat-generation {
   display: inline-flex;

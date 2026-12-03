@@ -26,12 +26,19 @@ function repeatsRange(text: string, field: CapabilityField) {
   return text.split(/\r?\n/).some(line => lines.includes(line));
 }
 
+function habitVisibleNotices(record: CapabilityRecord) {
+  return record.notices.flatMap((notice, index) => {
+    const fact = record.noticeFacts?.find(item => item.index === index);
+    return fact?.kind === "ai-delivery" || fact?.kind === "execution-scope" ? [] : [notice];
+  });
+}
+
 /** Arrange producer-authored facts only. Never parse old prose or infer status. */
 export function systemOperationPresentation(record: CapabilityRecord) {
   const primary: CapabilityField[] = [], technical: CapabilityField[] = [];
   if (isHabitCapability(record.capability)) {
-    return { primary: record.fields, technical, summary: undefined, preview: undefined, previewLines: undefined,
-      hideSummaryWhenOpen: false, notices: capabilityNotices(record) };
+    return { primary: record.fields, technical, summary: record.summary, preview: undefined, previewLines: undefined,
+      hideSummaryWhenOpen: !!record.summary && !!record.habit, notices: habitVisibleNotices(record) };
   }
   const memory = record.capability === "MEMORY_WRITE";
   const observation = ["ACTIVITY_CHECK", "Location", "CAM_CHECK"].includes(record.capability);

@@ -6,10 +6,11 @@ import { systemOperationPresentation } from "./system-operation-presentation";
 
 export function SystemOperation({ record, identity }: { record: CapabilityRecord; identity: string }) {
   const view = systemOperationPresentation(record);
-  const hasDetails = view.primary.length > 0 || view.technical.length > 0;
+  const hasDetails = !!record.habit || view.primary.length > 0 || view.technical.length > 0;
   return <>
     <CapabilityDisclosure identity={identity} title={record.title} summary={view.summary} previewLines={view.previewLines}
       preview={view.preview} hideSummaryWhenOpen={view.hideSummaryWhenOpen}
+      surfaceClassName={record.habit ? "habit-receipt-surface" : undefined}
       status={record.status === "success" && isHabitCapability(record.capability) ? undefined : record.status}
       capability={record.capability} hasDetails={hasDetails}>
       <SystemOperationDetails record={record} identity={identity} />

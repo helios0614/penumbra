@@ -1,3 +1,5 @@
+import type { HabitReceipt } from "./habit-capability";
+
 /** Display-only facts and sanitized legacy system prose; never runtime inputs. */
 export type CapabilityStatus = "success" | "failed" | "partial" | "skipped" | "timeout" | "cancelled" | "unknown" | "sent";
 export type AiDelivery = "response_received" | "prepared" | "not_included" | "not_requested" | "unknown";
@@ -27,6 +29,7 @@ export type CapabilityRecord = {
   readonly summary?: string;
   readonly preview?: string;
   readonly previewLines?: 2;
+  readonly habit?: HabitReceipt;
 };
 export type MessageReaction = {
   readonly id: string;

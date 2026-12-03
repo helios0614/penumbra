@@ -30,8 +30,8 @@ export function notifyCapabilityToggle(target: HTMLElement) {
   target.dispatchEvent(new Event("chat-capability-toggle", { bubbles: true }));
 }
 
-export function CapabilityDisclosure({ identity, title, summary, preview, previewLines, status, capability, contained = false, children, hasDetails = true, hideSummaryWhenOpen = false }: {
-  identity: string; title: string; summary?: string; preview?: string; previewLines?: 2; status?: CapabilityStatus; capability?: string; contained?: boolean; children?: ReactNode; hasDetails?: boolean; hideSummaryWhenOpen?: boolean;
+export function CapabilityDisclosure({ identity, title, summary, preview, previewLines, status, capability, contained = false, children, hasDetails = true, hideSummaryWhenOpen = false, surfaceClassName }: {
+  identity: string; title: string; summary?: string; preview?: string; previewLines?: 2; status?: CapabilityStatus; capability?: string; contained?: boolean; children?: ReactNode; hasDetails?: boolean; hideSummaryWhenOpen?: boolean; surfaceClassName?: string;
 }) {
   const regionId = useId();
   const [open, setOpen] = useCapabilityExpansion(identity);
@@ -56,7 +56,7 @@ export function CapabilityDisclosure({ identity, title, summary, preview, previe
         notifyCapabilityToggle(event.currentTarget); setOpen(!open);
       }}>{header}</button> : <div className={headerClass}>{header}</div>}
     {hasDetails && <CapabilityReveal key={identity} open={open}><div id={regionId} role="region" aria-label={`${title}详情`} tabIndex={contained ? undefined : 0}
-      className={contained ? "capability-contained-details" : "capability-detail-scroll capability-detail-surface"}>
+      className={contained ? "capability-contained-details" : cn("capability-detail-scroll", surfaceClassName ?? "capability-detail-surface")}>
       {children}
     </div></CapabilityReveal>}
   </section>;
