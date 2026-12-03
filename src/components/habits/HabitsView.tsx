@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Archive, ArrowUpDown, LoaderCircle, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Archive, ArrowUpDown, LoaderCircle, MoreHorizontal, Plus, Settings, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
@@ -13,6 +13,8 @@ import { HabitDayEditor } from "./HabitDayEditor";
 import type { DayEditorSubmit } from "./habit-day-write";
 import { getHabitDay, habitReadError } from "@/domain/habits/habits-client";
 import { HabitDetailView } from "./HabitDetailView";
+import { HabitAISettingsView } from "./HabitAISettingsView";
+import { useHabitAISettings } from "./useHabitAISettings";
 import { HabitFormModal } from "./HabitFormModal";
 import { HabitArchivedModal, HabitOrderModal } from "./HabitManageModals";
 import { useHabitsHome } from "./useHabitsHome";
@@ -27,8 +29,19 @@ interface DayEditorTarget {
 
 export function HabitsView({ onBack }: { readonly onBack: () => void }) {
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
-  const home = useHabitsHome(selectedHabitId === null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settings = useHabitAISettings(settingsOpen);
+  const home = useHabitsHome(selectedHabitId === null && !settingsOpen);
   const toast = useToast("habits-home");
+
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const returningFromSettings = useRef(false);
+  useEffect(() => {
+    if (!settingsOpen && returningFromSettings.current) {
+      returningFromSettings.current = false;
+      menuButton.current?.focus({ preventScroll: true });
+    }
+  }, [settingsOpen]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -61,6 +74,13 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
       : current);
     // New server snapshots update the base. User-authored drafts stay inside the editor.
   }, [todayItem]);
+
+  if (settingsOpen) {
+    return <HabitAISettingsView settings={settings} onBack={() => {
+      returningFromSettings.current = true;
+      setSettingsOpen(false);
+    }} />;
+  }
 
   if (selectedHabitId) {
     return (
@@ -155,7 +175,7 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
                   <Popover open={menuOpen} onOpenChange={setMenuOpen}>
                     <Tooltip>
                       <TooltipTrigger
-                        render={<PopoverTrigger render={<PageHeaderAction aria-label="习惯管理" />} />}
+                        render={<PopoverTrigger render={<PageHeaderAction aria-label="习惯管理" ref={menuButton} />} />}
                       >
                         <MoreHorizontal aria-hidden="true" />
                       </TooltipTrigger>
@@ -190,6 +210,13 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
                       >
                         <Archive className="size-4" aria-hidden="true" />
                         已归档习惯
+                      </Button>
+                      <Button type="button" variant="ghost" className="w-full justify-start" onClick={() => {
+                        setMenuOpen(false);
+                        setSettingsOpen(true);
+                      }}>
+                        <Settings className="size-4" aria-hidden="true" />
+                        设置
                       </Button>
                     </PopoverContent>
                   </Popover>

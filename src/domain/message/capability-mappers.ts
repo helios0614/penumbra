@@ -2,6 +2,7 @@ import type { AiDelivery, CapabilityField, CapabilityNoticeFact, CapabilityRecor
 import { mapWebReceipts } from "./web-receipt-mappers";
 import { projectLegacyTools } from "./legacy-tool-projection";
 import { projectLegacySystemText } from "./legacy-system-projection";
+import { projectHabitCapability } from "./habit-capability";
 
 export const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -91,12 +92,12 @@ export function mapCapabilityRecord(value: unknown): CapabilityRecord | null {
     noticeFacts.push({ index: notices.length, kind: "ai-delivery", status: aiDelivery(dto.ai_delivery) });
     notices.push(deliveryNotice(dto.ai_delivery));
   }
-  return { kind: dto.kind as CapabilityRecord["kind"], title: text(dto.title), capability: text(dto.capability), status: status(dto.status), fields, notices,
+  return projectHabitCapability({ kind: dto.kind as CapabilityRecord["kind"], title: text(dto.title), capability: text(dto.capability), status: status(dto.status), fields, notices,
     ...(noticeFacts.length ? { noticeFacts } : {}),
     calls: Array.isArray(dto.calls) ? dto.calls.map(toolCall) : [],
     ...(typeof dto.summary === "string" ? { summary: dto.summary } : {}),
     ...(typeof dto.preview === "string" ? { preview: dto.preview } : {}),
-    ...(dto.preview_lines === 2 ? { previewLines: 2 as const } : {}) };
+    ...(dto.preview_lines === 2 ? { previewLines: 2 as const } : {}) }, facts);
 }
 
 export function mapMessageCapabilities(dto: Record<string, unknown>): MessageCapabilities {

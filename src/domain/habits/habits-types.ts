@@ -1,5 +1,9 @@
 export type HabitType = "completion" | "numeric";
 
+export const habitAISettingsFields = ["enabled", "inject_today", "query_records", "write_records"] as const;
+export type HabitAISetting = typeof habitAISettingsFields[number];
+export type HabitAISettings = Readonly<Record<HabitAISetting, boolean>>;
+
 export type DayAvailability = "before_start" | "active" | "archived";
 
 export interface HabitRule {

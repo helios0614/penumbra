@@ -183,10 +183,11 @@ describe("unified regenerate execution controller", () => {
         { type: "chunk", content: "new [THINK" },
         { type: "chunk", content: "ING_START]reason" },
         { type: "chunk", content: "ing[THINKING_END] answer [SIMPLE" },
-        { type: "chunk", content: "THINK:brief]" },
+        { type: "chunk", content: "THINK:brief]\n[HABIT_" },
+        { type: "chunk", content: "QUERY]\n" },
         persistedReceipt({
           id: "assistant-a",
-          content: "new  answer ",
+          content: "new  answer \n",
           thinking: "reasoning",
           simpleThink: "brief",
         }),
@@ -206,7 +207,7 @@ describe("unified regenerate execution controller", () => {
       targetMessageId: "assistant-a",
       assistant: {
         assistantMessageId: "assistant-a",
-        content: "new  answer ",
+        content: "new  answer \n",
         thinking: "reasoning",
         simpleThink: null,
       },
@@ -221,7 +222,7 @@ describe("unified regenerate execution controller", () => {
 
     reload.resolve(reconciliation({
       id: "assistant-a",
-      content: "new  answer ",
+      content: "new  answer \n",
       thinking: "reasoning",
       simpleThink: "brief",
     }, ["user-a", "assistant-a"]));

@@ -1,4 +1,5 @@
 import type { CapabilityField, CapabilityRecord } from "@/domain/message/capability-types";
+import { isHabitCapability } from "@/domain/message/habit-capability";
 import { statusLabel } from "./CapabilityDisclosure";
 import { capabilityNotices } from "./capability-notice-presentation";
 
@@ -28,6 +29,10 @@ function repeatsRange(text: string, field: CapabilityField) {
 /** Arrange producer-authored facts only. Never parse old prose or infer status. */
 export function systemOperationPresentation(record: CapabilityRecord) {
   const primary: CapabilityField[] = [], technical: CapabilityField[] = [];
+  if (isHabitCapability(record.capability)) {
+    return { primary: record.fields, technical, summary: undefined, preview: undefined, previewLines: undefined,
+      hideSummaryWhenOpen: false, notices: capabilityNotices(record) };
+  }
   const memory = record.capability === "MEMORY_WRITE";
   const observation = ["ACTIVITY_CHECK", "Location", "CAM_CHECK"].includes(record.capability);
   const bodies = observation ? record.fields.filter(field => bodyLabels.has(field.label) && field.text.trim()) : [];

@@ -1,4 +1,5 @@
 import { ApiError, apiGet, apiPost, apiRequest } from "@/lib/api";
+import { habitAISettingsFields } from "./habits-types";
 import type {
   DayAdjust,
   DayNote,
@@ -10,14 +11,32 @@ import type {
   HabitDetail,
   HabitPatch,
   HabitsOverview,
+  HabitAISettings,
 } from "./habits-types";
 
 const BASE = "/api/habits";
+const AI_SETTINGS = `${BASE}/ai-settings`;
 const habitPath = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 const dayPath = (id: string, day: string) => `${habitPath(id)}/days/${encodeURIComponent(day)}`;
 
 const normalizeHabit = (habit: Habit): Habit => ({ ...habit, quick_increment: habit.quick_increment ?? null });
 const normalizeHabits = (habits: readonly Habit[]) => habits.map(normalizeHabit);
+
+function readAISettings(value: unknown): HabitAISettings {
+  const settings = value as Partial<HabitAISettings> | null;
+  if (!settings || !habitAISettingsFields.every(field => typeof settings[field] === "boolean")) {
+    throw new ApiError("Invalid Habit AI settings response", 0, undefined, "INVALID_RESPONSE");
+  }
+  return Object.fromEntries(habitAISettingsFields.map(field => [field, settings[field]])) as HabitAISettings;
+}
+
+export async function getHabitAISettings(signal?: AbortSignal) {
+  return readAISettings(await apiGet<unknown>(AI_SETTINGS, { cache: "no-store", signal }));
+}
+
+export async function patchHabitAISettings(patch: Partial<HabitAISettings>) {
+  return readAISettings(await apiRequest<unknown>(AI_SETTINGS, { method: "PATCH", body: { ...patch }, cache: "no-store" }));
+}
 
 export async function getHabitsOverview(signal?: AbortSignal) {
   const overview = await apiGet<HabitsOverview>(`${BASE}/overview`, { cache: "no-store", signal });

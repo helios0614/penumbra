@@ -4,6 +4,7 @@ import type {
 } from "@/application/chat-execution";
 import type { StreamingAssistantMessage } from "@/application/chat-send/chat-send-types";
 import { ASSISTANT_FAILURE_PREFIXES, assistantFailureIndex, assistantFailureCode, formatAssistantFailure } from "@/domain/message/assistant-failure";
+import { consumeChatControlLines, initialChatControlLines, type ChatControlLines } from "./chat-control-lines";
 
 const THINKING_START = "[THINKING_START]";
 const THINKING_END = "[THINKING_END]";
@@ -28,6 +29,7 @@ export type StreamingAssistantAccumulator = {
   readonly mode: AccumulatorMode;
   readonly pending: string;
   readonly providerPending: string;
+  readonly controlLines: ChatControlLines;
   readonly failureText: string | null;
   readonly hiddenDepth: number;
   readonly hiddenQuote: boolean;
@@ -65,6 +67,7 @@ export function createStreamingAssistantAccumulator(
     mode: "content",
     pending: "",
     providerPending: "",
+    controlLines: initialChatControlLines,
     failureText: null,
     hiddenDepth: 0,
     hiddenQuote: false,
@@ -102,14 +105,16 @@ export function reduceChatExecutionEvent(
         },
       });
     case "chunk": {
-      const input = accumulator.providerPending + event.content;
+      const filtered = consumeChatControlLines(accumulator.controlLines, event.content);
+      accumulator = { ...accumulator, controlLines: filtered.state };
+      const input = accumulator.providerPending + filtered.content;
       const index = assistantFailureIndex(input);
       if (accumulator.failureText !== null || index >= 0) {
         const rawFailure = (accumulator.failureText ?? "") + (index >= 0 && accumulator.failureText === null ? input.slice(index) : input);
         const failureText = ASSISTANT_FAILURE_PREFIXES.some(prefix => rawFailure.startsWith(prefix))
           ? rawFailure : assistantFailureCode(rawFailure) ?? "";
         const next = accumulator.failureText === null && index > 0
-          ? appendAssistantChunk(accumulator, input.slice(0, index)) : accumulator;
+          ? appendScannedChunk(accumulator, input.slice(0, index)) : accumulator;
         return {
           accumulator: { ...next, providerPending: "", failureText,
             message: { ...next.message, error: formatAssistantFailure(failureText) } },
@@ -122,7 +127,7 @@ export function reduceChatExecutionEvent(
       );
       const emitted = input.slice(0, input.length - providerPending.length);
       return unchanged({
-        ...appendAssistantChunk(
+        ...appendScannedChunk(
           { ...accumulator, providerPending: "" },
           emitted,
         ),
@@ -149,6 +154,14 @@ export function reduceChatExecutionEvent(
 }
 
 export function appendAssistantChunk(
+  accumulator: StreamingAssistantAccumulator,
+  chunk: string,
+): StreamingAssistantAccumulator {
+  const filtered = consumeChatControlLines(accumulator.controlLines, chunk);
+  return appendScannedChunk({ ...accumulator, controlLines: filtered.state }, filtered.content);
+}
+
+function appendScannedChunk(
   accumulator: StreamingAssistantAccumulator,
   chunk: string,
 ): StreamingAssistantAccumulator {
@@ -258,9 +271,9 @@ export function appendAssistantChunk(
 export function flushAssistantAccumulator(
   accumulator: StreamingAssistantAccumulator,
 ): StreamingAssistantAccumulator {
-  if (accumulator.providerPending.length > 0) {
-    accumulator = appendAssistantChunk({ ...accumulator, providerPending: "" }, accumulator.providerPending);
-  }
+  const filtered = consumeChatControlLines(accumulator.controlLines, "", true);
+  const remainder = accumulator.failureText === null ? accumulator.providerPending + filtered.content : "";
+  accumulator = appendScannedChunk({ ...accumulator, controlLines: filtered.state }, remainder);
   // Keep legitimate open Thinking as temporary output for PR7-A recovery, but
   // never synthesize a closing tag or flush an incomplete control prefix.
   return { ...accumulator, pending: "", providerPending: "" };
@@ -270,7 +283,7 @@ export function flushAssistantAccumulator(
 export function filterThinkingDisplay(content: string | null): string | null {
   if (!content) return content;
   const initial = createStreamingAssistantAccumulator("display-thinking", 0);
-  return appendAssistantChunk({ ...initial, mode: "thinking", thinkingDepth: 1 }, content).message.thinking;
+  return flushAssistantAccumulator(appendAssistantChunk({ ...initial, mode: "thinking", thinkingDepth: 1 }, content)).message.thinking;
 }
 
 function joinThinking(complete: string, current: string): string {
