@@ -343,6 +343,70 @@ Classic / Editorial 的应用壳保持受视口高度约束；应用与 Settings
 - 语义气泡、成功/错误提示可以保留语义色，但不再创建第四套通用玻璃材质。
 - `desktop-v2` 编辑感实验桌面是独立视觉方案，不强制使用晨雾表面系统。
 
+#### 补充备选材质：Edge-lit Glass（薄玻璃 · 边缘折光）
+
+> 定位：现有三层 Mist Surface 的**补充备选视觉方案**，而非替代方案。当前作为局部业务模式沉淀（首发用于 Chat 中的 Habit AI 回执卡片），暂不提升为全局公共 class，也不批量替换已有页面。
+
+**设计特点**
+
+- **轻薄的半透明 AI 主题色背景**：由 `--color-ai`（回退 `--color-theme`）与低权重 `--glass-surface` 混色而成，保持高通透感并自然透出壁纸色调，不显得偏白或厚重。
+- **细腻的边缘高光与内阴影**：通过 `--glass-inset-shadow` 在卡片上沿形成柔和亮边，侧边与下沿由半透明 AI 主题色边框勾勒出轻微的色彩轮廓，呈现薄玻璃边缘折光质感。
+- **无高强度 `backdrop-filter`**：不依赖大半径高斯模糊，避免在聊天消息列表等滚动容器内触发浏览器合成层重绘抖动或嵌套模糊性能问题。
+- **克制的内部层级**：内部列表行与统计块采用进一步减淡的半透明底色与极轻描边，避免多层玻璃叠加发灰。
+
+**当前实现参考（`src/components/chat/chat.css`）**
+
+```css
+/* 主卡片表面：Edge-lit Glass */
+.habit-receipt-surface {
+  border: 1px solid color-mix(in srgb, var(--color-ai, var(--color-theme)) 18%, var(--chat-ai-border));
+  border-radius: var(--radius-lg);
+  background: color-mix(
+    in srgb,
+    var(--color-ai, var(--color-theme)) 9%,
+    color-mix(in srgb, var(--glass-surface) 28%, transparent)
+  );
+  box-shadow: var(--glass-inset-shadow);
+}
+
+.dark .habit-receipt-surface {
+  border-color: color-mix(in srgb, var(--color-ai, var(--color-theme)) 20%, var(--glass-border));
+  background: color-mix(
+    in srgb,
+    var(--color-ai, var(--color-theme)) 8%,
+    color-mix(in srgb, var(--glass-surface) 38%, transparent)
+  );
+}
+
+/* 内部轻量列表行 / 统计块 */
+.habit-receipt-subrow {
+  background: color-mix(in srgb, var(--color-card) 34%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-ai, var(--color-theme)) 8%, transparent);
+}
+
+.dark .habit-receipt-subrow {
+  background: color-mix(in srgb, var(--color-foreground) 3.5%, transparent);
+  border-color: color-mix(in srgb, var(--color-ai, var(--color-theme)) 10%, transparent);
+}
+```
+
+**依赖的主题变量**
+
+| Token | 作用 |
+|---|---|
+| `--color-ai`（回退 `--color-theme`） | 决定薄玻璃本体色调与侧边/下沿折光轮廓色，自动跟随 AI 主题色切换 |
+| `--chat-ai-border` | 浅色下与 `--color-ai` 混色生成细腻的彩色边缘轮廓 |
+| `--glass-surface` | 提供轻薄的浅/深雾面基底，兼顾壁纸透色与文字可读性 |
+| `--glass-border` | 深色下与 `--color-ai` 混色维持清晰的暗色玻璃亮边 |
+| `--glass-inset-shadow` | 形成上沿 1px 柔和内高光（浅色白光、深色微光），与侧下沿色彩边框构成边缘折光对比 |
+| `--color-card` / `--color-foreground` | 浅色/深色下分别用于减淡内部子行与统计块的次级底色 |
+| `--radius-lg` | 统一卡片圆角（`16px`） |
+
+**适用场景与边界**
+
+- **适用**：聊天消息流等滚动容器内的轻量结果卡片、系统回执、紧凑统计卡片，以及需要与壁纸和 AI 主题色自然融合、又不能承担重度 `backdrop-filter` 成本的嵌入面板。
+- **不适用**：浮层弹框、Sheet、Popover、导航栏等需要明显空间遮挡与背景虚化的场景（继续使用 `.mist-glass` / `.mist-glass-strong`）；长文阅读与复杂表单（继续使用 `.mist-solid` 或既有成熟阅读面板）。
+
 #### 玻璃与壁纸上的文字可读性
 
 玻璃透明度属于材质设计，不应仅因为灰字难读就整体加深设置页或桌面卡片。可读性按以下顺序处理：
