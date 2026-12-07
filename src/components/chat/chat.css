@@ -415,15 +415,71 @@ button.capability-header:hover, .capability-technical-toggle:hover {
 
 .chat-question-card {
   --question-accent: var(--color-ai, var(--color-theme));
-  background: color-mix(in srgb, var(--question-accent) 10%, var(--glass-bg));
+  --question-ink: color-mix(in srgb, var(--question-accent) 68%, black);
+  --question-ink-strong: color-mix(in srgb, var(--question-accent) 58%, black);
+  /* 文字取 AI 主题色加深，比实心控件的 --question-ink 略浅。 */
+  --question-text: color-mix(in srgb, var(--question-accent) 72%, black);
+  --question-on-control: var(--color-card);
+  background: transparent;
   border-color: color-mix(in srgb, var(--question-accent) 20%, var(--chat-ai-border));
   box-shadow: var(--glass-inset-shadow);
-  color: var(--chat-ai-text, var(--color-foreground));
+  color: var(--question-text);
+}
+.dark .chat-question-card {
+  --question-ink: color-mix(in srgb, var(--question-accent) 84%, white);
+  --question-ink-strong: color-mix(in srgb, var(--question-accent) 72%, white);
+  --question-text: color-mix(in srgb, var(--question-accent) 84%, white);
+  --question-on-control: var(--color-background);
 }
 
 .chat-question-option {
   background: color-mix(in srgb, var(--question-accent) 5%, transparent);
+  color: var(--question-text);
+}
+/* Ghost 按钮悬停会把文字改成前景黑，这里只保持题卡文字色。 */
+button.chat-question-option:hover:not(:disabled),
+button.chat-question-option:active:not(:disabled) {
+  color: var(--question-text);
+}
+.chat-question-indicator {
+  color: var(--question-text);
 }
 .chat-question-option-selected {
   background: color-mix(in srgb, var(--question-accent) 17%, transparent);
+  color: var(--question-text);
+}
+/* 已选勾选标记实心填充，与文字同色。 */
+.chat-question-option-selected .chat-question-indicator {
+  background: var(--question-text);
+  border-color: var(--question-text);
+  color: var(--question-on-control);
+  opacity: 1;
+}
+.chat-question-option-selected .chat-question-indicator svg {
+  stroke-width: 2.5;
+}
+
+.chat-question-skip {
+  color: var(--color-muted-foreground);
+}
+.chat-question-skip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-foreground) 5%, transparent);
+  color: var(--color-muted-strong);
+}
+
+.chat-question-confirm {
+  background: var(--question-ink);
+  border-color: var(--question-ink);
+  color: var(--question-on-control);
+  box-shadow: none;
+}
+.chat-question-confirm:hover:not(:disabled) {
+  background: var(--question-ink-strong);
+  border-color: var(--question-ink-strong);
+  color: var(--question-on-control);
+}
+.chat-question-confirm:active:not(:disabled) {
+  background: color-mix(in srgb, var(--question-ink-strong) 88%, var(--color-foreground));
+  border-color: color-mix(in srgb, var(--question-ink-strong) 88%, var(--color-foreground));
+  color: var(--question-on-control);
 }
