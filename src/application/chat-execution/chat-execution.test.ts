@@ -15,6 +15,7 @@ import {
 } from "@/application/chat-execution";
 import { ApiError } from "@/lib/api";
 import { SseDataError, SseFramingError } from "@/lib/sse";
+import { optionIds, questionId } from "@/test-fixtures/question-wire";
 
 describe("Chat execution request contracts", () => {
   const fetchMock = vi.fn<typeof fetch>();
@@ -157,6 +158,8 @@ describe("Chat execution request contracts", () => {
     );
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBeUndefined();
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+    expect(headers.has("x-aion-question-version")).toBe(false);
   });
 
   it("omits an empty regenerate query and rejects non-finite or wrongly typed values", async () => {
@@ -220,6 +223,44 @@ describe("Chat execution request contracts", () => {
     expect(headers.get("content-type")).toBe("application/json");
     expect(headers.get("accept")).toBe("text/event-stream, application/json");
     expect(headers.get("x-chat-test")).toBe("request");
+  });
+
+  it.each([
+    ["ordinary text", "普通聊天", undefined, undefined],
+    [
+      "single selection", "我选面条",
+      { questionId, action: "selected", optionIds: [optionIds[0]] },
+      { question_id: questionId, action: "selected", option_ids: [optionIds[0]] },
+    ],
+    [
+      "multiple selection", "我选面条和寿司",
+      { questionId, action: "selected", optionIds },
+      { question_id: questionId, action: "selected", option_ids: optionIds },
+    ],
+    [
+      "skip", "我先跳过",
+      { questionId, action: "skipped" },
+      { question_id: questionId, action: "skipped" },
+    ],
+    ["typed continuation", "还是聊点别的吧", undefined, undefined],
+  ] as const)("declares QUESTION v1 on Send for %s", async (_, content, questionReply, expectedReply) => {
+    fetchMock.mockResolvedValue(duplicateResponse());
+
+    await openSendExecution("conv_1", {
+      content,
+      clientMessageId: "client_1",
+      ...(questionReply ? { questionReply } : {}),
+    });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [[url, request]] = fetchMock.mock.calls;
+    expect(url).toBe("/api/conversations/conv_1/send");
+    expect(new Headers(request?.headers).get("x-aion-question-version")).toBe("1");
+    expect(JSON.parse(String(request?.body))).toEqual({
+      content,
+      client_msg_id: "client_1",
+      ...(expectedReply ? { question_reply: expectedReply } : {}),
+    });
   });
 
   it("rejects empty conversation IDs before opening a request", async () => {

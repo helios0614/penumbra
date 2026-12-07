@@ -34,6 +34,7 @@ export async function openSendExecution(
   const debug = debugExecution(conversationId, "send", input.clientMessageId ?? undefined);
   try {
     const headers = new Headers(options?.headers);
+    headers.set("X-Aion-Question-Version", "1");
     Object.entries(debug.headers).forEach(([key, value]) => headers.set(key, value));
     const response = await openApiStream(path, {
       // Main preparation (and proxies waiting for the first SSE byte) has no
