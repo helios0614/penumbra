@@ -3,6 +3,7 @@ import type {
   MessageVoiceDto,
 } from "@/domain/message/message-dto";
 import { readDriftWire } from "@/domain/message/drift-wire";
+import { mapQuestionBlock, mapQuestionResponse } from "./question-mappers";
 import { mapMessageCapabilities } from "./capability-mappers";
 import { mapSearchSegments } from "./message-window";
 import {
@@ -15,8 +16,17 @@ import {
 
 export function mapMessage(payload: unknown): Message {
   const message = toMessage(parseMessage(payload, "message"));
-  const segments = (payload as Record<string, unknown>).search_segments;
-  return segments === undefined ? message : { ...message, searchSegments: mapSearchSegments(segments) };
+  const wire = payload as Record<string, unknown>;
+  const question = message.roleKind === "assistant" && !message.isCarryover
+    ? mapQuestionBlock(wire.question_blocks, message.content) : undefined;
+  const questionResponse = message.roleKind === "user" && !message.isCarryover
+    ? mapQuestionResponse(wire.question_response) : undefined;
+  return {
+    ...message,
+    ...(question ? { question } : {}),
+    ...(questionResponse ? { questionResponse } : {}),
+    ...(wire.search_segments === undefined ? {} : { searchSegments: mapSearchSegments(wire.search_segments) }),
+  };
 }
 
 export function mapMessageHistory(payload: unknown): Message[] {

@@ -23,6 +23,8 @@ export function toSafeChatExecutionError(
   executionKind: ChatExecutionKind = "send",
 ): SafeChatExecutionError {
   const mapped = mapChatExecutionError(error, executionKind);
+  if (mapped.code === "question-already-resolved" || mapped.code === "question-unavailable" ||
+      mapped.code === "invalid-question-reply") return mapped;
   const upstream = error instanceof ApiError && error.status > 0 ? safeHttpErrorContent(error.data) : null;
   if (error instanceof ApiError && error.status >= 400 && !isDefiniteChatRejection(error, executionKind)) {
     return { ...mapped, message: `连接返回 HTTP ${error.status}，生成结果尚未确认。请重新核对。${upstream ? `\n${upstream}` : ""}` };
@@ -38,6 +40,15 @@ function mapChatExecutionError(
   const regenerate = executionKind === "regenerate";
   if (error instanceof ApiError) {
     const detail = safeErrorDetail(error.data);
+    if (!regenerate && error.status === 409 && detail.code === "question_already_resolved") {
+      return safeError("question-already-resolved", "这道题已处理，正在核对题卡状态。");
+    }
+    if (!regenerate && error.status === 409 && detail.code === "question_unavailable") {
+      return safeError("question-unavailable", "这道题已无法作答，请重新核对题卡状态。");
+    }
+    if (!regenerate && error.status === 422 && detail.code === "invalid_question_reply") {
+      return safeError("invalid-question-reply", "选项无法提交，请检查选择。");
+    }
 
     if (regenerate && error.status === 500 && detail.code === "regenerate_preflight_failed") {
       return safeError("service", "重新生成服务暂时出错，请稍后手动重试。");

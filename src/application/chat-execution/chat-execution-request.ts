@@ -1,3 +1,4 @@
+import { isQuestionId, questionOptionIds } from "@/domain/message/question-mappers";
 import type { SendMessageRequestDto } from "@/application/chat-execution/chat-execution-dto";
 import {
   isPlainRecord,
@@ -64,6 +65,24 @@ export function mapSendMessageRequest(
         clientMessageId,
         "client message ID",
       );
+    }
+
+    const questionReply = optionalValue(input, "questionReply");
+    if (questionReply !== omitted) {
+      if (!isPlainRecord(questionReply) || !request.client_msg_id?.trim() || request.attachments?.length) {
+        throw requestContractError("Question reply requires a client message ID and no attachments");
+      }
+      const questionId = requiredValue(questionReply, "questionId");
+      const action = requiredValue(questionReply, "action");
+      const optionIds = optionalValue(questionReply, "optionIds");
+      if (!isQuestionId(questionId)) throw requestContractError("Invalid question ID");
+      if (action === "selected" && optionIds !== omitted) {
+        const ids = questionOptionIds(stringArray(optionIds, "question option IDs"));
+        if (!ids) throw requestContractError("Invalid question option IDs");
+        request.question_reply = { question_id: questionId, action, option_ids: ids };
+      } else if (action === "skipped" && optionIds === omitted) {
+        request.question_reply = { question_id: questionId, action };
+      } else throw requestContractError("Invalid question reply action");
     }
 
     return request;

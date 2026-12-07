@@ -6,9 +6,126 @@ import type {
   StreamingAssistantMessage,
 } from "@/application/chat-send";
 import { composeVisibleChatMessages } from "@/components/chat-workspace/presentation";
-import type { Message } from "@/domain/message";
+import {
+  createStreamingAssistantAccumulator,
+  flushAssistantAccumulator,
+  reduceChatExecutionEvent,
+  streamingAssistantMessage,
+} from "@/application/chat-send/chat-send-accumulator";
+import { mapMessage, type Message } from "@/domain/message";
+import { assistantFailureCode } from "@/domain/message/assistant-failure";
+import { findStreamQuestion, projectStreamQuestion } from "@/domain/message/question-preview";
+import { executionReader } from "@/test-fixtures/chat-execution";
+import { questionMessageWire } from "@/test-fixtures/question-wire";
+
+const questionLine = "[QUESTION:single|吃什么？|甲|乙]";
+const failureLine = "[错误] 合成失败";
+const readableQuestionLine = "问题：吃什么？\n选项：甲、乙";
+
+function receiveQuestionStream(chunks: readonly string[]) {
+  let accumulator = createStreamingAssistantAccumulator("question-test", 1, true);
+  let failure: ReturnType<typeof reduceChatExecutionEvent>["failure"] = null;
+  for (const content of chunks) {
+    const reduction = reduceChatExecutionEvent(accumulator, { type: "chunk", content });
+    accumulator = reduction.accumulator;
+    failure ??= reduction.failure;
+  }
+  return { accumulator, failure };
+}
+
+describe("QUESTION stream boundaries", () => {
+  it.each([
+    { label: "inline marker and legacy failure", raw: `正文 ${questionLine} ${failureLine}`, body: `正文 ${questionLine} `, fails: true, preview: false },
+    { label: "filtered pseudo line start and legacy failure", raw: `[HEART:示例]${questionLine} ${failureLine}`, body: `${questionLine} `, fails: true, preview: false },
+    { label: "valid question with text around it", raw: `前文\r\n\r\n${questionLine}\r\n\r\n后文`, body: `前文\r\n\r\n${readableQuestionLine}\r\n\r\n后文`, fails: false, preview: true },
+    { label: "question and later provider failure", raw: `${questionLine}\n\n${failureLine}`, body: `${readableQuestionLine}\n\n`, fails: true, preview: true },
+    { label: "long legacy provider header after inline question", raw: `正文 ${questionLine} [Anthropic API 错误 503] provider_request_failed\n合成失败`, body: `正文 ${questionLine} `, fails: true, preview: false },
+    { label: "invalid closed candidate", raw: "[QUESTION:multi|吃什么？|甲|乙]", body: "[QUESTION:multi|吃什么？|甲|乙]", fails: false, preview: false },
+    { label: "invalid candidate cannot mask failure", raw: `[QUESTION:single|吃什么？|甲|${failureLine}]`, body: "[QUESTION:single|吃什么？|甲|", fails: true, preview: false },
+    { label: "unterminated candidate followed by prose", raw: "前文\n\n[QUESTION:single|标题|甲\n\n后文", body: "前文\n\n[QUESTION:single|标题|甲\n\n后文", fails: false, preview: false },
+    { label: "unfinished prefix at EOF", raw: "前文\n\n[", body: "前文\n\n[", fails: false, preview: false },
+    { label: "markdown continuation", raw: `${questionLine}\n后文`, body: `${questionLine}\n后文`, fails: false, preview: false },
+    { label: "valid field with legacy diagnostic spelling", raw: "[QUESTION:single|错误码|provider_request_failed|略过]", body: "问题：错误码\n选项：provider\\_request\\_failed、略过", fails: false, preview: true },
+  ])("produces the same visible body and diagnosis for $label", ({ raw, body, fails, preview }) => {
+    const partitions = [[raw], [...raw], ...Array.from({ length: raw.length - 1 }, (_, index) =>
+      [raw.slice(0, index + 1), raw.slice(index + 1)])];
+    const whole = flushAssistantAccumulator(receiveQuestionStream([raw]).accumulator);
+    for (const chunks of partitions) {
+      const result = receiveQuestionStream(chunks);
+      const final = flushAssistantAccumulator(result.accumulator);
+      expect(result.failure ?? assistantFailureCode(final.failureText ?? "")).toBe(fails ? "provider_request_failed" : null);
+      expect(final.message.error).toEqual(fails ? expect.stringContaining("合成失败") : undefined);
+      expect(final.message.error).toBe(whole.message.error);
+      const live = projectStreamQuestion(final.message.content, "live", final.message.questionPreview ?? null);
+      expect(live.content).toBe(body);
+      expect(!!live.preview).toBe(preview);
+    }
+  });
+
+  it("settles the admitted preview as text when the provider sends a structured failure", () => {
+    const { accumulator } = receiveQuestionStream([...questionLine]);
+    expect(streamingAssistantMessage(accumulator).questionPreview?.title).toBe("吃什么？");
+    const failure = reduceChatExecutionEvent(accumulator, {
+      type: "failure", messageId: "assistant-a", code: "provider_execution_failed", error: "合成失败",
+    });
+    const rows = composeVisibleChatMessages([], {
+      kind: "error", conversationId: "conv-a", error: safeError(), assistant: streamingAssistantMessage(failure.accumulator),
+    }, "conv-a");
+    expect(failure.failure).toBe("provider_execution_failed");
+    expect(rows[0]).toMatchObject({ content: readableQuestionLine, error: "合成失败" });
+    expect(rows[0]).not.toHaveProperty("questionPresentation");
+  });
+
+  it("keeps the independent stopped result as read-only server text", async () => {
+    const execution = await executionReader({ outcome: "cancelled", partialText: "前文\n\n[QUESTION:single|未结束" })("conv-a", "send.c3RvcA");
+    const rows = composeVisibleChatMessages([], {
+      kind: "idle",
+      stoppedExecutions: [{ execution, createdAt: 1 }],
+    }, "conv-a");
+    expect(rows[0]).toMatchObject({ content: "前文\n\n", executionStatus: "stopped" });
+    expect(rows[0]).not.toHaveProperty("questionPresentation");
+  });
+});
 
 describe("chat execution presentation composition", () => {
+  it("retains raw text at a filtered pseudo line start throughout live display and recovery", () => {
+    const { accumulator } = receiveQuestionStream(["[HEART:示例]", questionLine]);
+    const core = assistantState("streaming");
+    const partial = streamingAssistantMessage(accumulator);
+    const live = composeVisibleChatMessages([], { ...core, assistant: partial } as ChatSendState, "conv-a");
+    const failed = composeVisibleChatMessages([], {
+      kind: "error", conversationId: "conv-a", error: safeError(), assistant: partial,
+    }, "conv-a");
+    for (const rows of [live, failed]) {
+      expect(rows.find(row => row.kind === "assistant")).toMatchObject({ content: questionLine });
+      expect(rows.find(row => row.kind === "assistant")).not.toHaveProperty("questionPresentation");
+    }
+  });
+
+  it("hands a read-only stream preview over to exactly one authoritative HTTP card", () => {
+    const core = assistantState("streaming");
+    expect(core.kind).toBe("streaming");
+    if (core.kind !== "streaming") throw new Error("Test state must stream");
+    const content = "开头\n\n[QUESTION:multiple|吃什么？|面条|寿司🍣]\n\n结尾";
+    const committed = mapMessage({ ...questionMessageWire("pending"), conv_id: "conv-a" });
+    const candidate = findStreamQuestion(content);
+    if (!candidate || !("question" in candidate)) throw new Error("Test stream must contain a question");
+    const stream = { ...core, assistant: { ...core.assistant, content, assistantMessageId: committed.id, questionPreview: candidate.question } };
+    const live = composeVisibleChatMessages([], stream, "conv-a");
+    expect(live.find(row => row.kind === "assistant")).toMatchObject({ content: "开头\n\n问题：吃什么？\n选项：面条、寿司🍣\n\n结尾",
+      questionPresentation: { before: "开头\n\n", after: "\n\n结尾", preview: { title: "吃什么？" } } });
+    expect(JSON.stringify(live)).not.toContain("[QUESTION:");
+    const hydrated = composeVisibleChatMessages([committed], stream, "conv-a");
+    const assistants = hydrated.filter(row => row.kind === "assistant");
+    expect(assistants).toHaveLength(1);
+    expect(assistants[0]).toMatchObject({ id: committed.id, questionPresentation: { question: { state: "pending" } } });
+    expect(assistants[0].questionPresentation).not.toHaveProperty("preview");
+    const failed = composeVisibleChatMessages([], { ...stream, assistant: { ...stream.assistant, error: "生成失败" } }, "conv-a");
+    expect(failed.some(row => row.kind === "assistant" && row.questionPresentation)).toBe(false);
+    const regenerated = composeVisibleChatMessages([], regenerateState("regenerate-streaming", content), "conv-a");
+    expect(regenerated.some(row => row.kind === "assistant" && row.questionPresentation)).toBe(false);
+  });
+
   it("returns only mapped persistent messages while idle and hides runtime roles", () => {
     const persistent = Object.freeze([
       Object.freeze(message("persisted-user", "user", "same text")),

@@ -7,6 +7,9 @@ export type SendMessageRequestDto = {
   temperature?: number | null;
   thinking_effort?: string | null;
   client_msg_id?: string | null;
+  question_reply?:
+    | { question_id: string; action: "selected"; option_ids: string[] }
+    | { question_id: string; action: "skipped" };
 };
 
 export type DuplicateSendAcknowledgementDto = {

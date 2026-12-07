@@ -13,6 +13,7 @@ import { AppearanceAvatar } from "@/components/identity/AppearanceAvatar";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
+import { QuestionCard, type QuestionReplyHandler } from "./QuestionCard";
 import { SearchableBubbleSegments } from "./BubbleSegment";
 import { MessageActions } from "./MessageActions";
 import { GenerationIndicator } from "./GenerationIndicator";
@@ -57,6 +58,8 @@ function NeutralMessage({
 }
 
 interface BubbleProps {
+  readonly onQuestionReply?: QuestionReplyHandler;
+  readonly questionDisabled?: boolean;
   readonly showActions?: boolean;
   readonly message: ChatMessageViewModel;
   readonly userName?: string;
@@ -124,6 +127,8 @@ function BubbleInner({
   showActions = true,
   message,
   userName = "你",
+  onQuestionReply,
+  questionDisabled,
   onRegenerate,
   regenerateDisabled = false,
   regenerateUnavailableReason,
@@ -137,8 +142,12 @@ function BubbleInner({
   const aiName = useAiName();
   const bodyRef = useRef<HTMLDivElement>(null);
   useChatRenderTrace(message);
-  const chunks = useMemo(() => message.kind === "user" ? splitUserBubbles(message.content)
-    : message.kind === "assistant" ? splitAssistantBubbles(message.content) : [], [message.kind, message.content]);
+  const question = message.kind === "assistant" ? message.questionPresentation : undefined;
+  const before = question?.before ?? message.content;
+  const after = question?.after;
+  const chunks = useMemo(() => message.kind === "user" ? splitUserBubbles(before)
+    : message.kind === "assistant" ? splitAssistantBubbles(before) : [], [message.kind, before]);
+  const afterChunks = useMemo(() => after ? splitAssistantBubbles(after) : [], [after]);
   const canInsert = message.kind === "assistant" && message.insertable !== false && message.executionStatus === undefined && !!onInsert;
   const insertText = useMemo(() => canInsert ? insertableBody(message.content) : "", [canInsert, message.content]);
   if (message.kind === "system") {
@@ -150,7 +159,7 @@ function BubbleInner({
   }
 
   const isUser = message.kind === "user";
-  const hasBody = chunks.length > 0;
+  const hasBody = chunks.length > 0 || !!question;
   const time = format(new Date(message.createdAt * 1000), "HH:mm");
   const executionLabel = message.executionStatus === undefined
     ? null
@@ -240,6 +249,12 @@ function BubbleInner({
         >
           <SearchableBubbleSegments identity={message.id} chunks={chunks}
             kind={message.kind} reaction={message.kind==="user"?message.capabilities?.reaction:null}/>
+          {question && <>
+            <QuestionCard key={question.question?.questionId ?? "preview"} presentation={question}
+              disabled={questionDisabled}
+              onSubmit={onQuestionReply ? reply => onQuestionReply(message.id, reply) : undefined} />
+            <SearchableBubbleSegments identity={`${message.id}:after-question`} chunks={afterChunks} kind="assistant" />
+          </>}
           {showEmptyFallback && <p data-message-empty data-chat-non-body className="px-1 py-1 text-xs text-muted-foreground">暂无可显示内容</p>}
           {message.kind === "assistant" && message.error && <div className={cn(BUBBLE_SURFACE, AI_BUBBLE_SURFACE, "whitespace-pre-wrap text-sm break-words")} role="alert">{message.error}
             {showActions && message.executionStatus === undefined && (onRegenerate && !regenerateDisabled

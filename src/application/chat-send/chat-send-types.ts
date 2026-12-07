@@ -1,3 +1,4 @@
+import type { QuestionPreview, QuestionReply } from "@/domain/message/question-types";
 import type { MainChatExecution } from "@/application/chat-execution/chat-execution-status";
 import type {
   ChatProviderFailureCode,
@@ -8,7 +9,7 @@ import type {
 
 export type ChatGenerationUiValues = Omit<
   SendMessageInput,
-  "content" | "clientMessageId"
+  "content" | "clientMessageId" | "questionReply"
 >;
 
 export type ChatRegenerateGenerationUiValues = RegenerateInput;
@@ -24,6 +25,7 @@ export type OptimisticUserMessage = {
   readonly content: string;
   readonly createdAt: number;
   readonly attachments?: readonly string[];
+  readonly questionReply?: QuestionReply;
 };
 
 export type StreamingAssistantMessage = {
@@ -36,6 +38,7 @@ export type StreamingAssistantMessage = {
   readonly createdAt: number;
   readonly error?: string;
   readonly toolPending?: boolean;
+  readonly questionPreview?: QuestionPreview;
 };
 
 export type SafeChatExecutionErrorCode =
@@ -44,6 +47,9 @@ export type SafeChatExecutionErrorCode =
   | "regenerate-target-invalid"
   | "regenerate-target-not-latest"
   | "regenerate-conflict"
+  | "question-already-resolved"
+  | "question-unavailable"
+  | "invalid-question-reply"
   | "unknown-model"
   | "invalid-generation-options"
   | "unsupported-generation-option"
@@ -154,6 +160,7 @@ export type ChatSendInput = {
   readonly conversationId: string;
   readonly content: string;
   readonly generation?: ChatGenerationUiValues;
+  readonly questionReply?: QuestionReply;
 };
 
 export type ChatRegenerateInput = {

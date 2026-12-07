@@ -66,15 +66,26 @@ export function presentChatMessage(
         kind: "user",
         attachments: mapMediaAttachments(message.attachments, "user"),
       });
-    case "assistant":
+    case "assistant": {
+      const question = message.question;
+      const shown = question ? {
+        question,
+        before: presentAssistantContent(message.content.slice(0, question.range.start)).content,
+        after: presentAssistantContent(message.content.slice(question.range.end)).content,
+      } : undefined;
       return Object.freeze({
         ...base,
         ...presentAssistantContent(message.content),
+        ...(shown ? {
+          content: shown.before + message.content.slice(shown.question.range.start, shown.question.range.end) + shown.after,
+          questionPresentation: shown,
+        } : {}),
         kind: "assistant",
         thinking: filterThinkingDisplay(message.thinking),
         simpleThink: message.simpleThink,
         attachments: mapMediaAttachments(message.attachments, "assistant"),
       });
+    }
     case "system":
       return Object.freeze({ ...base, content: "", kind: "system" });
     case "hidden-runtime":

@@ -74,7 +74,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Run tests
+      - name: Run tests with the pinned QUESTION v1 fixture
         run: npm test
 
       - name: Build production application

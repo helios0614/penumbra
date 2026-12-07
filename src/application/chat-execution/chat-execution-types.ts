@@ -1,3 +1,4 @@
+import type { QuestionReply } from "@/domain/message/question-types";
 import type { JsonValue } from "@/domain/message";
 import type { ApiRequestOptions } from "@/lib/api";
 
@@ -10,6 +11,7 @@ export type SendMessageInput = {
   readonly temperature?: number | null;
   readonly thinkingEffort?: string | null;
   readonly clientMessageId?: string | null;
+  readonly questionReply?: QuestionReply;
 };
 
 export type RegenerateInput = {

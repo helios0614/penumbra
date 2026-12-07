@@ -11,10 +11,12 @@ export function mapChatSendExecutionInput(
   content: string,
   clientMessageId: string,
   generation: ChatGenerationUiValues = {},
+  questionReply?: SendMessageInput["questionReply"],
 ): SendMessageInput {
   const input: SendMessageInput = {
     content,
     clientMessageId,
+    ...(questionReply ? { questionReply } : {}),
   };
 
   copyOwn(generation, "attachments", input);

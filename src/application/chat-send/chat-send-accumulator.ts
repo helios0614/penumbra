@@ -1,3 +1,5 @@
+import { findStreamQuestion, parseQuestionLine, QUESTION_MARKER } from "@/domain/message/question-preview";
+import type { QuestionPreview } from "@/domain/message/question-types";
 import type {
   ChatExecutionEvent,
   ChatProviderFailureCode,
@@ -27,6 +29,8 @@ type AccumulatorMode = "content" | "thinking" | "hidden" | "meta";
 export type StreamingAssistantAccumulator = {
   readonly message: StreamingAssistantMessage;
   readonly mode: AccumulatorMode;
+  readonly questionSource: string | null;
+  readonly questionPending: number | null;
   readonly pending: string;
   readonly providerPending: string;
   readonly controlLines: ChatControlLines;
@@ -53,6 +57,7 @@ export type ChatExecutionReduction = {
 export function createStreamingAssistantAccumulator(
   executionId: string,
   createdAt: number,
+  previewQuestions = false,
 ): StreamingAssistantAccumulator {
   return {
     message: {
@@ -65,6 +70,8 @@ export function createStreamingAssistantAccumulator(
       createdAt,
     },
     mode: "content",
+    questionSource: previewQuestions ? "" : null,
+    questionPending: null,
     pending: "",
     providerPending: "",
     controlLines: initialChatControlLines,
@@ -90,6 +97,7 @@ export function reduceChatExecutionEvent(
 ): ChatExecutionReduction {
   switch (event.type) {
     case "failure":
+      if (accumulator.questionPending !== null) accumulator = appendQuestionStream(accumulator, "", true);
       return { accumulator: { ...accumulator, providerPending: "", message: {
         ...accumulator.message, assistantMessageId: accumulator.message.assistantMessageId ?? event.messageId,
         error: detailedError(accumulator.message.error, event.error),
@@ -104,36 +112,11 @@ export function reduceChatExecutionEvent(
           assistantMessageId: event.assistantMessageId,
         },
       });
-    case "chunk": {
-      const filtered = consumeChatControlLines(accumulator.controlLines, event.content);
-      accumulator = { ...accumulator, controlLines: filtered.state };
-      const input = accumulator.providerPending + filtered.content;
-      const index = assistantFailureIndex(input);
-      if (accumulator.failureText !== null || index >= 0) {
-        const rawFailure = (accumulator.failureText ?? "") + (index >= 0 && accumulator.failureText === null ? input.slice(index) : input);
-        const failureText = ASSISTANT_FAILURE_PREFIXES.some(prefix => rawFailure.startsWith(prefix))
-          ? rawFailure : assistantFailureCode(rawFailure) ?? "";
-        const next = accumulator.failureText === null && index > 0
-          ? appendScannedChunk(accumulator, input.slice(0, index)) : accumulator;
-        return {
-          accumulator: { ...next, providerPending: "", failureText,
-            message: { ...next.message, error: formatAssistantFailure(failureText) } },
-          failure: assistantFailureCode(failureText),
-        };
-      }
-      const providerPending = retainedMarkerPrefix(
-        input,
-        PROVIDER_FAILURE_MARKERS,
-      );
-      const emitted = input.slice(0, input.length - providerPending.length);
-      return unchanged({
-        ...appendScannedChunk(
-          { ...accumulator, providerPending: "" },
-          emitted,
-        ),
-        providerPending,
-      });
-    }
+    case "chunk":
+      accumulator = accumulator.questionSource === null
+        ? appendLegacyStream(accumulator, event.content)
+        : appendQuestionStream(accumulator, event.content);
+      return { accumulator, failure: assistantFailureCode(accumulator.failureText ?? "") };
     case "debug-summary":
       return {
         accumulator: {
@@ -151,6 +134,104 @@ export function reduceChatExecutionEvent(
     default:
       return unchanged(accumulator);
   }
+}
+
+function appendLegacyStream(accumulator: StreamingAssistantAccumulator, chunk: string, finish = false) {
+  const filtered = consumeChatControlLines(accumulator.controlLines, chunk, finish);
+  accumulator = { ...accumulator, controlLines: filtered.state };
+  const input = accumulator.providerPending + filtered.content;
+  if (!input) return accumulator;
+  const index = accumulator.failureText === null ? assistantFailureIndex(input) : 0;
+  if (index >= 0) {
+    const rawFailure = (accumulator.failureText ?? "") + input.slice(index);
+    const failureText = ASSISTANT_FAILURE_PREFIXES.some(prefix => rawFailure.startsWith(prefix))
+      ? rawFailure : assistantFailureCode(rawFailure) ?? "";
+    const next = index > 0 ? appendScannedChunk(accumulator, input.slice(0, index)) : accumulator;
+    return { ...next, providerPending: "", failureText,
+      message: { ...next.message, error: formatAssistantFailure(failureText) } };
+  }
+  const providerPending = finish ? "" : retainedMarkerPrefix(input, PROVIDER_FAILURE_MARKERS);
+  return {
+    ...appendScannedChunk(accumulator, input.slice(0, input.length - providerPending.length)),
+    providerPending,
+  };
+}
+
+/** Buffer only a candidate at an original line boundary. A following line can
+ * extend its Markdown paragraph (or turn it into a heading), so leave that
+ * decision reversible until the next line ends or the source closes. */
+function appendQuestionStream(accumulator: StreamingAssistantAccumulator, chunk: string, finish = false): StreamingAssistantAccumulator {
+  const previous = accumulator.questionSource!;
+  const source = previous + chunk;
+  let offset = accumulator.questionPending ?? previous.length;
+  const pending = accumulator.questionPending;
+  accumulator = { ...accumulator, questionSource: source, questionPending: null };
+  if (accumulator.failureText !== null) return appendLegacyStream(accumulator, source.slice(offset));
+  const markers = /(?:^|(?<=[\r\n]))\[QUESTION:/gu;
+  const tail = source.slice(-QUESTION_MARKER.length);
+  const bracket = tail.lastIndexOf("[");
+  const tailStart = source.length - tail.length + bracket;
+  const partial = bracket >= 0 && QUESTION_MARKER.startsWith(tail.slice(bracket)) &&
+    (tailStart === 0 || /[\r\n]/u.test(source[tailStart - 1])) ? tailStart : source.length;
+  while (offset < source.length) {
+    markers.lastIndex = offset;
+    const start = Math.min(markers.exec(source)?.index ?? source.length, partial < offset ? source.length : partial);
+    if (start > offset) accumulator = appendLegacyStream(accumulator, source.slice(offset, start));
+    if (start === source.length) break;
+    if (accumulator.mode !== "content" || accumulator.failureText !== null ||
+        (start !== pending && !findStreamQuestion(source.slice(0, start + QUESTION_MARKER.length), start))) {
+      offset = start + Math.min(QUESTION_MARKER.length, source.length - start);
+      accumulator = appendLegacyStream(accumulator, source.slice(start, offset));
+      continue;
+    }
+    const line = questionLineBounds(source, start);
+    const text = source.slice(start, line.end);
+    const complete = parseQuestionLine(text);
+    if (!finish && ((!line.terminated && !text.includes("]")) || (complete && !line.contextComplete))) {
+      return { ...accumulator, questionPending: start };
+    }
+    const candidate = complete ? findStreamQuestion(source.slice(0, line.contextEnd), start) : undefined;
+    accumulator = candidate && "question" in candidate
+      ? appendLiteralQuestion(accumulator, text, candidate.question)
+      : appendLegacyStream(accumulator, text);
+    offset = line.end;
+  }
+  return accumulator;
+}
+
+function questionLineBounds(source: string, start: number) {
+  const newline = /\r\n?|\n/gu;
+  newline.lastIndex = start;
+  const lineEnd = newline.exec(source);
+  const end = lineEnd?.index ?? source.length;
+  const nextEnd = lineEnd ? newline.exec(source) : null;
+  const contextEnd = nextEnd ? newline.lastIndex : source.length;
+  return { end, terminated: !!lineEnd, contextComplete: !!nextEnd, contextEnd };
+}
+
+function appendLiteralQuestion(accumulator: StreamingAssistantAccumulator, text: string, question: QuestionPreview) {
+  const start = accumulator.message.content.length;
+  const range = { start, end: start + question.range.end - question.range.start };
+  return {
+    ...accumulator,
+    controlLines: consumeChatControlLines(accumulator.controlLines, text).state,
+    message: {
+      ...accumulator.message,
+      content: accumulator.message.content + text,
+      questionPreview: accumulator.message.questionPreview ?? { ...question, range },
+    },
+  };
+}
+
+export function streamingAssistantMessage(accumulator: StreamingAssistantAccumulator): StreamingAssistantMessage {
+  const { questionSource, questionPending } = accumulator;
+  if (questionSource === null || questionPending === null) return accumulator.message;
+  const { end } = questionLineBounds(questionSource, questionPending);
+  const text = questionSource.slice(questionPending, end);
+  if (!parseQuestionLine(text)) return accumulator.message;
+  const candidate = findStreamQuestion(questionSource, questionPending);
+  if (!candidate || !("question" in candidate)) return appendLegacyStream(accumulator, questionSource.slice(questionPending)).message;
+  return appendLegacyStream(appendLiteralQuestion(accumulator, text, candidate.question), questionSource.slice(end)).message;
 }
 
 export function appendAssistantChunk(
@@ -271,6 +352,14 @@ function appendScannedChunk(
 export function flushAssistantAccumulator(
   accumulator: StreamingAssistantAccumulator,
 ): StreamingAssistantAccumulator {
+  if (accumulator.questionPending !== null) accumulator = appendQuestionStream(accumulator, "", true);
+  if (accumulator.questionSource !== null) {
+    accumulator = appendLegacyStream(accumulator, "", true);
+    // At EOF an otherwise ambiguous opening bracket remains ordinary prose.
+    const message = accumulator.mode === "content" && accumulator.pending === "["
+      ? { ...accumulator.message, content: accumulator.message.content + "[" } : accumulator.message;
+    return { ...accumulator, message, pending: "", providerPending: "" };
+  }
   const filtered = consumeChatControlLines(accumulator.controlLines, "", true);
   const remainder = accumulator.failureText === null ? accumulator.providerPending + filtered.content : "";
   accumulator = appendScannedChunk({ ...accumulator, controlLines: filtered.state }, remainder);

@@ -40,6 +40,8 @@ export type Message = {
   readonly cacheRegion: string | null;
   readonly voice: MessageVoice | null;
   readonly capabilities?: import("./capability-types").MessageCapabilities;
+  readonly question?: import("./question-types").QuestionBlock;
+  readonly questionResponse?: import("./question-types").QuestionResponse;
   readonly searchSegments?: readonly import("./message-window").PublicSearchSegment[];
 };
 

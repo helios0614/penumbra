@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ChatWorkspaceContractError,
@@ -10,6 +10,8 @@ import type { MessageHistoryState } from "@/application/message-history";
 import type { RealtimeEvent } from "@/application/realtime";
 import type { RealtimeReconciliationResult } from "@/application/realtime-reconciliation";
 import type { ConversationSummary } from "@/domain/conversation";
+import { mapMessage, type Message } from "@/domain/message";
+import { questionMessageWire } from "@/test-fixtures/question-wire";
 import {
   createChatWorkspaceController,
   toSafeUiError,
@@ -1027,5 +1029,167 @@ describe("PR3 explicit WS deletion outranks cached history", () => {
     await paging;
     const state = controller.getState(); if (state.status !== "ready") throw new Error("not ready");
     expect(state.workspace.history?.messages.map(item => item.id)).not.toContain(id);
+  });
+});
+
+describe("QUESTION supplemental history reads", () => {
+  const owner = "conv_a";
+  const first = "question-a";
+  const second = "question-b";
+  const segments = [{ segment_key: "body", text: "可搜索的题卡正文" }];
+  const card = (id = first) => mapMessage({ ...questionMessageWire(), id, search_segments: segments });
+  const user = { ...history(owner, "new user message").messages[0], id: "new-user", createdAt: 50 };
+  const assistant: Message = { ...user, id: "new-assistant", createdAt: 60, rawRole: "assistant", roleKind: "assistant" };
+  const event = { type: "message-created", conversationId: owner, messageId: user.id } as const;
+  const page = (messages: readonly Message[], window?: MessageHistoryState["window"]): MessageHistoryState => ({
+    ...history(owner, ""), messages, oldestCursor: messages[0]?.createdAt ?? null, window,
+  });
+  const latestWindow = { olderCursor: null, newerCursor: null, hasNewer: false, reachesLatest: true };
+  const readCard = (id: string, state: Parameters<typeof questionMessageWire>[0] = "selected") =>
+    Response.json({ ...questionMessageWire(state), id });
+  const readWindowCard = (id: string) => Response.json({
+    conversation_id: owner, anchor_id: id, messages: [{ ...questionMessageWire("selected"), id, search_segments: segments }],
+    older_cursor: null, newer_cursor: null, has_older: false, has_newer: false, reaches_latest: true,
+  });
+  const setupHistory = async (
+    loaded: MessageHistoryState,
+    refresh?: (state: MessageHistoryState) => Promise<MessageHistoryState>,
+  ) => {
+    const controller = createChatWorkspaceController({}, {
+      loadWorkspace: async () => ({ ...workspace(owner), history: loaded }),
+      loadConversation: async (_, id) => workspace(id),
+      ...(refresh ? {
+        reconcileRealtimeEvent: async (state, notice) => reconciliationResult(await refresh(state), notice),
+        reconcileAfterReconnect: async state => reconnectResult(await refresh(state)),
+      } : {}),
+    });
+    await controller.load();
+    return controller;
+  };
+  const visible = (controller: Awaited<ReturnType<typeof setupHistory>>) => {
+    const state = controller.getState();
+    return state.status === "ready" ? state.workspace.history?.messages ?? [] : [];
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("publishes users and assistants while a supplemental point read is still pending, then preserves search segments", async () => {
+    const pending = deferred<Response>();
+    const fetcher = vi.fn(() => pending.promise);
+    vi.stubGlobal("fetch", fetcher);
+    const controller = await setupHistory(page([card()]), async () => page([user, assistant]));
+    const primary = controller.reconcileSelectedConversationRealtimeEvent(event);
+    try {
+      await vi.waitFor(() => expect(visible(controller).map(({ id }) => id)).toEqual([first, user.id, assistant.id]));
+      await primary;
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(visible(controller)[0].question?.state).toBe("pending");
+    } finally {
+      pending.resolve(readCard(first));
+    }
+    await vi.waitFor(() => expect(visible(controller)[0]).toMatchObject({
+      question: { state: "selected" }, searchSegments: [{ segmentKey: "body", text: segments[0].text }],
+    }));
+    controller.dispose();
+  });
+
+  it("isolates one card's 503 while applying another card and the primary history", async () => {
+    const fetcher = vi.fn(async (url: string) => url.includes(first) ? new Response(null, { status: 503 }) : readCard(second));
+    vi.stubGlobal("fetch", fetcher);
+    const controller = await setupHistory(page([card(), card(second)]), async () => page([user]));
+    await expect(controller.reconcileSelectedConversationRealtimeEvent(event)).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(visible(controller).map(message => [message.id, message.question?.state]))
+      .toEqual([[first, "pending"], [second, "selected"], [user.id, undefined]]));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    controller.dispose();
+  });
+
+  it("removes only the supplementally confirmed 404 card", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    const controller = await setupHistory(page([card()]), async () => page([user]));
+    await controller.reconcileSelectedConversationRealtimeEvent(event);
+    await vi.waitFor(() => expect(visible(controller).map(({ id }) => id)).toEqual([user.id]));
+    controller.dispose();
+  });
+
+  it("reuses a narrow history window read for a retained window card", async () => {
+    const fetcher = vi.fn(async () => readWindowCard(first));
+    vi.stubGlobal("fetch", fetcher);
+    const controller = await setupHistory(page([card()], latestWindow), async () => page([user], latestWindow));
+    await controller.reconcileSelectedConversationRealtimeEvent(event);
+    await vi.waitFor(() => expect(visible(controller)[0]).toMatchObject({
+      question: { state: "selected" }, searchSegments: [{ segmentKey: "body", text: segments[0].text }],
+    }));
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      "/api/conversations/conv_a/messages/window?anchor_id=question-a&before_limit=0&after_limit=0", expect.anything(),
+    );
+    controller.dispose();
+  });
+
+  it("does not reread cards removed by a reconnect window reset", async () => {
+    const fetcher = vi.fn(async () => readCard(first));
+    vi.stubGlobal("fetch", fetcher);
+    const controller = await setupHistory(
+      page([card()], { ...latestWindow, hasNewer: true, reachesLatest: false, newerCursor: "next" }),
+      async () => page([user], latestWindow),
+    );
+    await controller.reconcileSelectedConversationAfterReconnect(owner);
+    expect(visible(controller).map(({ id }) => id)).toEqual([user.id]);
+    expect(fetcher).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it("reuses the primary anchor's authoritative 404 without resurrecting or rereading it", async () => {
+    const fetcher = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetcher);
+    const controller = await setupHistory(page([card(), user], latestWindow));
+    await controller.reconcileSelectedConversationRealtimeEvent({ ...event, type: "message-updated", messageId: first });
+    expect(visible(controller).map(({ id }) => id)).toEqual([user.id]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+
+  it.each(["newer reconnect", "conversation switch"] as const)("ignores an unabortable supplemental response after %s", async action => {
+    const pending = deferred<Response>();
+    let oldSignal: AbortSignal | undefined;
+    const fetcher = vi.fn((_url: string, init: RequestInit) => {
+      oldSignal = init.signal ?? undefined;
+      return pending.promise;
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const original = card();
+    const fresh = { ...original, question: mapMessage(questionMessageWire("inactive")).question };
+    let incoming = page([user]);
+    const controller = await setupHistory(page([original]), async () => incoming);
+    const primary = controller.reconcileSelectedConversationRealtimeEvent(event);
+    try {
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(visible(controller).some(({ id }) => id === user.id)).toBe(true));
+      await primary;
+      if (action === "newer reconnect") {
+        incoming = page([fresh, user]);
+        await controller.reconcileSelectedConversationAfterReconnect(owner);
+      } else await controller.selectConversation("conv_b");
+      expect(oldSignal?.aborted).toBe(true);
+    } finally {
+      pending.resolve(readCard(first, "skipped"));
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(visible(controller)[0]).toMatchObject(action === "newer reconnect"
+      ? { id: first, question: { state: "inactive" } } : { conversationId: "conv_b" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+
+  it("makes no supplemental request when the primary history already covers the card or no card was loaded", async () => {
+    const fetcher = vi.fn(async () => readCard(first));
+    vi.stubGlobal("fetch", fetcher);
+    for (const loaded of [[], [card()]]) {
+      const fresh = mapMessage({ ...questionMessageWire("selected"), id: first });
+      const controller = await setupHistory(page(loaded), async () => page(loaded.length ? [fresh, user] : [user]));
+      await controller.reconcileSelectedConversationRealtimeEvent(event);
+      expect(visible(controller).some(({ id }) => id === user.id)).toBe(true);
+      controller.dispose();
+    }
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

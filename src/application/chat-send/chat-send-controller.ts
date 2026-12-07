@@ -11,6 +11,7 @@ import {
   type SendMessageInput,
 } from "@/application/chat-execution";
 import {
+  streamingAssistantMessage,
   createStreamingAssistantAccumulator,
   flushAssistantAccumulator,
   reduceChatExecutionEvent,
@@ -201,7 +202,7 @@ export function createChatSendController(
   };
 
   const sendAssistant = (execution: ActiveSendExecution) => {
-    const message = execution.accumulator.message;
+    const message = streamingAssistantMessage(execution.accumulator);
     const id = (execution.status?.terminal ? execution.status.assistantMessageId : null)
       ?? execution.persistedAssistantMessageId ?? message.assistantMessageId;
     return id === message.assistantMessageId ? message : { ...message, assistantMessageId: id };
@@ -412,7 +413,7 @@ export function createChatSendController(
       failedMessageId: execution.kind === "regenerate" ? execution.targetMessageId : result.assistantMessageId ?? undefined,
       failedTargetContent: execution.kind === "regenerate" ? reconciliation.regenerateTarget?.content : saved?.content,
       ...(execution.kind === "regenerate" ? { regeneratePartial: execution.accumulator.message }
-        : result.assistantMessageId ? {} : { assistant: execution.accumulator.message }),
+        : result.assistantMessageId ? {} : { assistant: sendAssistant(execution) }),
     } : acceptedSend ? { kind: "idle", confirmedSend: acceptedSend } : INITIAL_CHAT_SEND_STATE);
   };
 
@@ -435,7 +436,7 @@ export function createChatSendController(
           if (execution.kind === "regenerate") throw new ChatExecutionContractError("Conflicting assistant start identity");
           // A new send start means the backend began another attempt: the
           // previous attempt's partial body and error are no longer current.
-          execution.accumulator = createStreamingAssistantAccumulator(execution.executionId, execution.accumulator.message.createdAt);
+          execution.accumulator = createStreamingAssistantAccumulator(execution.executionId, execution.accumulator.message.createdAt, execution.kind === "send");
           execution.executionError = null;
           execution.terminalFailure = false;
         }
@@ -500,6 +501,14 @@ export function createChatSendController(
 
     execution.transportPending = false;
     execution.accumulator = flushAssistantAccumulator(execution.accumulator);
+    const flushedFailure = assistantFailureCode(execution.accumulator.failureText ?? "");
+    if (flushedFailure && execution.executionError === null) {
+      execution.terminalFailure = true;
+      execution.executionError = providerFailureError(flushedFailure);
+    }
+    if (execution.accumulator.message.error && execution.executionError?.code === "provider-failure") {
+      execution.executionError = { ...execution.executionError, message: execution.accumulator.message.error };
+    }
     if (
       execution.kind === "regenerate" &&
       !execution.sawTargetStart &&
@@ -599,6 +608,12 @@ export function createChatSendController(
       error: execution.executionError!, rejectedSubmission: execution.optimisticUser }
       : { kind: "error", conversationId: execution.conversationId, confirmedFailure: true, error: execution.executionError! });
     await discoverActive(execution.conversationId);
+    if (execution.kind === "send" && execution.optimisticUser.questionReply) {
+      // The execution gate can reject before the server checks the question.
+      // Read the committed card even if its acceptance event arrived late.
+      try { await dependencies.reconcileHistory(execution.conversationId); }
+      catch { /* Keep the existing execution and history recovery available. */ }
+    }
     return true;
   };
 
@@ -645,6 +660,7 @@ export function createChatSendController(
         content,
         createdAt,
         ...(input.generation?.attachments?.length ? { attachments: [...input.generation.attachments] } : {}),
+        ...(input.questionReply ? { questionReply: input.questionReply } : {}),
       };
       const execution: ActiveExecution = {
         kind: "send",
@@ -655,6 +671,7 @@ export function createChatSendController(
         accumulator: createStreamingAssistantAccumulator(
           executionId,
           createdAt,
+          true,
         ),
         executionError: null,
         terminalFailure: false,
@@ -685,6 +702,7 @@ export function createChatSendController(
             content,
             clientMessageId,
             input.generation,
+            input.questionReply,
           ),
           { signal: execution.abortController.signal },
         );
@@ -963,9 +981,11 @@ function sameStreamingPresentation(left: ChatSendState, right: ChatSendState): b
 
 function sameAssistantPresentation(a: StreamingAssistantMessage, b: StreamingAssistantMessage): boolean {
   const x = a.usage, y = b.usage;
+  const q = a.questionPreview, r = b.questionPreview;
   return a === b || a.overlayId === b.overlayId && a.assistantMessageId === b.assistantMessageId &&
     a.content === b.content && a.thinking === b.thinking && a.simpleThink === b.simpleThink &&
     a.createdAt === b.createdAt && a.error === b.error && a.toolPending === b.toolPending &&
+    (q === r || q !== undefined && r !== undefined && q.range.start === r.range.start && q.range.end === r.range.end) &&
     (x === y || x !== null && y !== null && x.promptTokens === y.promptTokens && x.completionTokens === y.completionTokens && x.totalTokens === y.totalTokens);
 }
 

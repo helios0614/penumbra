@@ -17,6 +17,7 @@ export type ChatMessageViewModel =
     })
   | (ChatVisibleMessageBase & {
       readonly kind: "assistant";
+      readonly questionPresentation?: import("./QuestionCard").QuestionPresentation;
       readonly insertable?: boolean;
       readonly error?: string;
       readonly thinking: string | null;

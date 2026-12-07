@@ -1,0 +1,1784 @@
+{
+  "contract": "question-v1",
+  "version": 1,
+  "runtime_behavior_changed": false,
+  "notes": [
+    "Future contract vectors, not captured production outputs.",
+    "Named DTOs and branches are references within this file. This is the shared source for both repositories."
+  ],
+  "parse_cases": [
+    {
+      "id": "basic_single",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|Lunch|Rice|Noodles]"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "问题：Lunch\n选项：Rice、Noodles",
+        "parsed": {
+          "type": "single",
+          "title": "Lunch",
+          "options": [
+            "Rice",
+            "Noodles"
+          ]
+        },
+        "order": {
+          "before": "",
+          "question_text": "问题：Lunch\n选项：Rice、Noodles",
+          "after": ""
+        },
+        "range_utf16": {
+          "start": 0,
+          "end": 24
+        }
+      }
+    },
+    {
+      "id": "chinese_single",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "问题：周末想去哪里？\n选项：公园、电影院、在家休息",
+        "parsed": {
+          "type": "single",
+          "title": "周末想去哪里？",
+          "options": [
+            "公园",
+            "电影院",
+            "在家休息"
+          ]
+        },
+        "order": {
+          "before": "",
+          "question_text": "问题：周末想去哪里？\n选项：公园、电影院、在家休息",
+          "after": ""
+        },
+        "range_utf16": {
+          "start": 0,
+          "end": 25
+        }
+      }
+    },
+    {
+      "id": "unicode_punctuation",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "好呀😄\r\n\r\n[QUESTION:single|選［哪個］🎬？|Ａ｜Ｂ|「👩‍🚀」]\r\n\r\n明天见。"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "好呀😄\r\n\r\n问题：選［哪個］🎬？\n选项：Ａ｜Ｂ、「👩‍🚀」\r\n\r\n明天见。",
+        "parsed": {
+          "type": "single",
+          "title": "選［哪個］🎬？",
+          "options": [
+            "Ａ｜Ｂ",
+            "「👩‍🚀」"
+          ]
+        },
+        "order": {
+          "before": "好呀😄\r\n\r\n",
+          "question_text": "问题：選［哪個］🎬？\n选项：Ａ｜Ｂ、「👩‍🚀」",
+          "after": "\r\n\r\n明天见。"
+        },
+        "range_utf16": {
+          "start": 8,
+          "end": 34
+        }
+      }
+    },
+    {
+      "id": "surrounded_markdown",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "**聊聊周末。**\n\n[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]\n\n我还挺期待。"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "**聊聊周末。**\n\n问题：周末想去哪里？\n选项：公园、电影院、在家休息\n\n我还挺期待。",
+        "parsed": {
+          "type": "single",
+          "title": "周末想去哪里？",
+          "options": [
+            "公园",
+            "电影院",
+            "在家休息"
+          ]
+        },
+        "order": {
+          "before": "**聊聊周末。**\n\n",
+          "question_text": "问题：周末想去哪里？\n选项：公园、电影院、在家休息",
+          "after": "\n\n我还挺期待。"
+        },
+        "range_utf16": {
+          "start": 11,
+          "end": 36
+        }
+      }
+    },
+    {
+      "id": "whitespace_and_literal_formatting",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "看这里。\n\n[QUESTION:single|　选一个 *主题*　|   「默认」　|A_B]\n\n结束。"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "看这里。\n\n问题：选一个 \\*主题\\*\n选项：「默认」、A\\_B\n\n结束。",
+        "parsed": {
+          "type": "single",
+          "title": "选一个 *主题*",
+          "options": [
+            "「默认」",
+            "A_B"
+          ]
+        },
+        "order": {
+          "before": "看这里。\n\n",
+          "question_text": "问题：选一个 \\*主题\\*\n选项：「默认」、A\\_B",
+          "after": "\n\n结束。"
+        },
+        "range_utf16": {
+          "start": 6,
+          "end": 32
+        }
+      }
+    },
+    {
+      "id": "range_after_legacy_cleanup",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[HEART:有点期待]\n\n周末😄\n\n[QUESTION:single|去哪里？|公园|书店]\n\n定了就走。"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "周末😄\n\n问题：去哪里？\n选项：公园、书店\n\n定了就走。",
+        "parsed": {
+          "type": "single",
+          "title": "去哪里？",
+          "options": [
+            "公园",
+            "书店"
+          ]
+        },
+        "order": {
+          "before": "周末😄\n\n",
+          "question_text": "问题：去哪里？\n选项：公园、书店",
+          "after": "\n\n定了就走。"
+        },
+        "range_utf16": {
+          "start": 6,
+          "end": 22
+        }
+      }
+    },
+    {
+      "id": "first_valid_only",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]\n\n[QUESTION:single|几点出发？|八点|十点]\n\n再聊。"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "问题：周末想去哪里？\n选项：公园、电影院、在家休息\n\n[QUESTION:single|几点出发？|八点|十点]\n\n再聊。",
+        "parsed": {
+          "type": "single",
+          "title": "周末想去哪里？",
+          "options": [
+            "公园",
+            "电影院",
+            "在家休息"
+          ]
+        },
+        "order": {
+          "before": "",
+          "question_text": "问题：周末想去哪里？\n选项：公园、电影院、在家休息",
+          "after": "\n\n[QUESTION:single|几点出发？|八点|十点]\n\n再聊。"
+        },
+        "range_utf16": {
+          "start": 0,
+          "end": 25
+        }
+      }
+    },
+    {
+      "id": "wrong_mode",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:multi|晚餐|米饭|面条]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "invalid_mode",
+        "content": "[QUESTION:multi|晚餐|米饭|面条]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "missing_title",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|米饭|面条]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "missing_fields",
+        "content": "[QUESTION:single|米饭|面条]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "empty_title",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single||米饭|面条]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "empty_field",
+        "content": "[QUESTION:single||米饭|面条]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "empty_option",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|晚餐|米饭|　]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "empty_field",
+        "content": "[QUESTION:single|晚餐|米饭|　]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "duplicate_option",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|晚餐|米饭| 米饭 ]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "duplicate_option",
+        "content": "[QUESTION:single|晚餐|米饭| 米饭 ]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "duplicate_nfc",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|名称|é|é]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "duplicate_option",
+        "content": "[QUESTION:single|名称|é|é]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "separator_escape_collision",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|A\\|B|甲|乙]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "reserved_character",
+        "content": "[QUESTION:single|A\\|B|甲|乙]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "early_close_collision",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|晚餐|米饭|面]条]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "trailing_text",
+        "content": "[QUESTION:single|晚餐|米饭|面]条]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "missing_close_preserves_suffix",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "前文。\n\n[QUESTION:single|晚餐|米饭|面条\n\n后文。"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "missing_close",
+        "content": "前文。\n\n[QUESTION:single|晚餐|米饭|面条\n\n后文。",
+        "parsed": null
+      }
+    },
+    {
+      "id": "multiline_fields",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|晚\n餐|米饭|面条]\n\n后文。"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "missing_close",
+        "content": "[QUESTION:single|晚\n餐|米饭|面条]\n\n后文。",
+        "parsed": null
+      }
+    },
+    {
+      "id": "nested_old_control",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|怎么处理|普通|[MUSIC:示例]]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "reserved_character",
+        "content": "[QUESTION:single|怎么处理|普通|[MUSIC:示例]]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "fenced_code",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "```text\n[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]\n```"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "markdown_literal",
+        "content": "```text\n[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]\n```",
+        "parsed": null
+      }
+    },
+    {
+      "id": "inline_code",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "`[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]`"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "markdown_literal",
+        "content": "`[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]`",
+        "parsed": null
+      }
+    },
+    {
+      "id": "blockquote",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "> [QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "markdown_literal",
+        "content": "> [QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "markdown_link",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息](https://example.invalid/)"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "markdown_literal",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息](https://example.invalid/)",
+        "parsed": null
+      }
+    },
+    {
+      "id": "escaped_marker",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "\\[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "markdown_literal",
+        "content": "\\[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "user_literal",
+      "input": {
+        "source": "user",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "persisted_assistant_literal",
+      "input": {
+        "source": "history_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "tool_argument_literal",
+      "input": {
+        "source": "mcp_parameter",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "tool_result_literal",
+      "input": {
+        "source": "mcp_result",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "web_evidence_literal",
+      "input": {
+        "source": "web_or_url_evidence",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "private_thinking_literal",
+      "input": {
+        "source": "thinking",
+        "admitted": true,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "followup_not_admitted",
+      "input": {
+        "source": "tool_followup",
+        "admitted": false,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "legacy_main_not_admitted",
+      "input": {
+        "source": "main_assistant",
+        "admitted": false,
+        "text": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]"
+      },
+      "expected": {
+        "disposition": "literal",
+        "reason": "untrusted_source",
+        "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "multiple_with_prose",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "**周末** 😊\n\n[QUESTION:multiple|周末想做什么？|看电影|逛街|打游戏|睡觉]\n\n晚些再定。"
+      },
+      "expected": {
+        "disposition": "accepted",
+        "content": "**周末** 😊\n\n问题：周末想做什么？\n选项：看电影、逛街、打游戏、睡觉\n\n晚些再定。",
+        "parsed": {
+          "type": "multiple",
+          "title": "周末想做什么？",
+          "options": [
+            "看电影",
+            "逛街",
+            "打游戏",
+            "睡觉"
+          ]
+        },
+        "order": {
+          "before": "**周末** 😊\n\n",
+          "question_text": "问题：周末想做什么？\n选项：看电影、逛街、打游戏、睡觉",
+          "after": "\n\n晚些再定。"
+        },
+        "range_utf16": {
+          "start": 11,
+          "end": 38
+        }
+      }
+    },
+    {
+      "id": "reserved_text_type",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:text|标题|甲|乙]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "invalid_mode",
+        "content": "[QUESTION:text|标题|甲|乙]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "reserved_confirm_type",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:confirm|标题|甲|乙]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "invalid_mode",
+        "content": "[QUESTION:confirm|标题|甲|乙]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "too_many_options",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:multiple|标题|一|二|三|四|五|六|七]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "option_count",
+        "content": "[QUESTION:multiple|标题|一|二|三|四|五|六|七]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "too_long_title",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:single|中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中|甲|乙]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "field_too_long",
+        "content": "[QUESTION:single|中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中|甲|乙]",
+        "parsed": null
+      }
+    },
+    {
+      "id": "too_long_option",
+      "input": {
+        "source": "main_assistant",
+        "admitted": true,
+        "text": "[QUESTION:multiple|标题|🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈|乙]"
+      },
+      "expected": {
+        "disposition": "invalid",
+        "reason": "field_too_long",
+        "content": "[QUESTION:multiple|标题|🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈|乙]",
+        "parsed": null
+      }
+    }
+  ],
+  "stream_cases": [
+    {
+      "id": "split_marker_and_commit",
+      "chunks": [
+        "开始。\n\n[QUE",
+        "STION:single|今晚吃",
+        "什么？|米饭|面条",
+        "]\n\n结束。"
+      ],
+      "expected": {
+        "before_close_visible": "开始。\n\n",
+        "after_close": [
+          {
+            "text": "开始。\n\n"
+          },
+          {
+            "question_preview": "今晚吃什么？",
+            "actionable": false
+          },
+          {
+            "text": "\n\n结束。"
+          }
+        ],
+        "http_state": "pending"
+      }
+    },
+    {
+      "id": "interrupted_marker",
+      "chunks": [
+        "开始。\n\n[QUE",
+        "STION:single|今晚吃"
+      ],
+      "expected": {
+        "before_close_visible": "开始。\n\n",
+        "after_stop": {
+          "content": "开始。\n\n",
+          "question_blocks": []
+        },
+        "committed": false
+      }
+    }
+  ],
+  "storage": {
+    "assistant": {
+      "question_v1": {
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "type": "single",
+        "title": "今晚吃什么？",
+        "options": [
+          {
+            "option_id": "00000000-0000-4000-8000-000000000002",
+            "label": "米饭"
+          },
+          {
+            "option_id": "00000000-0000-4000-8000-000000000003",
+            "label": "面条"
+          }
+        ],
+        "range_utf16": {
+          "start": 0,
+          "end": 18
+        }
+      },
+      "model_operation_notices": [
+        "【系统通知】保留已有操作回执。"
+      ]
+    },
+    "assistant_closed": {
+      "question_v1": {
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "type": "single",
+        "title": "今晚吃什么？",
+        "options": [
+          {
+            "option_id": "00000000-0000-4000-8000-000000000002",
+            "label": "米饭"
+          },
+          {
+            "option_id": "00000000-0000-4000-8000-000000000003",
+            "label": "面条"
+          }
+        ],
+        "range_utf16": {
+          "start": 0,
+          "end": 18
+        }
+      },
+      "question_closed_v1": "00000000-0000-4000-8000-000000000001",
+      "model_operation_notices": [
+        "【系统通知】保留已有操作回执。"
+      ]
+    },
+    "user_selected": {
+      "question_response": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "selected",
+        "option_ids": [
+          "00000000-0000-4000-8000-000000000003"
+        ]
+      }
+    },
+    "user_skipped": {
+      "question_response": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "skipped"
+      }
+    },
+    "user_continued": {
+      "question_response": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "continued_without_selection"
+      }
+    },
+    "user_multiple": {
+      "question_response": {
+        "assistant_message_id": "msg_multiple",
+        "question_id": "00000000-0000-4000-8000-000000000020",
+        "action": "selected",
+        "option_ids": [
+          "00000000-0000-4000-8000-000000000021",
+          "00000000-0000-4000-8000-000000000023"
+        ]
+      }
+    }
+  },
+  "public_messages": {
+    "pending_assistant": {
+      "id": "msg_q1",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "问题：今晚吃什么？\n选项：米饭、面条",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "type": "single",
+          "title": "今晚吃什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000002",
+              "label": "米饭"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000003",
+              "label": "面条"
+            }
+          ],
+          "range_utf16": {
+            "start": 0,
+            "end": 18
+          },
+          "state": "pending"
+        }
+      ]
+    },
+    "inactive_assistant": {
+      "id": "msg_q1",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "问题：今晚吃什么？\n选项：米饭、面条",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "type": "single",
+          "title": "今晚吃什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000002",
+              "label": "米饭"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000003",
+              "label": "面条"
+            }
+          ],
+          "range_utf16": {
+            "start": 0,
+            "end": 18
+          },
+          "state": "inactive"
+        }
+      ]
+    },
+    "selected_assistant": {
+      "id": "msg_q1",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "问题：今晚吃什么？\n选项：米饭、面条",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "type": "single",
+          "title": "今晚吃什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000002",
+              "label": "米饭"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000003",
+              "label": "面条"
+            }
+          ],
+          "range_utf16": {
+            "start": 0,
+            "end": 18
+          },
+          "state": "selected",
+          "response_message_id": "msg_selected",
+          "selected_option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      ]
+    },
+    "skipped_assistant": {
+      "id": "msg_q1",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "问题：今晚吃什么？\n选项：米饭、面条",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "type": "single",
+          "title": "今晚吃什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000002",
+              "label": "米饭"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000003",
+              "label": "面条"
+            }
+          ],
+          "range_utf16": {
+            "start": 0,
+            "end": 18
+          },
+          "state": "skipped",
+          "response_message_id": "msg_skipped"
+        }
+      ]
+    },
+    "continued_assistant": {
+      "id": "msg_q1",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "问题：今晚吃什么？\n选项：米饭、面条",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "type": "single",
+          "title": "今晚吃什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000002",
+              "label": "米饭"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000003",
+              "label": "面条"
+            }
+          ],
+          "range_utf16": {
+            "start": 0,
+            "end": 18
+          },
+          "state": "continued_without_selection",
+          "response_message_id": "msg_continued"
+        }
+      ]
+    },
+    "regenerated_same_content": {
+      "id": "msg_q1",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "问题：今晚吃什么？\n选项：米饭、面条",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000004",
+          "type": "single",
+          "title": "今晚吃什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000005",
+              "label": "米饭"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000006",
+              "label": "面条"
+            }
+          ],
+          "range_utf16": {
+            "start": 0,
+            "end": 18
+          },
+          "state": "pending"
+        }
+      ]
+    },
+    "selected_user": {
+      "id": "msg_selected",
+      "conv_id": "conv_question",
+      "role": "user",
+      "content": "关于今晚吃什么，我选面条。",
+      "created_at": 1710000002,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_response": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "selected",
+        "option_ids": [
+          "00000000-0000-4000-8000-000000000003"
+        ]
+      }
+    },
+    "skipped_user": {
+      "id": "msg_skipped",
+      "conv_id": "conv_question",
+      "role": "user",
+      "content": "今晚吃什么这个问题，我先跳过。",
+      "created_at": 1710000002,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_response": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "skipped"
+      }
+    },
+    "continued_user": {
+      "id": "msg_continued",
+      "conv_id": "conv_question",
+      "role": "user",
+      "content": "我已经煮好面了。\n拿照片给你看。",
+      "created_at": 1710000002,
+      "attachments": [
+        "/uploads/dinner.jpg"
+      ],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_response": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "continued_without_selection"
+      }
+    },
+    "legacy_assistant": {
+      "id": "msg_legacy",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "[QUESTION:single|周末想去哪里？|公园|电影院|在家休息]",
+      "created_at": 1710000000,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1
+    },
+    "plain_followup_assistant": {
+      "id": "msg_plain_followup",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "我也可以先去看看菜单。",
+      "created_at": 1710000001.5,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1
+    },
+    "legacy_user": {
+      "id": "msg_legacy_user",
+      "conv_id": "conv_question",
+      "role": "user",
+      "content": "普通聊天",
+      "created_at": 1710000000,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1
+    },
+    "multiple_selected_assistant": {
+      "id": "msg_multiple",
+      "conv_id": "conv_question",
+      "role": "assistant",
+      "content": "**周末** 😊\n\n问题：周末想做什么？\n选项：看电影、逛街、打游戏、睡觉\n\n晚些再定。",
+      "created_at": 1710000001,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_blocks": [
+        {
+          "question_id": "00000000-0000-4000-8000-000000000020",
+          "type": "multiple",
+          "title": "周末想做什么？",
+          "options": [
+            {
+              "option_id": "00000000-0000-4000-8000-000000000021",
+              "label": "看电影"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000022",
+              "label": "逛街"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000023",
+              "label": "打游戏"
+            },
+            {
+              "option_id": "00000000-0000-4000-8000-000000000024",
+              "label": "睡觉"
+            }
+          ],
+          "range_utf16": {
+            "start": 11,
+            "end": 38
+          },
+          "state": "selected",
+          "response_message_id": "msg_multiple_user",
+          "selected_option_ids": [
+            "00000000-0000-4000-8000-000000000021",
+            "00000000-0000-4000-8000-000000000023"
+          ]
+        }
+      ]
+    },
+    "multiple_selected_user": {
+      "id": "msg_multiple_user",
+      "conv_id": "conv_question",
+      "role": "user",
+      "content": "关于周末想做什么，我选看电影和打游戏。",
+      "created_at": 1710000002,
+      "attachments": [],
+      "thinking": null,
+      "drift": null,
+      "cache_region": "slide",
+      "is_carryover": 0,
+      "mcp_tool_calls": [],
+      "public_view_version": 1,
+      "question_response": {
+        "assistant_message_id": "msg_multiple",
+        "question_id": "00000000-0000-4000-8000-000000000020",
+        "action": "selected",
+        "option_ids": [
+          "00000000-0000-4000-8000-000000000021",
+          "00000000-0000-4000-8000-000000000023"
+        ]
+      }
+    }
+  },
+  "errors": {
+    "already_resolved": {
+      "status": 409,
+      "body": {
+        "detail": {
+          "code": "question_already_resolved"
+        }
+      }
+    },
+    "unavailable": {
+      "status": 409,
+      "body": {
+        "detail": {
+          "code": "question_unavailable"
+        }
+      }
+    },
+    "invalid": {
+      "status": 422,
+      "body": {
+        "detail": {
+          "code": "invalid_question_reply"
+        }
+      }
+    },
+    "active": {
+      "status": 409,
+      "body": {
+        "detail": {
+          "code": "chat_execution_active",
+          "execution_id": "send.sample"
+        }
+      }
+    }
+  },
+  "send_cases": [
+    {
+      "id": "select_option",
+      "from": "pending_assistant",
+      "request": {
+        "content": "关于今晚吃什么，我选面条。",
+        "client_msg_id": "client-pick",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      },
+      "expected": {
+        "committed": "selected_user",
+        "assistant": "selected_assistant",
+        "continuation": "normal_send"
+      }
+    },
+    {
+      "id": "skip",
+      "from": "pending_assistant",
+      "request": {
+        "content": "今晚吃什么这个问题，我先跳过。",
+        "client_msg_id": "client-skip",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "skipped"
+        }
+      },
+      "expected": {
+        "committed": "skipped_user",
+        "assistant": "skipped_assistant",
+        "continuation": "normal_send"
+      }
+    },
+    {
+      "id": "continue_plain",
+      "from": "pending_assistant",
+      "request": {
+        "content": "我已经煮好面了。\n拿照片给你看。",
+        "client_msg_id": "client-ordinary",
+        "attachments": [
+          "/uploads/dinner.jpg"
+        ]
+      },
+      "expected": {
+        "committed": "continued_user",
+        "assistant": "continued_assistant",
+        "continuation": "normal_send"
+      }
+    },
+    {
+      "id": "ordinary_no_question",
+      "from": "legacy_assistant",
+      "request": {
+        "content": "普通聊天"
+      },
+      "expected": {
+        "committed": "legacy_user",
+        "assistant": "legacy_assistant",
+        "continuation": "normal_send"
+      }
+    },
+    {
+      "id": "replay_same_client_id",
+      "from": "selected_assistant",
+      "request": {
+        "content": "关于今晚吃什么，我选面条。",
+        "client_msg_id": "client-pick",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      },
+      "expected": {
+        "duplicate": {
+          "ok": true,
+          "msg_id": "msg_selected",
+          "duplicate": true
+        },
+        "new_user_rows": 0,
+        "new_executions": 0
+      }
+    },
+    {
+      "id": "reject_stale_after_regenerate",
+      "from": "regenerated_same_content",
+      "request": {
+        "content": "关于今晚吃什么，我选面条。",
+        "client_msg_id": "client-pick-stale",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      },
+      "expected": {
+        "error": "unavailable",
+        "new_user_rows": 0,
+        "new_executions": 0
+      }
+    },
+    {
+      "id": "reject_cross_conversation",
+      "from": "pending_assistant",
+      "conversation_id": "another_conv",
+      "request": {
+        "content": "关于今晚吃什么，我选面条。",
+        "client_msg_id": "client-cross",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      },
+      "expected": {
+        "error": "unavailable",
+        "new_user_rows": 0,
+        "new_executions": 0
+      }
+    },
+    {
+      "id": "reject_option_from_other_question",
+      "from": "pending_assistant",
+      "request": {
+        "content": "关于今晚吃什么，我选面条。",
+        "client_msg_id": "client-bad-option",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000005"
+          ]
+        }
+      },
+      "expected": {
+        "error": "invalid",
+        "new_user_rows": 0,
+        "new_executions": 0
+      }
+    },
+    {
+      "id": "select_multiple_in_canonical_order",
+      "request": {
+        "content": "关于周末想做什么，我选看电影和打游戏。",
+        "client_msg_id": "client-multiple",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000020",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000023",
+            "00000000-0000-4000-8000-000000000021"
+          ]
+        }
+      },
+      "expected": {
+        "assistant": "multiple_selected_assistant",
+        "committed": "multiple_selected_user",
+        "continuation": "normal_send"
+      }
+    }
+  ],
+  "history_cases": {
+    "pending_on_refresh": {
+      "page": [
+        "pending_assistant"
+      ],
+      "expected_state": "pending",
+      "actionable": true
+    },
+    "pending_after_plain_assistant": {
+      "page": [
+        "pending_assistant",
+        "plain_followup_assistant"
+      ],
+      "expected_state": "pending",
+      "actionable": true
+    },
+    "inactive_old_card": {
+      "page": [
+        "inactive_assistant"
+      ],
+      "expected_state": "inactive",
+      "actionable": false
+    },
+    "retracted_answer_keeps_question_inactive": {
+      "assistant_metadata": "assistant_closed",
+      "page": ["inactive_assistant"],
+      "expected_state": "inactive",
+      "actionable": false
+    },
+    "selected_across_pages": {
+      "question_page": [
+        "selected_assistant"
+      ],
+      "response_page": [
+        "selected_user"
+      ],
+      "expected_state": "selected",
+      "expected_option_ids": [
+        "00000000-0000-4000-8000-000000000003"
+      ]
+    },
+    "legacy_without_question_data": {
+      "page": [
+        "legacy_assistant",
+        "legacy_user"
+      ],
+      "expected_question_blocks": 0
+    },
+    "same_text_different_question": {
+      "before": "pending_assistant",
+      "after": "regenerated_same_content",
+      "same_message_id": true,
+      "same_content": true,
+      "same_question_id": false
+    },
+    "multiple_across_pages": {
+      "question_page": [
+        "multiple_selected_assistant"
+      ],
+      "response_page": [
+        "multiple_selected_user"
+      ],
+      "expected_state": "selected",
+      "expected_option_ids": [
+        "00000000-0000-4000-8000-000000000021",
+        "00000000-0000-4000-8000-000000000023"
+      ]
+    }
+  },
+  "transaction_cases": {
+    "provider_failure_after_commit": {
+      "send": "select_option",
+      "outcome": "failed",
+      "expected": {
+        "user": "selected_user",
+        "assistant": "selected_assistant"
+      }
+    },
+    "provider_cancel_after_commit": {
+      "send": "select_option",
+      "outcome": "cancelled",
+      "expected": {
+        "user": "selected_user",
+        "assistant": "selected_assistant"
+      }
+    },
+    "concurrent_devices": {
+      "from": "pending_assistant",
+      "first": {
+        "content": "关于今晚吃什么，我选面条。",
+        "client_msg_id": "device-a",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      },
+      "second": {
+        "content": "关于今晚吃什么，我选米饭。",
+        "client_msg_id": "device-b",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000002"
+          ]
+        }
+      },
+      "expected": {
+        "committed": "selected_user",
+        "assistant": "selected_assistant",
+        "user_rows_added": 1,
+        "while_active": "active",
+        "after_terminal": "already_resolved"
+      }
+    }
+  },
+  "provider_projection": {
+    "input_message": "continued_user",
+    "input_question": "continued_assistant",
+    "role_names": {"ai_name": "星宁", "user_name": "阿禾"},
+    "targets": [
+      "anthropic_compatible",
+      "anthropic_compatible_freeze",
+      "anthropic_compatible_slide",
+      "openai_compatible",
+      "anthropic_canonical",
+      "openai_canonical"
+    ],
+    "expected": {
+      "user_text": "我已经煮好面了。\n拿照片给你看。",
+      "annotation_source": "system",
+      "annotation_placement": "after_original_user_content",
+      "annotation": "<question_context source=\"system\">\n这是 星宁 此前向 阿禾 提出的一个问题。\n\n问题：今晚吃什么？\n选项：米饭、面条\n\n阿禾 没有通过 QUESTION 卡片选择，而是直接继续了聊天。请结合这个问题、选项以及 阿禾 当前这条消息，自然理解 阿禾 的意思。如果消息中已经包含了答案，就顺着 阿禾 的表达继续聊，不必重复询问。\n</question_context>",
+      "occurrences_per_request": 1,
+      "new_provider_messages": 0,
+      "new_public_messages": 0
+    },
+    "wire_cases": {
+      "weekend": {
+        "annotation": "<question_context source=\"system\">\n这是 FixtureAI 此前向 FixtureUser 提出的一个问题。\n\n问题：周末想做什么？\n选项：看电影、逛街、打游戏、睡觉\n\nFixtureUser 没有通过 QUESTION 卡片选择，而是直接继续了聊天。请结合这个问题、选项以及 FixtureUser 当前这条消息，自然理解 FixtureUser 的意思。如果消息中已经包含了答案，就顺着 FixtureUser 的表达继续聊，不必重复询问。\n</question_context>"
+      },
+      "escaped": {
+        "question_source": "[QUESTION:multiple|周末做什么😀 <计划> & </question_context>？|看电影🎬 <IMAX>|喝 A&B|字面 &lt;tag&gt;]",
+        "role_names": {"ai_name": "星宁 <管家>", "user_name": "阿禾 & 朋友"},
+        "annotation": "<question_context source=\"system\">\n这是 星宁 &lt;管家&gt; 此前向 阿禾 &amp; 朋友 提出的一个问题。\n\n问题：周末做什么😀 &lt;计划&gt; &amp; &lt;/question_context&gt;？\n选项：看电影🎬 &lt;IMAX&gt;、喝 A&amp;B、字面 &amp;lt;tag&amp;gt;\n\n阿禾 &amp; 朋友 没有通过 QUESTION 卡片选择，而是直接继续了聊天。请结合这个问题、选项以及 阿禾 &amp; 朋友 当前这条消息，自然理解 阿禾 &amp; 朋友 的意思。如果消息中已经包含了答案，就顺着 阿禾 &amp; 朋友 的表达继续聊，不必重复询问。\n</question_context>"
+      },
+      "unnamed": {
+        "role_names": {"ai_name": "  ", "user_name": null},
+        "annotation": "<question_context source=\"system\">\n这是 AI 此前向 用户 提出的一个问题。\n\n问题：周末想做什么？\n选项：看电影、逛街、打游戏、睡觉\n\n用户 没有通过 QUESTION 卡片选择，而是直接继续了聊天。请结合这个问题、选项以及 用户 当前这条消息，自然理解 用户 的意思。如果消息中已经包含了答案，就顺着 用户 的表达继续聊，不必重复询问。\n</question_context>"
+      }
+    }
+  },
+  "invalid_schema_cases": [
+    {
+      "definition": "send_request",
+      "id": "selection_requires_option",
+      "value": {
+        "content": "选面条",
+        "client_msg_id": "client-1",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected"
+        }
+      }
+    },
+    {
+      "definition": "send_request",
+      "id": "skip_disallows_option",
+      "value": {
+        "content": "今晚吃什么这个问题，我先跳过。",
+        "client_msg_id": "client-skip",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "skipped",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      }
+    },
+    {
+      "definition": "send_request",
+      "id": "client_cannot_assert_continue",
+      "value": {
+        "content": "自由文本",
+        "client_msg_id": "client-2",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "continued_without_selection"
+        }
+      }
+    },
+    {
+      "definition": "send_request",
+      "id": "generation_cancel_is_not_card_skip",
+      "value": {
+        "content": "停止",
+        "client_msg_id": "client-2",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "cancelled"
+        }
+      }
+    },
+    {
+      "definition": "send_request",
+      "id": "card_requires_idempotency_key",
+      "value": {
+        "content": "选面条",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "selected",
+          "option_ids": [
+            "00000000-0000-4000-8000-000000000003"
+          ]
+        }
+      }
+    },
+    {
+      "definition": "send_request",
+      "id": "card_disallows_composer_attachments",
+      "value": {
+        "content": "今晚吃什么这个问题，我先跳过。",
+        "client_msg_id": "client-skip",
+        "question_reply": {
+          "question_id": "00000000-0000-4000-8000-000000000001",
+          "action": "skipped"
+        },
+        "attachments": [
+          "/uploads/dinner.jpg"
+        ]
+      }
+    },
+    {
+      "definition": "question_reply",
+      "id": "invalid_question_id",
+      "value": {
+        "question_id": "definitely-not-uuid",
+        "action": "skipped"
+      }
+    },
+    {
+      "definition": "question_response",
+      "id": "continued_cannot_store_option",
+      "value": {
+        "assistant_message_id": "msg_q1",
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "action": "continued_without_selection",
+        "option_ids": [
+          "00000000-0000-4000-8000-000000000003"
+        ]
+      }
+    },
+    {
+      "definition": "public_message",
+      "id": "user_cannot_expose_question_block",
+      "value": {
+        "id": "msg_legacy_user",
+        "conv_id": "conv_question",
+        "role": "user",
+        "content": "普通聊天",
+        "created_at": 1710000000,
+        "attachments": [],
+        "thinking": null,
+        "drift": null,
+        "cache_region": "slide",
+        "is_carryover": 0,
+        "mcp_tool_calls": [],
+        "public_view_version": 1,
+        "question_blocks": [
+          {
+            "question_id": "00000000-0000-4000-8000-000000000001",
+            "type": "single",
+            "title": "今晚吃什么？",
+            "options": [
+              {
+                "option_id": "00000000-0000-4000-8000-000000000002",
+                "label": "米饭"
+              },
+              {
+                "option_id": "00000000-0000-4000-8000-000000000003",
+                "label": "面条"
+              }
+            ],
+            "range_utf16": {
+              "start": 0,
+              "end": 18
+            },
+            "state": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "definition": "question_block",
+      "id": "selected_requires_response_row",
+      "value": {
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "type": "single",
+        "title": "今晚吃什么？",
+        "options": [
+          {
+            "option_id": "00000000-0000-4000-8000-000000000002",
+            "label": "米饭"
+          },
+          {
+            "option_id": "00000000-0000-4000-8000-000000000003",
+            "label": "面条"
+          }
+        ],
+        "range_utf16": {
+          "start": 0,
+          "end": 18
+        },
+        "state": "selected",
+        "selected_option_ids": [
+          "00000000-0000-4000-8000-000000000003"
+        ]
+      }
+    },
+    {
+      "definition": "question_block",
+      "id": "pending_cannot_show_selection",
+      "value": {
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "type": "single",
+        "title": "今晚吃什么？",
+        "options": [
+          {
+            "option_id": "00000000-0000-4000-8000-000000000002",
+            "label": "米饭"
+          },
+          {
+            "option_id": "00000000-0000-4000-8000-000000000003",
+            "label": "面条"
+          }
+        ],
+        "range_utf16": {
+          "start": 0,
+          "end": 18
+        },
+        "state": "pending",
+        "selected_option_ids": [
+          "00000000-0000-4000-8000-000000000003"
+        ]
+      }
+    },
+    {
+      "definition": "assistant_definition",
+      "id": "fractional_range",
+      "value": {
+        "question_id": "00000000-0000-4000-8000-000000000001",
+        "type": "single",
+        "title": "今晚吃什么？",
+        "options": [
+          {
+            "option_id": "00000000-0000-4000-8000-000000000002",
+            "label": "米饭"
+          },
+          {
+            "option_id": "00000000-0000-4000-8000-000000000003",
+            "label": "面条"
+          }
+        ],
+        "range_utf16": {
+          "start": 0.5,
+          "end": 18
+        }
+      }
+    },
+    {
+      "definition": "question_reply",
+      "id": "empty_option_ids",
+      "value": {
+        "question_id": "00000000-0000-4000-8000-000000000020",
+        "action": "selected",
+        "option_ids": []
+      }
+    },
+    {
+      "definition": "question_reply",
+      "id": "duplicate_option_ids",
+      "value": {
+        "question_id": "00000000-0000-4000-8000-000000000020",
+        "action": "selected",
+        "option_ids": [
+          "00000000-0000-4000-8000-000000000021",
+          "00000000-0000-4000-8000-000000000021"
+        ]
+      }
+    }
+  ]
+}

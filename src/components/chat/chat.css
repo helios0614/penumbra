@@ -412,3 +412,18 @@ button.capability-header:hover, .capability-technical-toggle:hover {
   .chat-generation-dots i { animation: none; opacity: .6; }
   .chat-composer, .chat-composer-input, .chat-composer-menu { animation: none !important; transition: none !important; }
 }
+
+.chat-question-card {
+  --question-accent: var(--color-ai, var(--color-theme));
+  background: color-mix(in srgb, var(--question-accent) 10%, var(--glass-bg));
+  border-color: color-mix(in srgb, var(--question-accent) 20%, var(--chat-ai-border));
+  box-shadow: var(--glass-inset-shadow);
+  color: var(--chat-ai-text, var(--color-foreground));
+}
+
+.chat-question-option {
+  background: color-mix(in srgb, var(--question-accent) 5%, transparent);
+}
+.chat-question-option-selected {
+  background: color-mix(in srgb, var(--question-accent) 17%, transparent);
+}

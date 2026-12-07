@@ -1,3 +1,5 @@
+import { invalidatedQuestionAnchors, readQuestionAnchor, type QuestionRefresh } from "@/application/realtime-reconciliation/question-reconciliation";
+import { removeMessageFromHistory } from "@/application/realtime-reconciliation/realtime-reconciliation-state";
 import {
   ChatWorkspaceContractError,
   createChatWorkspaceSnapshot,
@@ -38,6 +40,7 @@ import {
 import { loadChatSetupForConversation } from "@/application/chat-setup";
 import type { MainSelection } from "@/domain/runtime";
 import { ApiError, type ApiRequestOptions } from "@/lib/api";
+import { traceChatPage } from "@/lib/chat-timeline";
 
 export type ChatWorkspaceSafeUiErrorCode =
   | "authentication"
@@ -359,9 +362,9 @@ export function createChatWorkspaceController(
     operation: (
       history: MessageHistoryState,
       signal: AbortSignal,
-    ) => Promise<MessageHistoryState>,
-    removedMessageId?: string,
+    ) => Promise<{ history: MessageHistoryState; removedMessageId?: string }>,
     resetWindow = false,
+    questionRefresh?: QuestionRefresh,
   ) => {
     if (
       disposed ||
@@ -388,27 +391,33 @@ export function createChatWorkspaceController(
     historyController?.abort();
     const controller = new AbortController();
     historyController = controller;
+    const current = () => !disposed && !controller.signal.aborted && sequence === historySequence &&
+      state.status === "ready" && state.pendingConversationId === null && state.workspace.selectedConversationId === conversationId;
+    const release = () => {
+      if (historyController === controller) historyController = null;
+    };
+    const rememberDeletion = (id: string) => {
+      if (navigationController) navigationDeletedIds.add(id);
+      if (olderController) olderDeletedIds.add(id);
+    };
+    let supplementalRead: Promise<void[]> | undefined;
 
     try {
-      const history = await operation(currentHistory, controller.signal);
-      if (
-        disposed ||
-        controller.signal.aborted ||
-        sequence !== historySequence ||
-        state.status !== "ready" ||
-        state.workspace.selectedConversationId !== conversationId
-      ) {
+      const { history, removedMessageId } = await operation(currentHistory, controller.signal);
+      if (!current() || state.status !== "ready") {
         throw new ChatWorkspaceContractError(
           "History reconciliation became stale",
         );
       }
 
       const latestWorkspace = state.workspace;
+      const appliedGeneration = windowGeneration;
       const retainedHistory = resetWindow && generation === windowGeneration ? history : latestWorkspace.history?.window && history.window
         ? reconcileHistoryWindow(latestWorkspace.history, history, generation === windowGeneration)
         : retainEarlierHistory(latestWorkspace.history, history);
-      const filtered = removedMessageId === undefined ? retainedHistory.messages : retainedHistory.messages.filter(({ id }) => id !== removedMessageId);
-      const nextHistory = { ...retainedHistory, messages: filtered, oldestCursor: filtered[0]?.createdAt ?? null };
+      if (removedMessageId !== undefined) rememberDeletion(removedMessageId);
+      const nextHistory = removedMessageId === undefined ? retainedHistory
+        : removeMessageFromHistory(retainedHistory, conversationId, removedMessageId);
       const nextWorkspace = createChatWorkspaceSnapshot({
         setup: latestWorkspace.setup,
         conversations: latestWorkspace.conversations,
@@ -426,11 +435,35 @@ export function createChatWorkspaceController(
         olderHistoryPending: state.olderHistoryPending,
         olderHistoryError: state.olderHistoryError,
       });
+
+      // The main read has committed. Old cards can resolve independently under
+      // the same cancellation scope, without holding up the history caller.
+      const anchors = current() ? invalidatedQuestionAnchors(currentHistory, nextHistory, questionRefresh) : [];
+      if (anchors.length) supplementalRead = Promise.all(anchors.map(async anchor => {
+        let canonical;
+        try {
+          canonical = await readQuestionAnchor(anchor, !!nextHistory.window, { signal: controller.signal });
+        } catch (error) {
+          if (current() && !isAbortError(error)) {
+            traceChatPage("history.question.readFailed", {
+              phase: toSafeUiError(error).code, event: error instanceof ApiError ? String(error.status) : undefined, source: "history",
+            });
+          }
+          return;
+        }
+        if (!current() || appliedGeneration !== windowGeneration || state.status !== "ready") return;
+        const latest = state.workspace.history;
+        // Navigation and pagination can replace an anchor even with the same ID.
+        if (!latest?.messages.includes(anchor)) return;
+        if (canonical === null) rememberDeletion(anchor.id);
+        const refreshed = canonical === null ? removeMessageFromHistory(latest, conversationId, anchor.id)
+          : { ...latest, messages: latest.messages.map(message => message === anchor ? canonical : message) };
+        publish({ ...state, workspace: { ...state.workspace, history: refreshed } });
+      }));
       return history;
     } finally {
-      if (sequence === historySequence && historyController === controller) {
-        historyController = null;
-      }
+      if (supplementalRead) void supplementalRead.finally(release);
+      else release();
     }
   };
 
@@ -440,9 +473,11 @@ export function createChatWorkspaceController(
   ) => {
     const history = await updateSelectedHistory(
       conversationId,
-      (currentHistory, signal) => historyReloader(currentHistory, {
+      async (currentHistory, signal) => ({ history: await historyReloader(currentHistory, {
         request: { signal },
-      }),
+      }) }),
+      false,
+      "pending",
     );
     if (state.status === "ready" && state.workspace.selectedConversationId === conversationId) publish({ ...state, searchRevision: (state.searchRevision ?? 0) + 1 });
     const regenerateTarget = regenerateTargetMessageId === undefined
@@ -475,13 +510,15 @@ export function createChatWorkspaceController(
     if (olderController && event.type === "message-deleted" && event.conversationId === conversationId) olderDeletedIds.add(event.messageId);
     await updateSelectedHistory(
       conversationId,
-      async (history, signal) => (await realtimeEventReconciler(
-        history,
-        event,
-        { history: { request: { signal } } },
-      )).state,
-      event.type === "message-deleted" && event.conversationId === conversationId ? event.messageId : undefined,
+      async (history, signal) => {
+        const result = await realtimeEventReconciler(history, event, { history: { request: { signal } } });
+        const removedMessageId =
+          (event.type === "message-deleted" || event.type === "message-updated" && result.applied === "removed-message") &&
+          event.conversationId === conversationId ? event.messageId : undefined;
+        return { history: result.state, removedMessageId };
+      },
       event.type === "file-synced" && event.conversationId === conversationId,
+      event,
     );
     if (state.status === "ready" && state.workspace.selectedConversationId === conversationId &&
         (event.type === "message-updated" || event.type === "message-deleted" || event.type === "file-synced" || event.type === "capability-invalidated")) {
@@ -495,12 +532,12 @@ export function createChatWorkspaceController(
     const reset = state.status === "ready" && state.workspace.history?.window?.reachesLatest === false;
     await updateSelectedHistory(
       conversationId,
-      async (history, signal) => (await reconnectReconciler(
+      async (history, signal) => ({ history: (await reconnectReconciler(
         history,
         { history: { request: { signal } } },
-      )).state,
-      undefined,
+      )).state }),
       reset,
+      "all",
     );
     if (state.status === "ready" && state.workspace.selectedConversationId === conversationId) publish({ ...state, searchRevision: (state.searchRevision ?? 0) + 1 });
   };

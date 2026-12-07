@@ -1,9 +1,6 @@
-import { unified } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
 import type { Root, Nodes } from "mdast";
 
-const parser = unified().use(remarkParse).use(remarkGfm);
+import { parseChatMarkdown } from "@/lib/chat-markdown";
 const protectedBlocks = new Set(["code", "list", "blockquote", "table"]);
 
 /** Visibility only; never remove characters from retained source or code. */
@@ -12,7 +9,7 @@ export function hasVisibleText(content: string): boolean {
 }
 
 export function parseBubbleMarkdown(content: string): Root {
-  return parser.parse(content);
+  return parseChatMarkdown(content);
 }
 
 /** Top-level containers already include their nested lists, quotes and code. */

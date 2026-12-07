@@ -1,3 +1,5 @@
+import type { QuestionReply } from "@/domain/message/question-types";
+import { questionReplyPreview } from "@/domain/message/question-mappers";
 import { ArrowLeft, LoaderCircle, Menu, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -72,6 +74,8 @@ import { createChatMessageProjector } from "@/components/chat-workspace/presenta
 const CHAT_HEADER_ACTION_CLASS =
   "shrink-0 text-muted-foreground";
 
+type QuestionSubmission = { readonly messageId: string; readonly reply: QuestionReply };
+
 export function ChatView({ onBack }: { readonly onBack?: () => void }) {
   const recoveryConversation = useRef(pendingChatConversationId());
   const toast = useToast("chat-conversations");
@@ -108,10 +112,10 @@ export function ChatView({ onBack }: { readonly onBack?: () => void }) {
     workspace.selectConversation(conversationId);
   };
 
-  const sendMessage = async (content: string, attachments: readonly string[] = [], expectedOwner?: string): Promise<boolean> => {
+  const sendMessage = async (content: string, attachments: readonly string[] = [], expectedOwner?: string, question?: QuestionSubmission): Promise<boolean> => {
     if (editSaving.current) return false;
     let current = workspace.getState();
-    if (current.status === "ready" && current.workspace.history?.window && !current.workspace.history.window.reachesLatest && current.workspace.selectedConversationId) {
+    if (!question && current.status === "ready" && current.workspace.history?.window && !current.workspace.history.window.reachesLatest && current.workspace.selectedConversationId) {
       try { await workspace.navigateHistory(current.workspace.selectedConversationId); } catch { return false; }
       current = workspace.getState();
     }
@@ -124,8 +128,30 @@ export function ChatView({ onBack }: { readonly onBack?: () => void }) {
     ) {
       return Promise.resolve(false);
     }
+    const conversationId = current.workspace.selectedConversation.id;
+    if (question) {
+      const card = current.workspace.history?.messages.find(message => message.id === question.messageId)?.question;
+      if (card?.state !== "pending" || card.questionId !== question.reply.questionId) return false;
+      const execution = send.getState(conversationId);
+      const awaiting = (["finalization-uncertain", "finalizing", "streaming", "sending-user"].includes(execution.kind) &&
+        "optimisticUser" in execution && execution.optimisticUser?.questionReply?.questionId === card.questionId) ||
+        execution.recoveries?.some(recovery => recovery.kind === "finalization-uncertain" &&
+          recovery.optimisticUser.questionReply?.questionId === card.questionId && !recovery.historyHandoff?.userApplied);
+      if (awaiting) return false;
+      const accepted = await send.send({ conversationId, content: questionReplyPreview(card, question.reply), questionReply: question.reply });
+      const result = send.getState(conversationId);
+      if (!accepted && result.kind === "error" && result.rejectedSubmission?.questionReply === question.reply &&
+          (result.error.code === "question-already-resolved" || result.error.code === "question-unavailable")) {
+        try {
+          await workspace.reconcileSelectedConversationRealtimeEvent({
+            type: "message-updated", conversationId, messageId: question.messageId,
+          });
+        } catch { /* The existing history recovery action remains available. */ }
+      }
+      return accepted;
+    }
     return send.send({
-      conversationId: current.workspace.selectedConversation.id,
+      conversationId,
       content,
       ...(attachments.length ? { generation: { attachments } } : {}),
     });
@@ -251,7 +277,7 @@ export interface ChatWorkspaceViewProps {
   readonly draftSession?: ChatDraftSession;
   readonly isConversationExecuting?: (id: string) => boolean;
   readonly getSendState?: (conversationId?: string) => ChatSendState;
-  readonly onSend?: (content: string, attachments?: readonly string[], expectedOwner?: string) => Promise<boolean>;
+  readonly onSend?: (content: string, attachments?: readonly string[], expectedOwner?: string, question?: QuestionSubmission) => Promise<boolean>;
   readonly onRegenerate?: (messageId: string) => Promise<boolean>;
   readonly onEditMessage?: (message: Message, content: string) => Promise<void>;
   readonly onDeleteMessage?: (message: Message) => Promise<void>;
@@ -661,6 +687,12 @@ export function ChatWorkspaceView({
               onLatest={()=>void latest()}
               timelineKey={workspace.selectedConversation.id}
               messages={messages}
+              questionDisabled={!sender.enabled || modelSelectionPending || !!chatSettings?.state.saving}
+              onQuestionReply={onSend && draftOwner
+                ? (messageId, reply) => ownerRef.current === draftOwner
+                  ? onSend("", [], draftOwner, { messageId, reply })
+                  : Promise.resolve(false)
+                : undefined}
               onEdit={onEditMessage ? messageId => {
                 const message = workspace.history?.messages.find(item => item.id === messageId);
                 if (message && !messageEditWorkspaceReason(state, getSendState?.(draftOwner ?? undefined) ?? sendState, messageId) && !messageEditContentReason(message)) setEditingMessage(message);

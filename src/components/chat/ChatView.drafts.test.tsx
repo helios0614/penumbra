@@ -12,6 +12,8 @@ import type { ChatSendState } from "@/application/chat-send";
 import { uploadMedia } from "@/domain/media/media-client";
 import { executionReader } from "@/test-fixtures/chat-execution";
 import { encodeChatExecutionId } from "@/application/chat-execution";
+import { mapMessage } from "@/domain/message";
+import { optionIds, questionId, questionMessageWire } from "@/test-fixtures/question-wire";
 
 vi.mock("react", async original => {
   const actual = await original<typeof React>();
@@ -35,7 +37,7 @@ function pending(): Extract<ChatSendState, { kind: "sending-user" }> {
     overlayId: "optimistic:1", clientMessageId: "client:1", content: "原提交", createdAt: 1, attachments: ["/uploads/1700000000001.png"],
   } };
 }
-function setup(onSend: (content: string, attachments?: readonly string[], owner?: string) => Promise<boolean>, onCancelExecution = vi.fn()) {
+function setup(onSend: NonNullable<React.ComponentProps<typeof ChatWorkspaceView>["onSend"]>, onCancelExecution = vi.fn()) {
   let n = 0, state = ready(), sendState: ChatSendState = { kind: "idle" };
   vi.mocked(uploadMedia).mockReset().mockImplementation(async uploaded => ({ url: `/uploads/${1700000000000 + ++n}.png`, name: uploaded.name, type: "image/png" }));
   vi.spyOn(URL, "createObjectURL").mockImplementation(blob => `blob:${(blob as File).name}`);
@@ -54,6 +56,30 @@ function setup(onSend: (content: string, attachments?: readonly string[], owner?
 }
 
 describe("Main Chat submission snapshots and next drafts", () => {
+  it("sends from the card without detaching a Composer draft or its attachment", async () => {
+    const send = vi.fn(async () => true);
+    const s = setup(send);
+    const state = ready();
+    const question = mapMessage({ ...questionMessageWire(), conv_id: "A" });
+    s.setState({ ...state, workspace: { ...state.workspace, history: { ...state.workspace.history!, messages: [question] } } });
+    s.sender().onDraftChange!({ value: "稍后发送的草稿", recoveryDrafts: [] });
+    s.sender().onFiles!([file()]);
+    await Promise.resolve();
+    const reply = { questionId, action: "selected", optionIds } as const;
+    const card = find(s.shell().children, BubbleList).props;
+    expect(card.questionDisabled).toBe(false);
+    expect(await card.onQuestionReply!(question.id, reply)).toBe(true);
+    expect(send).toHaveBeenCalledExactlyOnceWith("", [], "A", { messageId: question.id, reply });
+    expect(s.media().items.map(item => item.file.name)).toEqual(["first.png"]);
+    expect(s.recovery().items).toEqual([]);
+    s.select("B");
+    expect(await card.onQuestionReply!(question.id, reply)).toBe(false);
+    expect(send).toHaveBeenCalledOnce();
+    s.select("A");
+    expect(s.sender().initialDraft?.value).toBe("稍后发送的草稿");
+    s.dispose();
+  });
+
   it("keeps text and attachment editing through generation/Stop, including upload; terminal settles only the original submission", async () => {
     const cancel = vi.fn(), s = setup(async () => true, cancel);
     const fact = await executionReader({ phase: "generating", terminal: false, outcome: null, ownerAvailable: true, cancelable: true })("A", encodeChatExecutionId("send", "client:1"));

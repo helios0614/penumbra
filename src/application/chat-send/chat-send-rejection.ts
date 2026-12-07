@@ -11,6 +11,10 @@ export function isDefiniteChatRejection(error: unknown, kind: "send" | "regenera
   if (error.status === 404 && detail === "Conversation not found") return true;
   if (!detail || typeof detail !== "object" || Array.isArray(detail)) return false;
   const code = (detail as Record<string, unknown>).code;
+  if (kind === "send" && (
+    (error.status === 409 && (code === "question_already_resolved" || code === "question_unavailable")) ||
+    (error.status === 422 && code === "invalid_question_reply")
+  )) return true;
   // This canonical response is emitted only before a provider task starts.
   // Bare/proxy 500s still cannot prove that a generation was rejected.
   if (kind === "regenerate" && error.status === 500 && code === "regenerate_preflight_failed") return true;

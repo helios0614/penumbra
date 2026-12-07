@@ -1,3 +1,4 @@
+import type { QuestionReplyHandler } from "./QuestionCard";
 import { format, isToday, isYesterday } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
@@ -77,6 +78,8 @@ function groupByDate(messages: readonly ChatMessageViewModel[]): DateGroup[] {
 }
 
 interface BubbleListProps {
+  readonly onQuestionReply?: QuestionReplyHandler;
+  readonly questionDisabled?: boolean;
   readonly showActions?: boolean;
   readonly readingRef?: MutableRefObject<ChatReadingHandle | null>;
   readonly jump?: ChatJump | null;
@@ -113,6 +116,8 @@ interface BubbleListProps {
 }
 
 interface MessageRowProps {
+  readonly onQuestionReply?: QuestionReplyHandler;
+  readonly questionDisabled?: boolean;
   readonly showActions: boolean;
   readonly message: ChatMessageViewModel;
   readonly userName?: string;
@@ -132,14 +137,14 @@ interface MessageRowProps {
 
 // Per-row handlers and search values stay stable when another message streams.
 const MessageRow = memo(function MessageRow({ message, userName, query, active, result,
-  showActions, onRegenerate, regenerateDisabled, regenerateUnavailableReason, onInsert, onEdit, onDelete, onExtract, editUnavailableReason, deleteUnavailableReason }: MessageRowProps) {
+  showActions, onQuestionReply, questionDisabled, onRegenerate, regenerateDisabled, regenerateUnavailableReason, onInsert, onEdit, onDelete, onExtract, editUnavailableReason, deleteUnavailableReason }: MessageRowProps) {
   const regenerate = useCallback(() => onRegenerate?.(message.id), [onRegenerate, message.id]);
   const extract = useCallback(() => onExtract?.(message.id), [onExtract, message.id]);
   const remove = useCallback(() => onDelete?.(message.id), [onDelete, message.id]);
   const edit = useCallback(() => onEdit?.(message.id), [onEdit, message.id]);
   const search = useMemo(() => ({ query, active, segments: result?.snippets.map(s => s.segmentKey) }), [query, active, result]);
   return <SearchHighlightContext value={search}>
-    <Bubble message={message} userName={userName} showActions={showActions} onRegenerate={onRegenerate ? regenerate : undefined}
+    <Bubble onQuestionReply={onQuestionReply} questionDisabled={questionDisabled} message={message} userName={userName} showActions={showActions} onRegenerate={onRegenerate ? regenerate : undefined}
       regenerateDisabled={regenerateDisabled} regenerateUnavailableReason={regenerateUnavailableReason}
       deleteUnavailableReason={deleteUnavailableReason}
       onExtract={onExtract ? extract : undefined} onDelete={onDelete ? remove : undefined} onInsert={onInsert} onEdit={onEdit ? edit : undefined} editUnavailableReason={editUnavailableReason} />
@@ -151,6 +156,8 @@ const MessageRow = memo(function MessageRow({ message, userName, query, active, 
 
 function BubbleListInner({
   showActions = true,
+  onQuestionReply,
+  questionDisabled,
   readingRef, jump, readingMode=false, query="", activeResult, activeMessageId, onUserRead,
   onLoadNewer, hasNewer=false, newerPending=false, newerError, onLatest,
   audioControllerFactory,
@@ -175,9 +182,10 @@ function BubbleListInner({
   olderError,
 }: BubbleListProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const actions = useRef({ onEdit, onInsert, onRegenerate, onDelete, onExtract });
-  useLayoutEffect(() => { actions.current = { onEdit, onInsert, onRegenerate, onDelete, onExtract }; }, [onEdit, onInsert, onRegenerate, onDelete, onExtract]);
+  const actions = useRef({ onEdit, onInsert, onRegenerate, onDelete, onExtract, onQuestionReply });
+  useLayoutEffect(() => { actions.current = { onEdit, onInsert, onRegenerate, onDelete, onExtract, onQuestionReply }; }, [onEdit, onInsert, onRegenerate, onDelete, onExtract, onQuestionReply]);
   const rowActions = useMemo(() => ({
+    answer: (id: string, reply: Parameters<QuestionReplyHandler>[1]) => actions.current.onQuestionReply?.(id, reply) ?? Promise.resolve(false),
     extract: (id: string) => actions.current.onExtract?.(id),
     delete: (id: string) => actions.current.onDelete?.(id),
     edit: (id: string) => actions.current.onEdit?.(id),
@@ -296,6 +304,8 @@ function BubbleListInner({
                     <MessageRow
                       showActions={showActions}
                       message={message}
+                      onQuestionReply={onQuestionReply ? rowActions.answer : undefined}
+                      questionDisabled={message.kind === "assistant" && message.questionPresentation ? questionDisabled : undefined}
                       userName={userName}
                       query={query}
                       active={message.id === activeMessageId && !!query}
