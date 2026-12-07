@@ -76,6 +76,7 @@ export async function openRegenerateExecution(
   const debug = debugExecution(conversationId, "regenerate", undefined, messageId);
   try {
     const headers = new Headers(options?.headers);
+    headers.set("X-Aion-Question-Version", "1");
     Object.entries(debug.headers).forEach(([key, value]) => headers.set(key, value));
     const response = await openApiStream(path, {
       timeoutMs: 0,

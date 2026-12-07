@@ -774,6 +774,7 @@ export function createChatSendController(
         accumulator: createStreamingAssistantAccumulator(
           executionId,
           input.targetCreatedAt,
+          true,
         ),
         executionError: null,
         terminalFailure: false,

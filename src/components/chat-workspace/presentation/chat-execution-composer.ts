@@ -1,5 +1,5 @@
 import { projectStreamQuestion } from "@/domain/message/question-preview";
-import type { ChatExecutionRecovery, ChatSendState } from "@/application/chat-send";
+import type { ChatExecutionRecovery, ChatSendState, StreamingAssistantMessage } from "@/application/chat-send";
 import type { Message } from "@/domain/message";
 import { mapMediaAttachments } from "@/domain/media/media-mappers";
 
@@ -38,7 +38,7 @@ export function composeVisibleChatMessages(
   for (const { execution: result, createdAt } of execution.stoppedExecutions ?? []) {
     if (result.conversationId !== conversationId || !result.partialText.trim() || renderedStops.has(result.executionId)) continue;
     renderedStops.add(result.executionId);
-    const row: ChatMessageViewModel = { kind: "assistant", id: `${result.executionId}:stopped`, content: result.kind === "send" ? projectStreamQuestion(result.partialText, "stopped").content : result.partialText,
+    const row: ChatMessageViewModel = { kind: "assistant", id: `${result.executionId}:stopped`, content: projectStreamQuestion(result.partialText, "stopped").content,
       createdAt, thinking: null, simpleThink: null, attachments: [], executionStatus: "stopped" };
     const anchor = result.kind === "send" ? result.userMessageId : result.targetMessageId;
     let index = visible.findIndex(message => message.id === anchor);
@@ -72,7 +72,7 @@ function composeExecutionMessages(
       ? { ...message, error: execution.error.message } : message);
     const partial = execution.regeneratePartial;
     if (partial && (partial.content || partial.thinking || partial.simpleThink)) result.push({
-      kind: "assistant", id: partial.overlayId, content: partial.content, createdAt: partial.createdAt,
+      kind: "assistant", id: partial.overlayId, ...presentStreamQuestion(partial, "settled"), createdAt: partial.createdAt,
       thinking: partial.thinking, simpleThink: partial.simpleThink, attachments: [], executionStatus: "unconfirmed",
     });
     return result;
@@ -113,7 +113,7 @@ function composeExecutionMessages(
       // a separate, explicitly temporary row until receipt + HTTP can agree.
       if (hasAssistantPresentation(execution.assistant)) visible.push({
         kind: "assistant", id: execution.assistant.overlayId,
-        content: execution.assistant.content, createdAt: execution.assistant.createdAt,
+        ...presentStreamQuestion(execution.assistant, "settled"), createdAt: execution.assistant.createdAt,
         thinking: execution.assistant.thinking, simpleThink: execution.assistant.simpleThink,
         error: execution.assistant.error, attachments: [], executionStatus: execution.checking ? "finalizing" : "unconfirmed",
       });
@@ -132,10 +132,12 @@ function composeExecutionMessages(
   }
   const regenerate = regenerateOverlay(execution, conversationId);
   if (regenerate !== null) {
+    const endedWithError = regenerate.status === "unconfirmed" || !!regenerate.assistant.error ||
+      execution.serverExecution?.outcome === "failed";
     visible.push({
       kind: "assistant",
       id: regenerate.assistant.overlayId,
-      content: regenerate.assistant.content,
+      ...presentStreamQuestion(regenerate.assistant, endedWithError ? "settled" : "live"),
       createdAt: regenerate.assistant.createdAt,
       thinking: regenerate.assistant.thinking,
       simpleThink: regenerate.assistant.simpleThink,
@@ -160,17 +162,10 @@ function composeExecutionMessages(
   if (!persistedAssistant && overlay.assistant !== null && (overlay.status !== "unconfirmed" || hasAssistantPresentation(overlay.assistant))) {
     const endedWithError = overlay.status === "unconfirmed" || !!overlay.assistant.error ||
       execution.serverExecution?.outcome === "failed";
-    const projected = projectStreamQuestion(overlay.assistant.content, endedWithError ? "settled" : "live", overlay.assistant.questionPreview ?? null);
-    const card = projected.preview;
     visible.push({
       kind: "assistant",
       id: overlay.assistant.overlayId,
-      content: projected.content,
-      ...(card ? { questionPresentation: {
-        preview: card,
-        before: projected.content.slice(0, card.range.start),
-        after: projected.content.slice(card.range.end),
-      } } : {}),
+      ...presentStreamQuestion(overlay.assistant, endedWithError ? "settled" : "live"),
       createdAt: overlay.assistant.createdAt,
       thinking: overlay.assistant.thinking,
       simpleThink: overlay.assistant.simpleThink,
@@ -182,6 +177,18 @@ function composeExecutionMessages(
   }
 
   return visible;
+}
+
+function presentStreamQuestion(assistant: StreamingAssistantMessage, phase: "live" | "settled") {
+  const { content, preview } = projectStreamQuestion(assistant.content, phase, assistant.questionPreview);
+  return {
+    content,
+    ...(preview ? { questionPresentation: {
+      preview,
+      before: content.slice(0, preview.range.start),
+      after: content.slice(preview.range.end),
+    } } : {}),
+  };
 }
 
 function executionOverlay(

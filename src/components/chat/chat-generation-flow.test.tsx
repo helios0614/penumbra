@@ -6,6 +6,7 @@ import { openRegenerateExecution } from "@/application/chat-execution";
 import { composeVisibleChatMessages } from "@/components/chat-workspace/presentation";
 import { mapMessage } from "@/domain/message";
 import { messageWire } from "@/test-fixtures/main-chat-wire";
+import { questionAfter, questionBefore, questionMessageWire } from "@/test-fixtures/question-wire";
 import { Bubble } from "./Bubble";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -35,6 +36,42 @@ async function waitFor(predicate: () => boolean) {
 }
 
 describe("Main wire → controller → UI generation states", () => {
+  it("previews a regenerate question and applies its new identity from history even with identical text", async () => {
+    const wire = wireStream();
+    const oldWire = questionMessageWire();
+    const original = mapMessage(oldWire);
+    const questionId = "11111111-1111-4111-8111-111111111111";
+    const committed = mapMessage({
+      ...oldWire, question_blocks: [{ ...oldWire.question_blocks[0], question_id: questionId }],
+    });
+    let history = [original];
+    const controller = createChatSendController({
+      createUuid: () => "question-regenerate",
+      readExecution: executionReader({ assistantMessageId: original.id }),
+      reconcileHistory: async () => {
+        history = [committed];
+        return { persistedMessageIds: [committed.id], regenerateTarget: createRegeneratePersistenceProjection(committed) };
+      },
+    });
+    const visible = () => composeVisibleChatMessages(history, controller.getState(), "conv_a");
+    await controller.regenerate({ conversationId: "conv_a", targetMessageId: original.id, targetCreatedAt: original.createdAt });
+    wire.emit({ type: "start", id: original.id });
+    wire.emit({ type: "chunk", content: questionBefore + "[QUE" });
+    await waitFor(() => visible()[0]?.content.includes("前文列表"));
+    expect(visible()[0].content).not.toContain("[QUE");
+    wire.emit({ type: "chunk", content: "STION:multiple|吃什么？|面条|寿司🍣]" + questionAfter });
+    await vi.waitFor(() => expect(visible()).toMatchObject([{
+      questionPresentation: { preview: { title: "吃什么？" } }, executionStatus: "streaming",
+    }]));
+    expect(visible()[0]).not.toHaveProperty("questionPresentation.question");
+    wire.emit({ id: original.id, content: committed.content, thinking: null, drift: null }, "persisted");
+    wire.close();
+    await waitFor(() => controller.getState().kind === "idle");
+    expect(visible()).toMatchObject([{ id: original.id, questionPresentation: { question: { questionId, state: "pending" } } }]);
+    expect(wire.fetch).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
+
   it.each(["completed", "failed"] as const)("does not restore cached target after commit and SSE loss while %s history is pending", async outcome => {
     const wire = wireStream();
     const original = Object.freeze(mapMessage(messageWire({ content: "old target", thinking: null, drift: null })));

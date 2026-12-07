@@ -159,7 +159,7 @@ describe("Chat execution request contracts", () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBeUndefined();
     const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
-    expect(headers.has("x-aion-question-version")).toBe(false);
+    expect(headers.get("x-aion-question-version")).toBe("1");
   });
 
   it("omits an empty regenerate query and rejects non-finite or wrongly typed values", async () => {
