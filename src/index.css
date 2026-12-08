@@ -505,6 +505,12 @@
   animation: desktop-surface-enter 0.22s ease-out both;
 }
 
+.desktop-home-grid [data-widget-id="clock"],
+.desktop-home-grid .desktop-shortcut-tile {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 [data-testid="desktop-app-view"] {
   animation: desktop-surface-enter 0.22s ease-out;
 }
