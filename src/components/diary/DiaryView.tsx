@@ -26,7 +26,7 @@ export function DiaryView({ onBack }: { readonly onBack?: () => void }) {
   const refreshLabel = state.reader ? "刷新正文" : "刷新日历";
   useFeedbackToast(state.notice, state.notice ? { type: "success", text: state.notice.text, description: state.notice.description } : null, `${state.month}:${state.reader?.entryId ?? "calendar"}`);
   return <TooltipProvider>
-    <main hidden={Boolean(chat.entryId)} style={chat.entryId ? { display: "none" } : undefined} className="mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="diary-page-title">
+    <main hidden={Boolean(chat.entryId)} style={chat.entryId ? { display: "none" } : undefined} className="mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="diary-page-title">
       <PageHeader eyebrow="DIARY" title="日记" titleId="diary-page-title" description="在时间的缝隙里，翻阅被留下来的日常。" actions={<>
         <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label={refreshLabel} disabled={!controller || loading || Boolean(state.editor)} onClick={() => { void controller?.refresh(); if (!state.reader) void controller?.loadAutoFeed(); }} />}><RefreshCw className={loading ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden="true" /></TooltipTrigger><TooltipContent>{refreshLabel}</TooltipContent></Tooltip>
         {onBack && <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" disabled={Boolean(state.editor?.busy)} onClick={() => editing.exit(onBack)} />}><X aria-hidden="true" /></TooltipTrigger><TooltipContent>返回桌面</TooltipContent></Tooltip>}

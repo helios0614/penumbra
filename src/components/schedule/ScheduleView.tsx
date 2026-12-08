@@ -58,7 +58,7 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
   }, [cancel, busy, state.issue, state.items]);
   useFeedbackToast(state.feedback, state.feedback && !state.feedback.error ? { type: "success", text: state.feedback.text } : null, `${kind}:${view}`);
   const rows = (items: readonly Schedule[]) => <ScheduleRows items={items} kind={kind} busy={state.pending} blocked={Boolean(state.issue)} onCancel={(item, trigger) => { cancelTrigger.current = trigger; controller?.changeScope(); setCancel(item); }} onToggle={(item) => void controller?.act(item.id, item.status === "done" ? "restore" : "done")} />;
-  return <TooltipProvider><main className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby={`${kind}-page-title`}>
+  return <TooltipProvider><main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby={`${kind}-page-title`}>
     <PageHeader eyebrow={meta.eyebrow} title={onClockKindChange && (kind === "alarm" || kind === "monitor")
       ? <ScheduleKindMenu kind={kind} disabled={busy || Boolean(state.issue)} triggerRef={clockKindRef} onChange={(value) => { controller?.changeScope(); onClockKindChange(value); }} />
       : meta.title} titleId={`${kind}-page-title`} description={meta.description(aiName)} actions={<>

@@ -115,7 +115,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack, writes }
 
   return (
     <main
-      className="habit-scope mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
+      className="habit-scope mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
       style={habit ? habitColorStyle(habit.color) : undefined}
       aria-labelledby="habit-detail-title"
     >

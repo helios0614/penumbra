@@ -26,4 +26,10 @@ describe("Settings page structure", () => {
     expect(html).not.toContain('aria-label="返回桌面"');
     expect(html).toContain("返回旧版AI");
   });
+  it("aligns the desktop shell container width with DesktopAppView (max-w-5xl)", () => {
+    const html = renderToStaticMarkup(<SettingsView onBack={vi.fn()} />);
+    const root = html.match(/<div[^>]*aria-labelledby="settings-page-title"[^>]*>/)?.[0];
+    expect(root).toContain("max-w-5xl");
+    expect(root).not.toContain("max-w-6xl");
+  });
 });

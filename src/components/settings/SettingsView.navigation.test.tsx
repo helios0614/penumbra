@@ -105,6 +105,79 @@ describe("Settings version switch", () => {
     reopened.dispose();
   });
 
+  it("defaults to selecting the first category on desktop viewports without breaking mobile drill-down", () => {
+    vi.stubGlobal("requestAnimationFrame", (callback: () => void) => { callback(); return 1; });
+    const host = new EventTarget();
+    const entries: { penumbraSettingsPath: string[]; penumbraSettingsDepth: number }[] = [{ penumbraSettingsPath: [], penumbraSettingsDepth: 0 }];
+    let index = 0;
+    const history = {
+      get state() { return entries[index]; },
+      pushState(state: (typeof entries)[number]) { entries.splice(index + 1); entries.push(state); index++; },
+      back() { index--; host.dispatchEvent(new Event("popstate")); },
+    };
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    const media = {
+      matches: true,
+      media: "(min-width: 768px)",
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => { listeners.add(listener); },
+      removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => { listeners.delete(listener); },
+    };
+    vi.stubGlobal("window", Object.assign(host, {
+      history,
+      location: { pathname: "/app/settings", href: "https://test.invalid/app/settings" },
+      matchMedia: vi.fn(() => media),
+    }));
+    const activeIds: string[] = [];
+    let webContext!: import("./SettingsShell").SettingsPageContext;
+    const pages: SettingsPage[] = [
+      { id: "appearance", title: "外观", description: "主题、头像与桌面壁纸", icon: () => null, render: value => { if (value.active) activeIds.push("appearance"); return null; } },
+      { id: "web", title: "Web 服务", description: "联网访问", icon: () => null, render: value => { if (value.active) { activeIds.push("web"); webContext = value; } return null; } },
+      { id: "features", title: "模型与任务分配", description: "模型分配", icon: () => null, render: value => { if (value.active) activeIds.push("features"); return null; } },
+    ];
+    const hooks = hookSession(() => SettingsShell({ pages }));
+    try {
+      const initial = hooks.render();
+      hooks.commit();
+      expect(find(initial, "h2").props.children).toBe("外观");
+      expect(find(initial, "button", props => props["aria-current"] === "page")).toBeDefined();
+      expect(activeIds).toEqual(["appearance"]);
+      expect(() => find(initial, "button", props => props["aria-label"] === "返回设置分类")).toThrow();
+
+      // Clicking the already-default first category does not push a redundant history entry.
+      find(initial, "button", props => props["aria-current"] === "page").props.onClick!({} as never);
+      expect(entries.map(entry => entry.penumbraSettingsPath)).toEqual([[]]);
+
+      // Clicking another category selects it, hides the single-level back button on desktop, and Browser Back returns to the default first category.
+      const webButton = find(initial, "button", props => props["aria-current"] === undefined && props.type === "button" && typeof props.className === "string" && props.className.includes("rounded-2xl"));
+      webButton.props.onClick!({} as never);
+      const webTree = hooks.render();
+      hooks.commit();
+      expect(find(webTree, "h2").props.children).toBe("Web 服务");
+      expect(find(webTree, "button", props => props["aria-label"] === "返回设置分类").props.className).toContain("md:hidden");
+
+      // Nested drill-down keeps the back button visible on desktop.
+      webContext.navigate("features");
+      const nestedTree = hooks.render();
+      hooks.commit();
+      expect(find(nestedTree, "h2").props.children).toBe("模型与任务分配");
+      expect(find(nestedTree, "button", props => props["aria-label"] === "返回上级设置").props.className).not.toContain("md:hidden");
+
+      history.back();
+      expect(find(hooks.render(), "h2").props.children).toBe("Web 服务");
+      hooks.commit();
+      history.back();
+      expect(find(hooks.render(), "h2").props.children).toBe("外观");
+      hooks.commit();
+
+      // Shrinking to mobile restores the category-list root when path is empty.
+      media.matches = false;
+      listeners.forEach(listener => listener({ matches: false } as MediaQueryListEvent));
+      expect(find(hooks.render(), "h2").props.children).toBe("设置分类");
+    } finally {
+      hooks.dispose();
+    }
+  });
+
   it("protects an in-flight wallpaper save, then removes the leave guard", async () => {
     const host = new EventTarget();
     vi.stubGlobal("window", host);

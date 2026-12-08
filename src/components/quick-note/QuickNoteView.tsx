@@ -44,7 +44,7 @@ export function QuickNoteView({ onBack }: { readonly onBack?: () => void }) {
   };
   return (
     <TooltipProvider>
-      <main className="mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="quick-note-page-title">
+      <main className="mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="quick-note-page-title">
         <PageHeader eyebrow="QUICK NOTES" title="速记" titleId="quick-note-page-title" description="那些散落的时段，会被整理成可以回看的记录。" actions={<>
           {!navigation.reader && <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="重试近期未完成时段" disabled={!state.config || Boolean(state.pending)} onClick={() => { setRetryOpen(true); void controller?.loadCandidates(); }} />}><ListRestart aria-hidden="true" /></TooltipTrigger><TooltipContent>重试近期未完成时段</TooltipContent></Tooltip>}
           {!navigation.reader && <Popover open={menuOpen} onOpenChange={setMenuOpen}>

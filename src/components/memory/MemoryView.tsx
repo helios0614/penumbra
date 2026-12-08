@@ -57,7 +57,7 @@ export function MemoryView({ onBack }: { readonly onBack?: () => void }) {
   }, [data?.page]);
 
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="memory-page-title">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="memory-page-title">
       <PageHeader
         eyebrow="Memories"
         title="记忆库"

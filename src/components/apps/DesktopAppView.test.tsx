@@ -145,4 +145,30 @@ describe("desktop memory route and navigation", () => {
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\[data-testid="desktop-app-view"\]\s*\{\s*animation:\s*none;\s*\}/,
     );
   });
+
+  it("unifies non-chat single-column page containers to max-w-3xl while keeping DesktopAppView at max-w-5xl", () => {
+    const appShellSource = readFileSync(new URL("./DesktopAppView.tsx", import.meta.url), "utf8");
+    expect(appShellSource).toContain("max-w-5xl");
+
+    const singleColumnViews = [
+      "../memory/MemoryView.tsx",
+      "../quick-note/QuickNoteView.tsx",
+      "../diary/DiaryView.tsx",
+      "../menstrual/MenstrualView.tsx",
+      "../habits/HabitsView.tsx",
+      "../habits/HabitDetailView.tsx",
+      "../habits/HabitAISettingsView.tsx",
+      "../activity/ActivityView.tsx",
+      "../location/LocationView.tsx",
+      "../schedule/ScheduleView.tsx",
+    ] as const;
+
+    for (const file of singleColumnViews) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      const mainTag = source.match(/<main[\s\S]*?>/)?.[0];
+      expect(mainTag, file).toBeDefined();
+      expect(mainTag, file).toContain("max-w-3xl");
+      expect(mainTag, file).not.toMatch(/\bmax-w-(?:xl|2xl|5xl|6xl)\b/);
+    }
+  });
 });

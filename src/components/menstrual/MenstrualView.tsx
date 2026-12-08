@@ -234,7 +234,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const canBackfill = Boolean(reads.periods?.data) && !periods.some(period => period.start_date === selected);
 
   return <TooltipProvider>
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
       aria-labelledby="menstrual-title">
       <MenstrualPageHeader page={page} disabled={busy || Boolean(draft || editingDay || deleteTarget)} loginExpired={reads.expired}
         onNavigate={navigate} onBack={onBack} />

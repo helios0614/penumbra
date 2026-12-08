@@ -25,6 +25,14 @@ export interface SettingsPage {
   readonly group?: string;
 }
 
+const DESKTOP_SETTINGS_MEDIA_QUERY = "(min-width: 768px)";
+
+function matchesDesktopSettingsViewport(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(DESKTOP_SETTINGS_MEDIA_QUERY).matches
+    : false;
+}
+
 /** Desktop hosts own the Settings route; categories use history state without storing drafts. */
 export function SettingsShell({ pages, onClose }: {
   readonly pages: readonly SettingsPage[];
@@ -32,6 +40,7 @@ export function SettingsShell({ pages, onClose }: {
 }) {
   const { aiName } = useDisplayNames();
   const [path, setPath] = useState<readonly string[]>(() => typeof window === "undefined" ? [] : readSettingsPath(window.history.state, pages.map(page => page.id)));
+  const [isDesktop, setIsDesktop] = useState(matchesDesktopSettingsViewport);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const categoryRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const activeId = path[path.length - 1];
@@ -39,6 +48,16 @@ export function SettingsShell({ pages, onClose }: {
   const pathRef = useRef(path);
   pathRef.current = path;
   const activePage = pages.find(page => page.id === activeId);
+  const displayId = activeId ?? (isDesktop ? pages[0]?.id : undefined);
+  const displayPage = pages.find(page => page.id === displayId);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(DESKTOP_SETTINGS_MEDIA_QUERY);
+    setIsDesktop(media.matches);
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, []);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const pop = () => {
@@ -58,8 +77,9 @@ export function SettingsShell({ pages, onClose }: {
     setPath(next);
   };
   const navigate = (pageId: string) => {
-    if (!pages.some(page => page.id === pageId) || pageId === activeId) return;
-    changePath([...path, pageId]);
+    if (!pages.some(page => page.id === pageId) || pageId === displayId) return;
+    const base = path.length > 0 ? path : displayId ? [displayId] : [];
+    changePath([...base, pageId]);
     requestAnimationFrame(() => titleRef.current?.focus());
   };
   const goBack = () => {
@@ -71,7 +91,7 @@ export function SettingsShell({ pages, onClose }: {
     });
   };
 
-  return <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden" aria-labelledby="settings-page-title">
+  return <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden" aria-labelledby="settings-page-title">
     <PageHeader eyebrow="Settings" title="设置" titleId="settings-page-title"
       description="外观、API 连接、功能分配与服务配置。"
       actions={onClose && <PageHeaderAction onClick={onClose} aria-label="返回桌面"><X aria-hidden="true" /></PageHeaderAction>} />
@@ -85,13 +105,13 @@ export function SettingsShell({ pages, onClose }: {
                 {page.group && page.group !== pages[index - 1]?.group &&
                   <h3 className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">{page.group}</h3>}
                 <button ref={element => { categoryRefs.current[page.id] = element; }} type="button"
-                  aria-current={activeId === page.id ? "page" : undefined}
+                  aria-current={displayId === page.id ? "page" : undefined}
                   onClick={() => {
-                    if (path.length !== 1 || activeId !== page.id) changePath([page.id]);
+                    if (!(path.length === 0 && displayId === page.id) && (path.length !== 1 || activeId !== page.id)) changePath([page.id]);
                     requestAnimationFrame(() => titleRef.current?.focus());
                   }}
                   className={cn("flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-                    activeId === page.id ? "bg-primary/12 text-primary-ink" : "text-foreground hover:bg-background/35")}>
+                    displayId === page.id ? "bg-primary/12 text-primary-ink" : "text-foreground hover:bg-background/35")}>
                   <Icon className="size-4 shrink-0" />
                   <span className="min-w-0 flex-1"><span className="block font-medium">{page.title}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground md:hidden">{page.description}</span></span>
@@ -110,21 +130,21 @@ export function SettingsShell({ pages, onClose }: {
         </PageScrollArea>
       </aside>
       <section className={cn("min-h-0 min-w-0 flex-1 flex-col", activePage ? "flex" : "hidden md:flex")} aria-label="设置页面">
-        <div className={cn("mist-glass mb-3 flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2", activeId === "connections" && "mb-2 px-2 py-1 md:mb-3 md:px-3 md:py-2")}>
+        <div className={cn("mist-glass mb-3 flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2", displayId === "connections" && "mb-2 px-2 py-1 md:mb-3 md:px-3 md:py-2")}>
           {activePage && <button type="button" onClick={goBack} aria-label={path.length > 1 ? "返回上级设置" : "返回设置分类"}
-            className="grid size-9 shrink-0 place-items-center rounded-xl hover:bg-background/40 focus-visible:outline-2 focus-visible:outline-ring"><ArrowLeft className="size-4" aria-hidden="true" /></button>}
+            className={cn("grid size-9 shrink-0 place-items-center rounded-xl hover:bg-background/40 focus-visible:outline-2 focus-visible:outline-ring", path.length <= 1 && "md:hidden")}><ArrowLeft className="size-4" aria-hidden="true" /></button>}
           <div className="min-w-0">
-            <h2 ref={titleRef} tabIndex={-1} className="text-sm font-semibold text-foreground outline-none">{activePage?.title ?? "设置分类"}</h2>
-            <p className={cn("text-xs text-muted-foreground", activeId === "connections" && "hidden md:block")}>{activePage?.description ?? "选择分类，查看或调整设置。"}</p>
+            <h2 ref={titleRef} tabIndex={-1} className="text-sm font-semibold text-foreground outline-none">{displayPage?.title ?? "设置分类"}</h2>
+            <p className={cn("text-xs text-muted-foreground", displayId === "connections" && "hidden md:block")}>{displayPage?.description ?? "选择分类，查看或调整设置。"}</p>
           </div>
         </div>
         {/* Keep appearance mounted; pages with transient credentials mount only while active. */}
-        {pages.map(page => page.layout === "fill" ? <div key={page.id} hidden={activeId !== page.id}
+        {pages.map(page => page.layout === "fill" ? <div key={page.id} hidden={displayId !== page.id}
           role="region" aria-label={page.title} className="min-h-0 min-w-0 flex-1 overflow-hidden pb-4">
-          {page.render({ active: activeId === page.id, previousPageId, navigate, goBack })}
+          {page.render({ active: displayId === page.id, previousPageId, navigate, goBack })}
         </div> : <PageScrollArea key={page.id} label={page.title} topLabel={`回到${page.title}顶部`}
-          hidden={activeId !== page.id} contentClassName="pb-4" resetKey={activeId === page.id ? page.id : undefined}>
-          {page.render({ active: activeId === page.id, previousPageId, navigate, goBack })}
+          hidden={displayId !== page.id} contentClassName="pb-4" resetKey={displayId === page.id ? page.id : undefined}>
+          {page.render({ active: displayId === page.id, previousPageId, navigate, goBack })}
         </PageScrollArea>)}
       </section>
     </div>

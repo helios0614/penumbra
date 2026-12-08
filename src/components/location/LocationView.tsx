@@ -42,7 +42,7 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
   }, []);
   useFeedbackToast(state.feedback, state.feedback && !state.feedback.error && !state.feedback.persistent ? { type: state.feedback.info ? "info" : "success", text: state.feedback.text } : null);
   const busy = Boolean(state.pending);
-  return <TooltipProvider><main className="location-page mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="location-page-title">
+  return <TooltipProvider><main className="location-page mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="location-page-title">
     <PageHeader eyebrow="LOCATION" title="定位" titleId="location-page-title" description="最近的位置与天气，还有身边的小发现。" actions={<>
       <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="刷新显示" disabled={busy || state.configLoading || state.statusLoading} onClick={() => void controller?.refreshDisplay()} />}><RefreshCw aria-hidden="true" /></TooltipTrigger><TooltipContent>更新显示，保留未保存的修改</TooltipContent></Tooltip>
       {onBack && <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" disabled={busy} onClick={() => navigation.current?.exit(onBack)} />}><X aria-hidden="true" /></TooltipTrigger><TooltipContent>返回桌面</TooltipContent></Tooltip>}

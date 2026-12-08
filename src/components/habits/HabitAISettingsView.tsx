@@ -47,7 +47,7 @@ export function HabitAISettingsView({ onBack, settings }: {
   }
 
   return <TooltipProvider>
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8"
       aria-labelledby="habit-ai-settings-title">
       <PageHeader eyebrow="RITUALS SETTINGS" title={<span ref={title} tabIndex={-1} className="focus-visible:outline-none!">打卡设置</span>}
         titleId="habit-ai-settings-title" description={null} actions={<Tooltip>
