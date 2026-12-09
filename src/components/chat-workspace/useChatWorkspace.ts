@@ -15,7 +15,7 @@ export type UseChatWorkspaceResult = {
   readonly getState: () => ChatWorkspaceControllerState;
   readonly state: ChatWorkspaceControllerState;
   readonly retry: () => void;
-  readonly selectConversation: (conversationId: string) => void;
+  readonly selectConversation: (conversationId: string) => Promise<void>;
   readonly retryConversationSwitch: () => void;
   readonly reloadSelectedConversationHistory: (
     conversationId: string,
@@ -76,8 +76,8 @@ export function useChatWorkspace(
     void controllerRef.current?.retry();
   }, []);
 
-  const selectConversation = useCallback((conversationId: string) => {
-    void controllerRef.current?.selectConversation(conversationId);
+  const selectConversation = useCallback(async (conversationId: string) => {
+    await controllerRef.current?.selectConversation(conversationId);
   }, []);
 
   const retryConversationSwitch = useCallback(() => {

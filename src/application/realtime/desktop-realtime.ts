@@ -5,21 +5,30 @@ type Packet =
   | { kind: "event"; text: string }
   | { kind: "closed"; code: number };
 
+export type DesktopMessageTarget = { readonly conversationId: string; readonly messageId: string };
+
 type DesktopBridge = {
   version: 1;
   subscribe(): Promise<{ ticket: number; initial: Packet | null }>;
   next(ticket: number): Promise<Packet>;
   unsubscribe(ticket: number): Promise<void>;
+  reading?(conversationId: string | null): Promise<void>;
+  takeNotification?(): DesktopMessageTarget | undefined;
+  logout?(): Promise<void>;
 };
 
 type DesktopWindow = Pick<Window, "location"> & {
   __PENUMBRA_DESKTOP_REALTIME__?: DesktopBridge;
 };
 
-export function desktopRealtimeFactory(url: string, page: DesktopWindow | undefined = globalThis.window) {
+export function getDesktopRealtimeBridge(page: DesktopWindow | undefined = globalThis.window) {
   const bridge = page?.__PENUMBRA_DESKTOP_REALTIME__;
-  if (bridge?.version !== 1 || page?.location.protocol !== "https:"
-      || url !== `wss://${page.location.host}/ws`) {
+  return bridge?.version === 1 && page?.location.protocol === "https:" ? bridge : undefined;
+}
+
+export function desktopRealtimeFactory(url: string, page: DesktopWindow | undefined = globalThis.window) {
+  const bridge = getDesktopRealtimeBridge(page);
+  if (!bridge || url !== `wss://${page?.location.host}/ws`) {
     return undefined;
   }
   return (): WebSocketReceiver => new DesktopRealtimeReceiver(bridge);

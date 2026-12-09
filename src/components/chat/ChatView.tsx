@@ -69,6 +69,7 @@ import { SubmissionRecovery } from "./SubmissionRecovery";
 import { mainChatDraftSession, type ChatDraftSession } from "./chat-draft-session";
 import { scopedChatExecution } from "@/components/chat-workspace/chat-sender-policy";
 import { useDesktopChatImagePaste } from "./useDesktopChatImagePaste";
+import { useDesktopChatNotifications } from "./useDesktopChatNotifications";
 import { createChatMessageProjector } from "@/components/chat-workspace/presentation/chat-message-presenter";
 
 const CHAT_HEADER_ACTION_CLASS =
@@ -80,6 +81,10 @@ export function ChatView({ onBack }: { readonly onBack?: () => void }) {
   const recoveryConversation = useRef(pendingChatConversationId());
   const toast = useToast("chat-conversations");
   const workspace = useChatWorkspace({ preferredConversationId: recoveryConversation.current });
+  const desktopNotification = useDesktopChatNotifications(workspace);
+  useEffect(() => {
+    if (desktopNotification.unavailable) toast.show({ type: "error", text: "这条通知的消息已删除或暂时无法打开。" });
+  }, [desktopNotification.unavailable, toast]);
   // Serialize text edits and deletes against this page's send/regenerate actions.
   const editSaving = useRef(false);
   const { aiName, userName } = useDisplayNames(workspace.state.status === "ready");
@@ -266,6 +271,7 @@ export function ChatView({ onBack }: { readonly onBack?: () => void }) {
       onLoadOlderHistory={workspace.loadOlderHistory}
       onLoadNewerHistory={workspace.loadNewerHistory}
       onNavigateHistory={workspace.navigateHistory}
+      desktopJump={desktopNotification.jump}
       onRefreshConversationList={workspace.refreshConversationList}
     />
   );
@@ -299,6 +305,7 @@ export interface ChatWorkspaceViewProps {
   readonly onLoadOlderHistory?: () => Promise<void>;
   readonly onLoadNewerHistory?: () => Promise<void>;
   readonly onNavigateHistory?: (conversationId: string, messageId?: string) => Promise<void>;
+  readonly desktopJump?: ReturnType<typeof useDesktopChatNotifications>["jump"];
   readonly onRefreshConversationList?: () => Promise<void>;
 }
 
@@ -329,9 +336,11 @@ export function ChatWorkspaceView({
   onLoadOlderHistory,
   onLoadNewerHistory,
   onNavigateHistory,
+  desktopJump,
   onRefreshConversationList,
 }: ChatWorkspaceViewProps) {
   const sendState = scopedChatExecution(suppliedSendState, state.status === "ready" ? state.workspace.selectedConversationId : null);
+  const workspaceToast = useToast("chat-workspace");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [modelSelectionPending, setModelSelectionPending] = useState(false);
   const [conversationAction, setConversationAction] = useState<ConversationAction | null>(null);
@@ -372,6 +381,11 @@ export function ChatWorkspaceView({
   const searchTrigger=useRef<HTMLButtonElement|null>(null);
   useSearchBack(search.open,()=>closeRef.current());
   useEffect(()=>{bookmark.current=null;userRead.current=false;jumped.current=false;jumpSequence.current++;setJump(null);setNavigationError(null);},[ownerRef.current]);
+  useEffect(() => {
+    if (desktopJump?.target.conversationId === ownerRef.current) {
+      setJump({ token: ++jumpSequence.current, messageId: desktopJump.target.messageId });
+    }
+  }, [desktopJump]);
   useEffect(()=>{
     if(!search.open)return;
     const escape=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!event.defaultPrevented&&!hasOpenChatDialog()){event.preventDefault();closeRef.current();}};
@@ -479,7 +493,6 @@ export function ChatWorkspaceView({
     try { await onCreateConversation(); setSheetOpen(false); }
     catch { setManagementError("新建会话未确认，原会话与草稿已保留。请刷新列表核对后再试。"); }
   };
-  const workspaceToast = useToast("chat-workspace");
   const refreshList = async () => {
     setManagementError(null);
     try { await onRefreshConversationList?.(); }

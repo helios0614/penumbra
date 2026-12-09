@@ -1,5 +1,7 @@
-import { lazy, Suspense } from "react";
-import { Cable, Database, Globe, Mic, Music, Palette, SlidersHorizontal, Workflow, Plug } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { Cable, Database, Globe, LogOut, Mic, Music, Palette, SlidersHorizontal, Workflow, Plug } from "lucide-react";
+import { getDesktopRealtimeBridge } from "@/application/realtime/desktop-realtime";
+import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { SettingsAdvanced } from "./SettingsAdvanced";
 import { SettingsAppearance } from "./SettingsAppearance";
@@ -37,6 +39,7 @@ function SettingsPageSkeleton({ label, fill = false }: { readonly label: string;
 }
 
 export function SettingsView({ onBack }: { onBack?: () => void }) {
+  const desktop = getDesktopRealtimeBridge();
   const pages: readonly SettingsPage[] = [
     { id: "appearance", title: "外观", description: "主题、头像与桌面壁纸", icon: Palette,
       render: () => <SettingsAppearance /> },
@@ -50,6 +53,10 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
       render: ({ active }) => active ? <Suspense fallback={<SettingsPageSkeleton label="正在读取 MCP…" fill />}><MCPPage /></Suspense> : null },
     { id: "advanced", title: "高级设置", description: "缓存配置与服务端保活", icon: SlidersHorizontal,
       render: ({ active }) => active ? <SettingsAdvanced /> : null },
+    ...(desktop?.logout ? [{
+      id: "desktop-account", title: "当前账号", description: "退出此客户端的登录", icon: LogOut,
+      render: ({ active }: Parameters<SettingsPage["render"]>[0]) => active ? <DesktopAccount logout={() => desktop.logout!()} /> : null,
+    }] : []),
     { id: "web", title: "Web 服务", description: "联网访问、搜索凭据与网页内容压缩", icon: Globe, group: "服务集成",
       render: ({ active, navigate }) => active ? <Suspense fallback={<SettingsPageSkeleton label="正在打开 Web 服务…" />}>
         <WebSettingsPage onManageCompression={() => navigate("features")} />
@@ -68,6 +75,29 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
       </Suspense> : null },
   ];
   return <SettingsShell pages={pages} onClose={onBack} />;
+}
+
+function DesktopAccount({ logout }: { readonly logout: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const handleLogout = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await logout();
+    } catch {
+      setBusy(false);
+      setFailed(true);
+    }
+  };
+  return (
+    <div className="space-y-3">
+      <Button variant="outline" disabled={busy} onClick={() => { void handleLogout(); }}>
+        {busy ? "正在退出…" : "退出当前账号"}
+      </Button>
+      {failed && <p role="alert" className="text-sm text-destructive">退出登录失败，请重试。</p>}
+    </div>
+  );
 }
 
 export default SettingsView;
