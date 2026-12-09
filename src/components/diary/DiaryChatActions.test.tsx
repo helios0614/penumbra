@@ -4,6 +4,8 @@ import { DiaryChatView } from "./DiaryChatView";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { initialDiaryChatState, type DiaryChatState } from "@/application/diary-chat/diary-chat-controller";
 import type { DiaryMessage } from "@/domain/diary/diary-chat-types";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 
 let state: DiaryChatState;
 vi.mock("./useDiaryChat", () => ({ useDiaryChat: () => ({ state, controller: null, connection: "open" }) }));
@@ -24,5 +26,14 @@ describe("Diary shared message action assembly", () => {
   it.each(["send", "mutation"])("gates the mounted Entry's actions during %s without changing its bubbles", kind => {
     setup(); state = { ...state, sending: kind === "send", mutation: kind === "mutation" ? { kind: "edit", messageId: "user" } : null };
     const html = render(); expect(html.match(/aria-label="提取正文"/g)).toHaveLength(2); expect(html).toContain('data-message-id="user"'); for (const label of ["编辑消息", "删除消息", "重新生成回复"]) expect(html).not.toContain(`aria-label="${label}"`);
+  });
+  it("shares Chat's mist-glass backdrop and frosted header without a separate Diary background stylesheet", () => {
+    setup();
+    const html = render();
+    const rootMatch = html.match(/<div class="([^"]*diary-chat-reading[^"]*)"/);
+    expect(rootMatch?.[1].split(/\s+/)).toEqual(expect.arrayContaining(["diary-chat-reading", "mist-glass", "sm:rounded-[28px]"]));
+    const headerMatch = html.match(/<header class="([^"]+)"/);
+    expect(headerMatch?.[1].split(/\s+/)).toEqual(expect.arrayContaining(["bg-background/10", "backdrop-blur-xl", "text-foreground", "border-b", "border-border"]));
+    expect(existsSync(resolve(import.meta.dirname, "diary-chat.css"))).toBe(false);
   });
 });

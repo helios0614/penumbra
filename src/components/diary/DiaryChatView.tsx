@@ -19,7 +19,6 @@ import { presentDiaryTimeline } from "./diary-chat-presenter";
 import type { ArchivedDiary } from "@/domain/diary";
 import { useDiaryExtraction } from "./useDiaryExtraction";
 import { DiaryExtractionPreview } from "./DiaryExtractionPreview";
-import "./diary-chat.css";
 
 const diaryEntryStatusLabel = (status: string) => ({ done: "已归档", writing: "编写中" }[status] ?? "进行中");
 
@@ -85,11 +84,11 @@ export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryI
   };
   const targetIndex = state.messages?.findIndex(row => row.id === confirmation?.message.id) ?? -1;
   const laterCount = targetIndex < 0 ? 0 : state.messages!.length - targetIndex - 1;
-  return <div className="diary-chat-reading flex min-h-0 w-full flex-1 overflow-hidden"><ChatShell composer={<Sender key={entryId} onSend={content => modelPendingRef.current ? false : controller?.send(content) ?? false}
+  return <div className="diary-chat-reading mist-glass flex min-h-0 w-full flex-1 overflow-hidden sm:rounded-[28px]"><ChatShell composer={<Sender key={entryId} onSend={content => modelPendingRef.current ? false : controller?.send(content) ?? false}
     toolsLabel="日记模型" tools={<DiaryModelSelection key={entryId} entryId={entryId} disabled={!state.entry || state.sending || !!state.mutation} onPendingChange={onModelPending} />}
     submitDisabled={!state.entry || busy} placeholder="继续这篇日记的对话…"
     statusMessage={state.sending ? "正在接收本次回复…" : undefined} />}
-    header={<header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-3 sm:px-4">
+    header={<header className="flex shrink-0 items-center gap-2 border-b border-border bg-background/10 px-2 py-3 text-foreground backdrop-blur-xl sm:px-4">
     <Button type="button" variant="ghost" className="min-h-11 shrink-0 gap-1 px-2" onClick={onBack} aria-label="返回日历"><ArrowLeft className="size-4" aria-hidden="true" /><span className="text-xs">日历</span></Button>
     <div className="min-w-0 flex-1">
       <h1 ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">日记对话</h1>
