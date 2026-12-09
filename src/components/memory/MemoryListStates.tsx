@@ -5,11 +5,11 @@ import type {
   SafeMemoryMutationError,
 } from "@/application/memory-list";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 
 export function MemoryListLoading() {
   return (
-    <div className="min-w-0" aria-live="polite" aria-busy="true">
-      <span className="sr-only">正在加载记忆</span>
+    <SkeletonRegion label="正在加载记忆">
       {[0, 1, 2, 3].map((key) => (
         <div key={key} className="border-b border-primary/10 px-4 py-4 last:border-b-0 sm:px-6">
           <Skeleton className="h-3 w-28" />
@@ -21,13 +21,7 @@ export function MemoryListLoading() {
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function Skeleton({ className }: { readonly className: string }) {
-  return (
-    <div className={`animate-pulse rounded-full bg-muted/60 motion-reduce:animate-none ${className}`} />
+    </SkeletonRegion>
   );
 }
 

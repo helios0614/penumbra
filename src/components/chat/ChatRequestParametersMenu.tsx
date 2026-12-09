@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatSettingsUi } from "@/components/chat-workspace/useChatSettings";
 import { isThinkingPreference, THINKING_EFFORTS, type NumericChatDefaultField, type ChatDefaultValue } from "@/domain/runtime/chat-defaults";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { SegmentedControlItem } from "@/components/ui/selection-control";
@@ -44,7 +45,7 @@ function ChatSettingsContent({ settings, disabled }: { readonly settings?: ChatS
     <div data-slot="chat-settings-parameters"
       className="scrollbar-none min-h-0 space-y-1.5 overflow-y-auto overscroll-contain px-3 pt-1.5 group-has-[>details[open]]/chat-settings:shrink-0 group-has-[>details[open]]/chat-settings:overflow-visible">
       <ChatSendShortcutSetting />
-      {(!ready && settings?.state.status !== "error") && <p className="py-3 text-xs text-muted-foreground" role="status">正在读取设置…</p>}
+      {(!ready && settings?.state.status !== "error") && <LoadingStatus size="xs" label="正在读取设置…" className="py-3" />}
       {settings?.state.status === "error" && <div className="text-xs text-muted-strong" role="alert">暂时无法读取设置。
         <Button variant="link" size="compact" onClick={() => void settings.controller.open()}>重试读取</Button>
       </div>}

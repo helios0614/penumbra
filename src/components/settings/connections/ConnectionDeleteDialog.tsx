@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { deleteConnection, getConnectionReferences } from "@/domain/registry/registry-client";
 import { canDeleteConnection, RegistryError, type Connection, type ConnectionReferences } from "@/domain/registry/registry-types";
 import { ConnectionError } from "./ConnectionShared";
@@ -34,7 +35,7 @@ export function ConnectionDeleteDialog({ connection, onClose, onDeleted, finalFo
         <AlertDialogTitle>删除连接</AlertDialogTitle>
         <AlertDialogDescription>确认删除「{connection.name}」？不级联删除，不自动切换连接。</AlertDialogDescription>
         <div className="mt-3 space-y-3">
-          {refs.state.status === "loading" && <p role="status" className="text-xs text-muted-foreground">正在核对引用…</p>}
+          {refs.state.status === "loading" && <LoadingStatus size="xs" label="正在核对引用…" />}
           <ConnectionError error={refs.state.error} onRetry={refresh} />
           {refs.state.data && <ConnectionReferenceFacts value={refs.state.data} />}
           {refs.state.data && !canDeleteConnection(refs.state.data) && <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning-foreground">有引用或无法解析的引用，不能删除。</p>}

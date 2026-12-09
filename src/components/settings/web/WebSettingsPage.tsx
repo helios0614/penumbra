@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToastProvider } from "@/components/ui/toast";
 import { ResourceStatus } from "../ResourceList";
@@ -35,10 +36,11 @@ function WebSettingsPanel({ onManageCompression }: WebPageProps) {
             <h3 id={accessDescription + "-title"} className="text-sm font-semibold">联网访问</h3>
             <p id={accessDescription} className="text-xs leading-relaxed text-muted-foreground">允许 AI 在新消息中使用网页读取与搜索能力。关闭后不会删除已有的联网证据。</p>
           </div>
-          {web.enabled !== undefined && <Switch aria-label="联网访问" aria-describedby={accessDescription} checked={web.enabled}
-            disabled={disabled} busy={web.pending === "access"} onCheckedChange={enabled => { void web.write({ kind: "access", enabled }); }} />}
+          {web.enabled !== undefined ? <Switch aria-label="联网访问" aria-describedby={accessDescription} checked={web.enabled}
+            disabled={disabled} busy={web.pending === "access"} onCheckedChange={enabled => { void web.write({ kind: "access", enabled }); }} />
+            : web.pending === "read" && <Skeleton className="h-6 w-11 shrink-0 rounded-full" />}
         </div>
-        {web.pending === "access" && <p role="status" className="mt-2 text-xs text-muted-foreground">正在保存联网许可…</p>}
+        {web.pending === "access" && <LoadingStatus size="xs" label="正在保存联网许可…" className="mt-2" />}
       </section>
 
       <section aria-label="Brave Search 凭据" className="space-y-2 px-4 py-4 sm:px-5">
@@ -47,14 +49,18 @@ function WebSettingsPanel({ onManageCompression }: WebPageProps) {
           {brave && <ResourceStatus active={brave.configured} label={brave.configured ? "已配置" : "未配置"} stateLabel="Brave Key 状态" />}
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">用于 AI 的网页搜索。URL 直接读取不依赖此 Key。</p>
-        {brave && <SettingsCredentialActions label="Brave Key" credential={brave} secret={web.secret}
+        {brave ? <SettingsCredentialActions label="Brave Key" credential={brave} secret={web.secret}
           disabled={disabled} busy={web.pending !== null}
           pending={web.pending === "read" || web.pending === "access" || web.pending === null ? undefined : web.pending}
           feedback={web.error ? feedback : undefined} onDialogChange={setDialog}
           clearDescription="清除后 Brave 搜索将无法使用。联网许可和 URL 读取保持原设置。"
           onReveal={() => { void web.reveal(); }} onHide={web.hide}
           onReplace={(key, done) => { void web.write({ kind: "replace", key }, done); }}
-          onClear={(ref, done) => { void web.write({ kind: "clear", ref }, done); }} />}
+          onClear={(ref, done) => { void web.write({ kind: "clear", ref }, done); }} />
+          : web.pending === "read" && <SkeletonRegion label="正在读取 Web 设置…" className="space-y-2 pt-1">
+            <Skeleton className="h-3.5 w-36" />
+            <div className="flex gap-3 pt-1"><Skeleton className="h-6 w-16 rounded-lg" /><Skeleton className="h-6 w-16 rounded-lg" /></div>
+          </SkeletonRegion>}
       </section>
 
       <Button type="button" variant="ghost" onClick={onManageCompression}
@@ -65,8 +71,8 @@ function WebSettingsPanel({ onManageCompression }: WebPageProps) {
         </span>
         <ChevronRight className="size-4 text-primary-ink" aria-hidden="true" />
       </Button>
-      {((!dialog && web.error) || web.pending === "read") && <div className="space-y-2 px-4 py-3 sm:px-5">
-        {web.pending === "read" && <p role="status" className="text-xs text-muted-foreground">正在读取 Web 设置…</p>}
+      {((!dialog && web.error) || (web.pending === "read" && brave)) && <div className="space-y-2 px-4 py-3 sm:px-5">
+        {web.pending === "read" && brave && <LoadingStatus size="xs" label="正在读取 Web 设置…" />}
         {!dialog && feedback}
       </div>}
     </section>

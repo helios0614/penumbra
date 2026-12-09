@@ -6,6 +6,7 @@ import type { LocationPoi } from "@/domain/location";
 import { AppSelect } from "@/components/ui/app-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { locationDistance, locationPoiCategory } from "./location-presentation";
 
 export function LocationPois({ state, controller, onDetail }: { readonly state: LocationState; readonly controller: LocationController | null; readonly onDetail: (poi: LocationPoi) => void }) {
@@ -31,7 +32,7 @@ export function LocationPois({ state, controller, onDetail }: { readonly state: 
     {query.includes("|") && <p className="mt-1 text-xs text-destructive">关键词不能包含「|」。</p>}
     {state.searchError && <p role="alert" className="mt-2 text-xs leading-5 text-destructive">查询未完成。{state.searchError}</p>}
     <div className="mt-3 flex items-center justify-between border-b border-primary/10 pb-2 text-xs text-muted-strong"><span className="min-w-0 flex-1 break-words">{displayCategory}{fallback && ` · 使用「${fallback}」继续查询`}</span><span className="ml-2 shrink-0">{items.length} 条</span></div>
-    {searching && <p role="status" className="py-3 text-xs text-muted-foreground">正在查询…</p>}
+    {searching && <LoadingStatus size="xs" label="正在查询…" className="py-3" />}
     {items.length ? <ul className="divide-y divide-primary/10">{items.map((poi, index) => {
       const categoryLabel = locationPoiCategory(poi.category);
       return <li key={`${poi.name}-${index}`}>
@@ -47,6 +48,17 @@ export function LocationPois({ state, controller, onDetail }: { readonly state: 
           </span>{poi.address && <span className="mt-0.5 block break-words text-xs font-normal leading-5 text-muted-foreground">{poi.address}</span>}
         </span><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Button>
-    </li>; })}</ul> : <p role="status" className="py-3 text-sm leading-6 text-muted-foreground">{state.statusLoading && !state.status ? "正在读取附近地点…" : "暂未获取到地点，可稍后重试。"}</p>}
+    </li>; })}</ul> : state.statusLoading && !state.status ? <SkeletonRegion label="正在读取附近地点…" className="divide-y divide-primary/10">
+      {[0, 1, 2].map((item) => (
+        <div key={item} className="flex items-center gap-3 py-3">
+          <Skeleton className="size-12 shrink-0 rounded-xl sm:size-14" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-3 w-52 max-w-full" />
+          </div>
+        </div>
+      ))}
+    </SkeletonRegion> : <p role="status" className="py-3 text-sm leading-6 text-muted-foreground">暂未获取到地点，可稍后重试。</p>}
   </section>;
 }

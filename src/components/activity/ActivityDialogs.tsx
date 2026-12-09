@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import type { ActivityState } from "@/application/activity/activity-state";
 import type { ActivityController } from "@/application/activity/activity-controller";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ActivityDialogHeader } from "./ActivityDialogHeader";
@@ -25,7 +26,7 @@ export function ActivitySummaryDialog({ open, state, controller, onClose, finalF
 }
 export function ActivitySummaryContent({ state, onRetry }: { readonly state: ActivityState; readonly onRetry: () => void }) {
   return <DialogBody aria-busy={state.summary.loading}>
-    {state.summary.loading && <p role="status" className="py-6 text-xs text-muted-foreground">正在读取最近 3 小时的规则摘要…</p>}
+    {state.summary.loading && <LoadingStatus size="xs" label="正在读取最近 3 小时的规则摘要…" className="py-4" />}
     {state.summary.error && <div role="alert" className="py-3 text-xs text-destructive"><p>{state.summary.error}</p><Button variant="ghost" className="mt-1 h-11 text-xs" onClick={onRetry}>重新读取摘要</Button></div>}
     {state.summary.data?.length === 0 && !state.summary.loading && <p className="py-8 text-center text-sm text-muted-foreground">最近 3 小时暂无已完成窗口的活动摘要。</p>}
     <ol className="divide-y divide-primary/10">{state.summary.data?.map((row, occurrence) => <li key={`${row.start}:${row.end}:${occurrence}`} className="py-3">

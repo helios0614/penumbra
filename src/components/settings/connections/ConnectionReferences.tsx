@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { getConnectionReferences } from "@/domain/registry/registry-client";
 import type { ConnectionReferences as References } from "@/domain/registry/registry-types";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { ConnectionError } from "./ConnectionShared";
 import { useRegistryTask } from "./useRegistryTask";
 
@@ -25,7 +26,7 @@ export function ConnectionReferences({ id }: { id: string }) {
   return <section aria-label="引用关系" className="space-y-2">
     <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-medium">引用关系</h4>
       <Button variant="ghost" size="sm" onClick={refresh} disabled={task.state.status === "loading"}>重新读取引用</Button></div>
-    {task.state.status === "loading" && <p role="status" className="text-xs">正在核对引用…</p>}
+    {task.state.status === "loading" && <LoadingStatus size="xs" label="正在核对引用…" />}
     <ConnectionError error={task.state.error} onRetry={refresh} />
     {task.state.data && <ConnectionReferenceFacts value={task.state.data} />}
     <p className="text-xs text-muted-foreground">引用失败或无法解析不等于无引用，删除前将再次核对。</p>

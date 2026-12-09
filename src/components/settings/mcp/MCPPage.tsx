@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Copy, Eye, EyeOff, FlaskConical, Pencil, Plus, RefreshCw, Trash2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -57,7 +58,17 @@ export function MCPPage() {
       {notice && <p role="status" className="text-xs text-muted-strong">{notice}</p>}
     </header>
     <PageScrollArea label="MCP 服务器列表" topLabel="回到 MCP 顶部" contentClassName="pb-4">
-      {!value && read.state.busy && <p role="status" className="px-4 py-5 text-xs text-muted-foreground sm:px-5">正在读取 MCP 配置…</p>}
+      {!value && read.state.busy && <SkeletonRegion label="正在读取 MCP 配置…" className="divide-y divide-border/60">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-3 w-44 max-w-full" />
+            </div>
+            <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
+          </div>
+        ))}
+      </SkeletonRegion>}
       {value?.servers.length === 0 && <p className="px-4 py-6 text-xs text-muted-foreground sm:px-5">暂无服务器，新增后可测试连接。</p>}
       <div className="divide-y divide-border/60">{value?.servers.map(server => <ServerRow key={server.name} server={server} expanded={expanded === server.name} count={counts.get(server.name) ?? null} dialogOpen={!!modal} busy={busy}
         expand={() => setExpanded(previous => previous === server.name ? null : server.name)} refresh={refresh} open={open}

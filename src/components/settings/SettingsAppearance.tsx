@@ -8,6 +8,7 @@ import {
 } from "@/domain/appearance/appearance-client";
 import { loadAppearance, saveAppearance, useAppearance } from "@/domain/appearance/appearance-store";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { AppearanceAvatars } from "./AppearanceAvatars";
 import { AppearanceWallpaper } from "./AppearanceWallpaper";
 import { SettingsSectionHeading } from "./SettingsSectionHeading";
@@ -65,8 +66,8 @@ export function SettingsAppearance() {
           <Button type="button" variant="outline" onClick={() => void loadAppearance()}>重试</Button>
         </div>
       )}
-      {status === "loading" && <p className="text-sm text-muted-foreground" role="status">正在读取外观配置…</p>}
-      {saving && <p className="text-sm text-muted-foreground" role="status">正在保存外观配置…</p>}
+      {status === "loading" && <LoadingStatus label="正在读取外观配置…" />}
+      {saving && <LoadingStatus label="正在保存外观配置…" />}
       {saveError && <p className="text-sm text-destructive" role="alert">{saveError}</p>}
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <legend className="sr-only">外观设置</legend>

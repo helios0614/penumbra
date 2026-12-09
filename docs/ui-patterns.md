@@ -165,6 +165,32 @@ Switch 使用 `checked` / `onCheckedChange`，`disabled` 或 `busy` 时阻止切
 
 基础圆角使用 `--radius-control: 12px`，不改旧 radius-md / radius-xl 的计算关系；局部已验收的圆角仍可保留。`error` 系列是 destructive 的兼容别名，保留 Memory 等既有调用，并跟随明暗主题，不进行大范围变量重命名。
 
+## 加载状态（Skeleton 与 LoadingStatus）
+
+`src/components/ui/skeleton.tsx` 提供 `Skeleton`、`SkeletonRegion`、`LoadingStatus` 三个轻量原语，统一全站加载表现并保留可访问性语义。
+
+```tsx
+// 1. 整页 / 主列表首次加载：按真实行结构组合骨架，不丢失 role="status" 与可读文案
+{!data && loading && (
+  <SkeletonRegion label="正在读取列表…" className="divide-y divide-border/60">
+    {[0, 1, 2, 3].map((row) => (
+      <div key={row} className="flex items-center justify-between gap-3 px-4 py-3">
+        <Skeleton className="h-3.5 w-32" />
+        <Skeleton className="h-3 w-16" />
+      </div>
+    ))}
+  </SkeletonRegion>
+)}
+
+// 2. 弹框 / Popover / 局部短等待 / 已有旧数据时的二次刷新
+{loading && <LoadingStatus size="xs" label="正在核对引用…" />}
+```
+
+- **首次加载 vs 二次刷新**：首次无数据时使用 `SkeletonRegion` 稳定版式防跳动；已有旧数据时保留旧内容，改用顶部刷新图标旋转或局部 `LoadingStatus`，不回退成整屏骨架。
+- **懒加载路由兜底**：`Suspense` 的 fallback 应带对应页面的玻璃容器与基础骨架结构（如 `SettingsView` 的 `SettingsPageSkeleton`），不要直接把裸 `<p>` 浮在壁纸上。
+- **HTML 合法性与低动效**：按钮内部（如 `<button>`）禁止嵌套 `<div>` 骨架，必要时使用行内 `<span>` + `LoaderCircle`；所有脉冲与旋转动画必须附带 `motion-reduce:animate-none`。
+- **桌面小组件**：`Desktop.tsx` 的 `WidgetSkeleton` 复用 `SkeletonRegion` + `Skeleton`，不再使用手写 CSS border spinner。
+
 ## Backdrop / Glass Pitfalls
 
 ### Memory 真实案例

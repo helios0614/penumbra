@@ -7,6 +7,7 @@ import type { LocationPoi } from "@/domain/location";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { LocationOverview } from "./LocationOverview";
 import { LocationQuietHours } from "./LocationQuietHours";
@@ -52,7 +53,7 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
         <span>{connection === "blocked" ? "实时连接需要重新登录后恢复。" : connection === "reconnecting" ? "实时连接正在恢复，可手动刷新显示。" : "正在连接位置更新…"}</span>
         {connection === "blocked" && <Button type="button" variant="ghost" className="h-11 text-xs" onClick={reconnect}>恢复连接</Button>}
       </div>}
-      {state.configLoading && !state.config && <p role="status" className="px-1 text-sm text-muted-foreground">正在读取定位配置…</p>}
+      {state.configLoading && !state.config && <LoadingStatus label="正在读取定位配置…" className="px-1" />}
       {state.configError && <div role="alert" className="mist-glass rounded-[24px] px-4 py-3 text-sm"><p>配置读取失败，保存暂不可用。{state.configError}</p><Button type="button" variant="ghost" className="mt-1 h-11 text-xs" disabled={busy || state.configLoading} onClick={() => void controller?.refresh()}>重新读取配置</Button></div>}
       <LocationOverview state={state} controller={controller} />
       <form noValidate aria-label="定位与静默配置" onSubmit={(event) => { event.preventDefault(); void controller?.save(); }} aria-busy={state.pending === "save"}>

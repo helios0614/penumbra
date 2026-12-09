@@ -4,6 +4,7 @@ import type { QuickNoteController } from "@/application/quick-note/quick-note-co
 import type { QuickNoteState } from "@/application/quick-note/quick-note-state";
 import type { BackfillInput, QuickNote, TriggerConfig } from "@/domain/quick-note";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { AppSelect } from "@/components/ui/app-select";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -119,7 +120,7 @@ export function QuickNoteCandidateList({ state, onRetry }: {
 }) {
   return (
     <div aria-busy={state.candidatesLoading}>
-      {state.candidatesLoading && <p role="status" className="py-4 text-sm text-muted-foreground">正在读取近期未完成时段…</p>}
+      {state.candidatesLoading && <LoadingStatus label="正在读取近期未完成时段…" className="py-4" />}
       {state.candidatesError && <p role="alert" className="py-3 text-sm text-destructive-foreground">{state.candidatesError}</p>}
       {!state.candidatesLoading && state.candidates?.length === 0 && <p className="py-4 text-sm text-muted-foreground">最近没有需要重试的速记。</p>}
       {state.candidates && state.config && <ul className="divide-y divide-border">

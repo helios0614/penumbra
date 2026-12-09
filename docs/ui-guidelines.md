@@ -243,6 +243,16 @@ UI Foundation PR3 的公共 Toast 使用 Mist 强玻璃、主题语义色的小�
 
 API 与操作归属见 [`ui-patterns.md`](./ui-patterns.md#toast--feedback)，来源审计与人工验收清单见 [`ui-feedback.md`](./ui-feedback.md)。
 
+### 4.8 Loading States（加载状态）
+
+Penumbra 的加载状态按内容结构稳定性分为三档，不再在主要页面、懒加载路由或弹窗中使用无图标、无外壳的裸文案：
+
+1. **骨架屏（`Skeleton` + `SkeletonRegion`）**：用于具有明确结构或重复列表形态的整页、懒加载面板、主列表与主卡片首次加载（例如 Memory 列表、Chat 工作区外壳、Settings 懒加载与配置面板、Activity 时间线、Schedule 列表、Quick Note 列表、Location 概览/POI、Habits 首页）。骨架应贴近真实排版比例，使用柔和低饱和脉冲并尊重 `prefers-reduced-motion`；同时在 `SkeletonRegion` 中保留 `role="status"`、`aria-busy="true"` 与 `sr-only` 状态文案，不丢失屏幕阅读器语义。已有旧快照时的二次刷新不清空内容换回骨架，优先使用局部刷新态或轻提示。
+2. **轻转圈 + 文案（`LoadingStatus`）**：用于弹窗正文、Popover 下拉、局部核对与短时异步查询（例如编辑/测试/删除弹框读回、引用核对、模型发现、摘要弹框、心声/原文读取、已有快照后的刷新提示）。统一使用 `LoaderCircle` + 功能文字，不手写 CSS border 转圈。
+3. **控件自带加载态 / 极轻摘要**：按钮提交使用 `Button loading`，开关提交使用 `Switch busy`，刷新图标按钮使用 `RefreshCw` 旋转，折叠摘要等极紧凑单字段位置（如 `追加深度 · 读取中…`）保持行内文字，不强塞骨架或大转圈。
+
+具体原语与组合示例见 [`ui-patterns.md`](./ui-patterns.md#加载状态skeleton-与-loadingstatus) 及 [`design-spec.md` §5.6](./design-spec.md#56-加载状态loading)。
+
 ---
 
 ## 5. Memory Pattern
@@ -423,6 +433,10 @@ Status Badge 表达状态，例如处理中、失败、已完成或未确认。
 
 不要为单个页面加入大量视觉 props。页面差异优先通过内容表达，而不是重新配置 Header 材质。
 
+#### `Skeleton`、`SkeletonRegion`、`LoadingStatus`
+
+位于 `src/components/ui/skeleton.tsx`，覆盖全站整页/列表骨架占位与弹窗/局部异步转圈状态，不承载业务请求或状态机。各页面按自身信息结构组合 `Skeleton`，不抽象千篇一律的通用假卡片。
+
 ### 8.2 暂不抽象
 
 #### `GlassPanel`
@@ -465,6 +479,7 @@ Status Badge 表达状态，例如处理中、失败、已完成或未确认。
 - Cormorant Garamond 的装饰用途与数字默认规则；
 - `mist-glass` / `mist-glass-strong` / `mist-solid` 三层 Surface hierarchy；
 - `PageHeader` 的信息结构与共享组件；
+- 三档 Loading 规范与 `Skeleton` / `SkeletonRegion` / `LoadingStatus` 基础原语；
 - Memory continuous reading pattern；
 - Metadata、Tag、Status Badge 的语义区分；
 - 先验证语义稳定性再进入 `components/ui` 的抽象原则。

@@ -7,6 +7,7 @@ import type { ScheduleRealtimeState } from "@/application/schedule/schedule-real
 import type { ManagedScheduleKind, Schedule } from "@/domain/schedule";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { SegmentedControlItem } from "@/components/ui/selection-control";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFeedbackToast } from "@/components/ui/toast";
@@ -79,7 +80,18 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
         {!creating && !cancel && <ScheduleIssue state={state} controller={controller} />}
         {state.feedback?.error && !creating && !cancel && <p role="alert" className="px-1 text-xs leading-5 text-destructive">{state.feedback.text}</p>}
         {state.error && <div role="alert" className="mist-glass rounded-2xl px-4 py-3 text-xs leading-5 text-muted-strong"><p>{state.error}{state.loaded ? " 以下仍是上次读取的数据。" : ""}</p><Button variant="soft-primary" size="compact" className="mt-2" disabled={busy || state.loading} onClick={() => void controller?.refresh()}>重新读取</Button></div>}
-        {!state.loaded ? <p role="status" className="py-8 text-center text-sm text-muted-strong">{state.error ? "尚未读取到列表" : "正在读取…"}</p>
+        {!state.loaded ? (state.error ? <p role="status" className="py-8 text-center text-sm text-muted-strong">尚未读取到列表</p>
+          : <SkeletonRegion label="正在读取…" className="divide-y divide-primary/10">
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-48 max-w-full" />
+                  <Skeleton className="h-3 w-32" />
+                </div>
+                <Skeleton className="size-8 shrink-0 rounded-xl" />
+              </div>
+            ))}
+          </SkeletonRegion>)
           : primary.length ? rows(primary) : <div className="py-8 text-center"><p className="text-sm text-muted-strong">{secondaryView ? kind === "todo" ? "还没有已完成的待办" : kind === "monitor" ? "还没有已触发的查岗" : "还没有已触发的闹钟" : meta.empty}</p>
             {!secondaryView && <Button variant="ghost" className="mt-2 text-xs" disabled={busy || !controller || Boolean(state.issue)} onClick={() => { controller?.changeScope(); setCreating(true); }}>{meta.create}</Button>}</div>}
         {history.length > 0 && <details className="border-t border-primary/10 py-3"><summary className="cursor-pointer rounded-lg text-sm font-medium leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-ring">已取消记挂 <span className="ml-2 text-xs font-normal text-muted-strong">{history.length}</span></summary>{rows(history)}</details>}

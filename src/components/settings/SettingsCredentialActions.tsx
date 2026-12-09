@@ -10,6 +10,7 @@ import {
   Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { validSettingsKey, type SettingsCredential } from "@/domain/service-settings/settings-client";
 import { ResourceAction, ResourceActions } from "./ResourceList";
@@ -74,7 +75,7 @@ export function SettingsCredentialActions({
       {ref && <ResourceAction ref={clearButton} icon={Trash2} label="清除凭据" danger disabled={disabled}
         onClick={() => openDialog({ kind: "clear", ref, attempted: false })} />}
     </ResourceActions>
-    {pending === "reveal" && <p role="status" className="text-xs text-muted-foreground">正在查看凭据…</p>}
+    {pending === "reveal" && <LoadingStatus size="xs" label="正在查看凭据…" />}
     {secret !== null && <p aria-label={`临时 ${label} 明文`} className="select-text break-all rounded-xl border border-border/60 px-3 py-2 font-mono text-xs">{secret}</p>}
 
     {dialog?.kind === "replace" && <Dialog open onOpenChange={open => { if (!open && !busy) closeDialog(); }}>

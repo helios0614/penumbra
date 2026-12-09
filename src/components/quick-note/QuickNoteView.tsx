@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ListRestart, MoreHorizontal, X } from "lucide-react";
 import type { QuickNote } from "@/domain/quick-note";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -54,7 +55,11 @@ export function QuickNoteView({ onBack }: { readonly onBack?: () => void }) {
           {onBack && <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" onClick={() => navigation.exit(onBack)} />}><X aria-hidden="true" /></TooltipTrigger><TooltipContent>返回桌面</TooltipContent></Tooltip>}
         </>} />
         <PageScrollArea scrollRef={navigation.overviewRef} hidden={Boolean(navigation.reader)} syncKey={`${state.date}:${state.page}:${navigation.reader?.id ?? "overview"}`} label="速记页面内容" topLabel="回到速记概览顶部" className="mt-3 sm:mt-4" contentClassName="space-y-3 pb-2">
-          {state.configLoading && <p role="status" className="mist-glass rounded-[24px] p-5 text-sm text-muted-foreground">正在读取时段与日期配置…</p>}
+          {state.configLoading && <SkeletonRegion label="正在读取时段与日期配置…" className="mist-glass rounded-[24px] p-4 sm:p-5">
+            <div className="grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((slot) => <Skeleton key={slot} className="h-9 w-full rounded-xl" />)}
+            </div>
+          </SkeletonRegion>}
           {state.configError && <div role="alert" className="mist-glass rounded-[24px] p-5 text-sm"><p>{state.configError}</p><Button variant="outline" className="mt-3 h-11" onClick={() => void controller?.loadConfig()}>重新读取配置</Button></div>}
           {state.config && <QuickNoteDateNavigation config={state.config} date={state.date} onChange={(date) => void controller?.selectDate(date)} />}
           <QuickNoteLogs state={logs.state} timeZone={state.config?.timeZone} onReconnect={logs.reconnect} />
@@ -64,7 +69,7 @@ export function QuickNoteView({ onBack }: { readonly onBack?: () => void }) {
         {navigation.reader && <div ref={navigation.readerRef} tabIndex={-1} className="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden pb-2 focus:outline-none sm:mt-4" aria-label="单篇速记阅读">
           {state.config ? <QuickNoteReader note={selectedNote} timeZone={state.config.timeZone} state={pageState} controller={controller} actionsRef={readerActions} onBack={navigation.back} onAction={action} /> : <div className="mist-glass rounded-[24px] p-4">
             <Button variant="ghost" className="h-11" onClick={navigation.back}>返回日期概览</Button>
-            <p role={state.configError ? "alert" : "status"} className="py-3 text-sm">{state.configError || "正在读取时段与日期配置…"}</p>
+            {state.configError ? <p role="alert" className="py-3 text-sm">{state.configError}</p> : <LoadingStatus label="正在读取时段与日期配置…" className="py-3" />}
             {state.configError && <Button variant="outline" className="h-11" onClick={() => void controller?.loadConfig()}>重新读取配置</Button>}
           </div>}
         </div>}

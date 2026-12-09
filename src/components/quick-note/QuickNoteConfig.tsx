@@ -5,6 +5,7 @@ import { createQuickNoteConfigController, INITIAL_CONFIG_STATE, type QuickNoteCo
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-select";
+import { LoadingStatus } from "@/components/ui/skeleton";
 
 const hourOptions = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${String(hour).padStart(2, "0")}:00` }));
 const cutoff = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
@@ -51,7 +52,7 @@ export function QuickNoteConfigForm({ state, controller, onClose }: {
   const locked = busy || state.needsReadback;
   return <form className="space-y-4 pb-4 text-sm" aria-label="编辑时段配置" aria-busy={busy} aria-describedby={state.error ? "quick-note-config-error" : undefined} noValidate onSubmit={(event) => { event.preventDefault(); void controller?.save(); }}>
     {state.config && <p className="break-words text-xs leading-5 text-muted-strong">业务时区：{state.config.timeZone} · 日界：{cutoff(state.config.dayBoundaryHour)}</p>}
-    {state.phase === "loading" && <p role="status" className="text-muted-foreground">正在读取服务端配置…</p>}
+    {state.phase === "loading" && <LoadingStatus label="正在读取服务端配置…" />}
     {state.draft && <>
       <div className="space-y-3 border-t border-border/60 pt-3">
         {state.draft.map((row, index) => <fieldset key={index} disabled={locked} className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-3 sm:grid-cols-2" aria-label={`第 ${index + 1} 个时段`}>

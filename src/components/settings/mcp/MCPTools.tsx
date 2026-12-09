@@ -3,6 +3,7 @@ import { ChevronRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { listTools, toggleTool, type MCPServer, type MCPTool } from "@/domain/mcp/mcp-client";
 import { useMCPTask } from "./useMCPTask";
 import { MCPFailure } from "./MCPShared";
@@ -37,7 +38,16 @@ export function MCPToolsDialog({ server, refresh, count, close }: {
       <DialogBody aria-label={`工具管理 ${id}`} className="min-w-0 text-xs">
         <div className="space-y-3 pb-3">
           <p className="leading-relaxed text-muted-foreground">加载可能连接服务器并发现工具。{!enabled && "当前服务器已停用，后端可能拒绝重新加载；已知工具配置仍保留。"}</p>
-          {read.state.busy && <p role="status" className="text-muted-foreground">正在加载工具…</p>}
+          {read.state.busy && !tools && <SkeletonRegion label="正在加载工具…" className="divide-y divide-border/60">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="space-y-2 py-3 first:pt-0">
+                <div className="flex items-center justify-between gap-3"><Skeleton className="h-3.5 w-36" /><Skeleton className="h-6 w-11 rounded-full" /></div>
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            ))}
+          </SkeletonRegion>}
+          {read.state.busy && tools && <LoadingStatus size="xs" label="正在加载工具…" />}
           <MCPFailure error={read.state.error ?? write.state.error} />
           {check && <div className="space-y-2 rounded-xl bg-warning/10 p-3 text-warning-foreground"><p>请核对最新服务器与工具状态；本次开关未自动重发。</p><Button size="compact" variant="outline" disabled={read.state.busy || !!read.state.error || tools === null} onClick={() => { setCheck(false); write.reset(); }}>已核对工具，继续操作</Button></div>}
           {tools?.length === 0 && <p className="text-muted-foreground">后端返回的工具列表为空。</p>}

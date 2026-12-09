@@ -2,6 +2,7 @@ import { Clock3, CloudSun, Home, MapPin, Navigation } from "lucide-react";
 import type { LocationController } from "@/application/location/location-controller";
 import type { LocationState } from "@/application/location/location-state";
 import { Switch } from "@/components/ui/switch";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { locationDistance, locationSummary, locationTime } from "./location-presentation";
 
 export function LocationOverview({ state, controller }: { readonly state: LocationState; readonly controller: LocationController | null }) {
@@ -27,7 +28,9 @@ export function LocationOverview({ state, controller }: { readonly state: Locati
       <Home className="mt-1 size-5 shrink-0 text-muted-strong" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-xl font-semibold">{summary.label}</p>
-        <p className="mt-1 break-words text-sm leading-6">{status?.address || (state.statusLoading && !status ? "正在读取最近位置…" : "尚无可显示的地址")}</p>
+        {status?.address ? <p className="mt-1 break-words text-sm leading-6">{status.address}</p>
+          : state.statusLoading && !status ? <SkeletonRegion label="正在读取最近位置…" className="mt-2 space-y-1.5"><Skeleton className="h-4 w-56 max-w-full" /><Skeleton className="h-3 w-36" /></SkeletonRegion>
+          : <p className="mt-1 break-words text-sm leading-6">尚无可显示的地址</p>}
       </div>
     </div>
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-primary/10 pt-3 text-xs text-muted-strong">

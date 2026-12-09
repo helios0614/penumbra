@@ -37,6 +37,7 @@ Claude 专用的 `.claude/skills/ui-dev.md` 只负责自动触发和指路，具
 - 移动端优先，先选择固定工作区或自然页面流，明确实际滚动容器。固定工作区的正文使用 `flex-1 min-h-0 overflow-y-auto`，自然页面流在稳定 Header 下复用 `PageScrollArea`，不要把多个模块分别压入限高滚动框。
 - 原生滚动容器使用 `.scrollbar-none`，公共 ScrollArea 隐藏原生及自绘滚动条；保留滚动、键盘焦点与内容可达性。页面回顶复用公共容器，不能每页复制 window 监听。具体消费方式见 `ui-patterns.md`。
 - 图标统一用 Lucide React；图标按钮必须同时有 tooltip 和 `aria-label`。
+- 加载状态统一按三档规范复用 `src/components/ui/skeleton.tsx`（整页/主列表/懒加载首次读取用 `SkeletonRegion` + `Skeleton`，弹框/Popover/局部刷新用 `LoadingStatus`，按钮/开关用自身 `loading`/`busy`），不在主页面使用无外壳裸文案或手写 CSS border 转圈。
 - 控件可见尺寸不等于交互目标尺寸；不要求所有移动端控件视觉高度达到 44px。主要独立触控目标优先保留 44px 的有效区域，紧凑工具栏／列表操作按 ui-patterns 的尺寸语义与间距处理，目标不得重叠；键盘焦点清晰，遵守 `prefers-reduced-motion`。
 - 单个组件文件超过 300 行时优先拆分，除非拆分会明显降低可读性。
 
@@ -69,4 +70,5 @@ Claude 专用的 `.claude/skills/ui-dev.md` 只负责自动触发和指路，具
 - [ ] 回顶是否绑定实际容器、达到足够阈值才显示、支持低动效并清理监听，位置恢复／Toast／Dialog 避让是否正常
 - [ ] 内容密集区域是否保持可读，未滥用毛玻璃
 - [ ] 图标按钮是否有 tooltip 和 `aria-label`
+- [ ] 加载状态是否按三档规范复用 `SkeletonRegion`/`Skeleton`、`LoadingStatus` 或控件自身 `loading`/`busy`，并保留 `role="status"` 与 `motion-reduce`
 - [ ] 触屏目标、键盘焦点、ARIA 状态、低动效偏好是否处理

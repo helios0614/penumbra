@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { readMessageHeart } from "@/domain/message/heart-client";
 import { CapabilityDetails } from "./CapabilityDetails";
 
@@ -22,7 +23,7 @@ export function HeartMarker({ messageId, conversationId }: { messageId: string; 
       <Heart aria-hidden="true" className="size-3" />心声
     </button>
     {open && <div className="capability-detail-scroll capability-detail-surface heart-detail-surface" tabIndex={0} role="region" aria-label="心声详情">
-      {state.kind === "loading" ? <p className="text-xs text-muted-foreground" role="status">正在读取心声…</p>
+      {state.kind === "loading" ? <LoadingStatus size="xs" label="正在读取心声…" />
         : state.kind === "error" ? <div className="text-xs text-muted-strong" role="alert">心声读取失败。<button type="button" className="min-h-9 px-2 underline" onClick={() => setAttempt(attempt + 1)}>重新读取</button></div>
         : state.content.length ? <CapabilityDetails fields={state.content.map(text => ({ label: "心声", text }))} />
         : <p className="text-xs text-muted-foreground">这条消息的心声已不可用。</p>}

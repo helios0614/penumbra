@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/calendar-utils";
 import type { ActivityState } from "@/application/activity/activity-state";
 import type { ActivityController } from "@/application/activity/activity-controller";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { FilterChip } from "@/components/ui/selection-control";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -58,7 +59,7 @@ export function ActivityControls({ state, controller }: { readonly state: Activi
               <Button variant="ghost" className="h-11 w-full justify-start rounded-lg px-3 text-xs" aria-pressed={state.query.kind === "recent"} onClick={selectRecent}>最近 3 小时</Button>
               <Button variant="ghost" className="h-11 w-full justify-start rounded-lg px-3 text-xs" aria-pressed={state.query.kind === "date"} disabled={!dateAvailable || !dates.size} onClick={openArchive}>归档日期</Button>
             </>}
-            {state.dates.loading && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">正在读取可用日期…</p>}
+            {state.dates.loading && <LoadingStatus size="xs" label="正在读取可用日期…" className="px-3 py-2" />}
             <ActivityReadIssue state={state} name="dates" text="归档日期读取失败" onRetry={() => void controller?.loadDates()} />
             {!state.dates.loading && !state.dates.error && !dates.size && <p className="px-3 py-2 text-xs text-muted-foreground">暂无可用的日志归档日期</p>}
           </PopoverContent>

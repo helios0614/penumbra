@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { ChevronLeft, ChevronRight, MessagesSquare, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, MessagesSquare, TriangleAlert } from "lucide-react";
 import { diaryCalendarWeeks, diaryDateLabel, diaryDateWeekday, diaryItemDescription, diaryItemStatus, diaryMonthLabel, diaryTitle, diaryUndatedItems, DIARY_WEEKDAYS } from "@/application/diary-reader/diary-calendar";
 import type { DiaryReader, DiaryState } from "@/application/diary-reader/diary-reader-state";
 import type { DiaryReaderController } from "@/application/diary-reader/diary-reader-controller";
@@ -104,7 +104,7 @@ export function DiarySelection({ date, item, known, preview, onOpen, onOpenChat,
       <span className="min-w-0 flex-1">
         <span className="mt-1.5 block text-base font-semibold leading-7 text-foreground [overflow-wrap:anywhere] sm:text-lg">{title}</span>
         {excerpt && <span className="mt-1.5 line-clamp-2 whitespace-pre-line text-[13px] font-normal leading-6 text-muted-strong [overflow-wrap:anywhere]" data-diary-excerpt="true">{excerpt}</span>}
-        {detail?.loading && !excerpt && <span className="mt-1.5 block text-xs font-normal leading-6 text-muted-foreground">正在读取正文预览…</span>}
+        {detail?.loading && !excerpt && <span className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-normal leading-6 text-muted-foreground"><LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />正在读取正文预览…</span>}
         {detail?.error && <span className="mt-1.5 block text-xs font-normal leading-6 text-muted-strong">正文预览暂不可用，可进入阅读重试。</span>}
       </span>
       <ChevronRight className="mt-1 size-4 text-muted-strong" aria-hidden="true" />

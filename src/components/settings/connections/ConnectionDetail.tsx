@@ -9,6 +9,7 @@ import { ModelDiscovery } from "./ModelDiscovery";
 import { ConnectionReferenceFacts } from "./ConnectionReferences";
 import { AppSelect } from "@/components/ui/app-select";
 import { Switch } from "@/components/ui/switch";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRegistryTask } from "./useRegistryTask";
 
@@ -131,7 +132,7 @@ export function ConnectionDetail({ id: initialId, onSaved, onUpdated, onClose, f
         {version.state.data && (version.state.data.migration_required || version.state.data.diagnosticCount > 0 || version.state.data.deferredCount > 0) && <RegistryVersion value={version.state.data} />}
         <ConnectionError error={read.state.error} onRetry={() => { void refresh(snapshot !== null); }} />
         <ConnectionError error={write.state.error} />
-        {read.state.status === "loading" && <p role="status" className="text-xs text-muted-foreground">正在读取连接…</p>}
+        {read.state.status === "loading" && <LoadingStatus size="xs" label="正在读取连接…" />}
         {notice && <p role="status" className="text-xs leading-relaxed text-muted-strong">{notice}</p>}
         {needsCheck && <section aria-label="核对当前状态" className="space-y-2 rounded-xl bg-warning/10 p-3 text-warning-foreground">
           <p className="break-all text-xs leading-relaxed">不会自动重放写入，Key 输入已清理。{snapshot && <>当前：{snapshot.name} · {displayBaseUrl(snapshot.base_url)} · {snapshot.transport} · {snapshot.enabled ? "启用" : "停用"} · {snapshot.credential.configured ? "Key 已配置" : "Key 未配置"} · 预填模型 {snapshot.default_model ?? "无"}</>}</p>
@@ -184,7 +185,7 @@ export function ConnectionDetail({ id: initialId, onSaved, onUpdated, onClose, f
         {confirm ? <div role="group" aria-label="确认连接操作" className="w-full space-y-2.5">
           <p className="break-words text-xs font-medium text-foreground">{confirm === "save" ? `确认${id ? "保存" : "创建"}连接「${draft.name}」？` : "确认清除当前连接的 API Key？相关调用可能失败。"}</p>
           {creatingForDiscovery && !id && <p className="text-xs text-muted-strong">确认后将实际创建并保存连接，再获取模型。</p>}
-          {id && refs.state.status === "loading" && <p role="status" className="text-xs text-muted-strong">正在核对本次操作的引用影响…</p>}
+          {id && refs.state.status === "loading" && <LoadingStatus size="xs" label="正在核对本次操作的引用影响…" />}
           {id && impact && refs.state.status !== "loading" && <>
             <div className="flex items-start gap-2"><Switch checked={consent} aria-label="确认共享影响" onCheckedChange={setConsent} />
               <p className="min-w-0 pt-2 text-xs leading-relaxed text-muted-strong">{references ? "已核对引用影响" : "引用暂未核实，我确认潜在影响"}；修改可能使相关调用失败，不自动切换。</p></div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { discoverModels } from "@/domain/registry/registry-client";
 import { RegistryError, validLiteral, type Connection, type DiscoveredModels, type ProbeProtocol } from "@/domain/registry/registry-types";
 import { useRegistryTask } from "./useRegistryTask";
@@ -54,7 +55,7 @@ export function ModelDiscovery({ connection, disabled, unsaved, value = "", auto
         <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] max-h-[min(26rem,var(--available-height))] gap-2 overflow-hidden rounded-xl p-1">
           <Input surface="translucent" aria-label="筛选已获取的模型" placeholder="搜索模型" value={search} onChange={event => setSearch(event.target.value)} />
           <div aria-live="polite" className="space-y-1 px-2 text-xs text-muted-strong">
-            {loading && <p>正在获取模型…</p>}
+            {loading && <LoadingStatus size="xs" label="正在获取模型…" />}
             {failed.length > 0 && <p>{failed.join("、")} 来源未成功（请求失败或超时）。{succeeded ? "可选择已获取的候选。" : "仍可手动输入。"}</p>}
             {!loading && succeeded && models.length === 0 && <p>远端返回空模型列表；保留手动输入。</p>}
             {models.length > 0 && filtered.length === 0 && <p>没有匹配的模型。</p>}

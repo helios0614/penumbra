@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { ToastProvider } from "@/components/ui/toast";
 import { validHttpsBaseAddress } from "@/domain/service-settings/service-address";
 import {
@@ -124,28 +125,31 @@ function SpeechSettingsPanel() {
 
   return <>
     <section aria-label="语音服务设置" className="mist-glass min-w-0 divide-y divide-border/60 rounded-[22px] bg-background/70! dark:bg-background/50!">
-      {(!snapshot || !current) && <div className="space-y-2 px-4 py-4 sm:px-5">
-        {pending?.kind === "read" && <p role="status" className="text-xs text-muted-foreground">正在读取语音服务配置…</p>}
+      {(!current && (snapshot || error)) && <div className="space-y-2 px-4 py-4 sm:px-5">
+        {pending?.kind === "read" && <LoadingStatus size="xs" label="正在读取语音服务配置…" />}
         {snapshot && <p className="text-xs text-muted-foreground">当前显示上次读取的配置。</p>}
         {feedback("page")}
       </div>}
       <section aria-label="TTS 语音合成" className="space-y-3 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">TTS · 语音合成</h3>
-          {snapshot && <div className="min-w-32 max-w-full">
+          {snapshot ? <div className="min-w-32 max-w-full">
             <AppSelect ariaLabel="语音合成 Provider" surface="translucent" controlSize="comfortable" options={ttsProviders}
               value={snapshot.provider} disabled={disabled} onValueChange={provider => {
                 if (provider !== snapshot.provider) void speech.write({ kind: "save", scope: "provider", patch: { tts_provider: provider } });
               }} />
-          </div>}
+          </div> : pending?.kind === "read" && <Skeleton className="h-10 w-32 rounded-xl" />}
         </div>
-        {pending?.scope === "provider" && <p role="status" className="text-xs text-muted-foreground">正在保存 Provider…</p>}
+        {pending?.scope === "provider" && <LoadingStatus size="xs" label="正在保存 Provider…" />}
         {feedback("provider")}
-        {snapshot && config(snapshot.provider)}
+        {snapshot ? config(snapshot.provider) : pending?.kind === "read" && <SkeletonRegion label="正在读取语音服务配置…" className="space-y-3 pt-1">
+          <div className="grid gap-3 sm:grid-cols-2"><Skeleton className="h-11 w-full rounded-xl" /><Skeleton className="h-11 w-full rounded-xl" /></div>
+          <Skeleton className="h-8 w-28 rounded-xl" />
+        </SkeletonRegion>}
       </section>
       <section aria-label="ASR 语音识别" className="space-y-3 px-4 py-4 sm:px-5">
         <h3 className="text-sm font-semibold">ASR · 语音识别 <span className="ml-2 text-xs font-normal text-muted-foreground">MiniMax</span></h3>
-        {config("asr")}
+        {snapshot ? config("asr") : pending?.kind === "read" && <div aria-hidden="true" className="grid gap-3 pt-1 sm:grid-cols-2"><Skeleton className="h-11 w-full rounded-xl" /><Skeleton className="h-11 w-full rounded-xl" /></div>}
       </section>
     </section>
     {confirm && <AlertDialog open onOpenChange={open => { if (!open) setConfirm(null); }}>

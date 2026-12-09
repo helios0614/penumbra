@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { AppSelect } from "@/components/ui/app-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
   readCacheSettings, setCacheEnabled, setKeepalive, setSystemCacheTtl, type SystemCacheTtl,
@@ -23,6 +24,10 @@ export function SettingsAdvanced() {
   return <div className="mist-glass min-w-0 divide-y divide-border/60 rounded-[22px] bg-background/70! dark:bg-background/50!">
     <section aria-label="缓存配置" className="space-y-2 px-4 py-4 sm:px-5">
       <h3 className="text-sm font-semibold">缓存配置</h3>
+      {!value && pending === "read" && <SkeletonRegion label="正在读取配置…" className="space-y-3 pt-1">
+        <div className="flex items-center justify-between gap-3"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-6 w-11 rounded-full" /></div>
+        <div className="flex items-center justify-between gap-3"><Skeleton className="h-3.5 w-40" /><Skeleton className="h-9 w-24 rounded-xl" /></div>
+      </SkeletonRegion>}
       {value && <>
         <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
           <span>缓存总开关</span>
@@ -39,6 +44,10 @@ export function SettingsAdvanced() {
     </section>
     <section aria-label="缓存保活" className="space-y-2 px-4 py-4 sm:px-5">
       <h3 className="text-sm font-semibold">缓存保活</h3>
+      {!value && pending === "read" && <div aria-hidden="true" className="flex items-center justify-between gap-3 pt-1">
+        <div className="space-y-2"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-3 w-52 max-w-full" /></div>
+        <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
+      </div>}
       {value && <>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -53,7 +62,7 @@ export function SettingsAdvanced() {
           onSave={next => save(signal => setKeepalive({ cache_keepalive_threshold_min: next }, signal))} />}
       </>}
     </section>
-    {(pending || error) && <div className="px-4 py-3 sm:px-5">
+    {((pending && (value || pending === "save")) || error) && <div className="px-4 py-3 sm:px-5">
       <SettingsReadbackStatus pending={pending} error={error} onRefresh={() => { void refresh(); }} />
     </div>}
   </div>;

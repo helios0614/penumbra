@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { ActivityState } from "@/application/activity/activity-state";
 import type { ActivityController } from "@/application/activity/activity-controller";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { ActivityReadIssue } from "./ActivityFeedback";
 import { WifiNetworkDialog } from "./WifiNetworkDialog";
 
@@ -13,7 +14,7 @@ export function WifiSceneSettings({ state, controller }: { readonly state: Activ
     <div className="space-y-2">
       {state.phone.data?.status.wifi.availability === "permission_denied" && <p className="text-xs leading-5 text-warning">手机未授予 Wi-Fi 读取权限，请在 Android 端检查 Wi-Fi、精确位置权限及系统位置开关。</p>}
       {state.phone.data?.status.wifi.fresh && state.phone.data.status.wifi.scene === "unknown" && <p className="text-xs leading-5 text-muted-foreground">手机最近一次采样未能识别网络，请检查手机权限或核对已保存标记。</p>}
-      {state.wifi.loading && <p role="status" className="text-xs text-muted-foreground">正在读取 Wi-Fi 标记…</p>}
+      {state.wifi.loading && <LoadingStatus size="xs" label="正在读取 Wi-Fi 标记…" />}
       <ActivityReadIssue state={state} name="wifi" text="网络标记暂不可用" onRetry={() => void controller?.loadWifi()} />
       {state.notice?.error && state.notice.source === "wifi" && <p role="alert" className="text-xs leading-5 text-muted-strong">{state.notice.text}</p>}
       <div className="divide-y divide-primary/10">

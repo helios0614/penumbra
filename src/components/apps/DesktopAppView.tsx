@@ -157,7 +157,7 @@ export function DesktopAppView({
 function AppLoading() {
   return (
     <div className="grid min-h-0 flex-1 place-items-center text-primary">
-      <LoaderCircle className="size-7 animate-spin" aria-label="正在打开应用" />
+      <LoaderCircle className="size-7 animate-spin motion-reduce:animate-none" aria-label="正在打开应用" />
     </div>
   );
 }

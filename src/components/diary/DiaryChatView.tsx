@@ -6,6 +6,7 @@ import { AiNameContext } from "@/components/identity/AiNameContext";
 import { useDisplayNames } from "@/components/identity/useDisplayNames";
 import { Sender } from "@/components/chat/Sender";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { MessageEditDialog } from "@/components/chat/MessageEditDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import type { DiaryMessage } from "@/domain/diary/diary-chat-types";
@@ -78,7 +79,7 @@ export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryI
     </div>
     <Button type="button" variant="ghost" className="size-11 shrink-0" aria-label="刷新对话" disabled={!controller || state.loading || !!state.mutation} onClick={() => void controller?.refresh()}><RefreshCw className={state.loading ? "size-4 animate-spin motion-reduce:animate-none" : "size-4"} aria-hidden="true" /></Button>
   </header>} notices={<>
-    {state.loading && <p role="status" className="shrink-0 px-4 py-2 text-xs text-muted-strong">{state.messages === null ? "正在读取对话…" : "正在刷新对话…"}</p>}
+    {state.loading && <LoadingStatus size="xs" className="shrink-0 px-4 py-2" label={state.messages === null ? "正在读取对话…" : "正在刷新对话…"} />}
     {state.error && <div role="alert" className="shrink-0 px-4 py-2 text-sm leading-6"><p>{state.error.message}</p><Button type="button" variant="ghost" size="sm" disabled={state.loading} onClick={() => void controller?.refresh()}>重试读取</Button></div>}
     {state.sendError && <p role="alert" className="shrink-0 px-4 py-2 text-xs leading-5 text-muted-strong">{state.sendError}</p>}
     {actionError && !confirmation && <p role="alert" className="shrink-0 px-4 py-2 text-xs leading-5 text-muted-strong">{actionError}</p>}

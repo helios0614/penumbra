@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Eye, EyeOff, FlaskConical, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -52,7 +53,20 @@ export function ConnectionsList() {
         {notice && <p role="status" className="text-xs text-muted-strong">{notice}</p>}
       </header>
       <PageScrollArea label="连接列表" topLabel="回到连接列表顶部" contentClassName="divide-y divide-border/60">
-        {!value && task.state.status === "loading" && <p role="status" className="px-4 py-5 text-xs text-muted-foreground sm:px-5">正在读取连接…</p>}
+        {!value && task.state.status === "loading" && <SkeletonRegion label="正在读取连接…" className="divide-y divide-border/60">
+          {[0, 1, 2, 3].map((item) => (
+            <div key={item} className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Skeleton className="size-3.5 shrink-0" />
+                <Skeleton className="h-3.5 w-32" />
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="size-5 rounded-md" />
+              </div>
+            </div>
+          ))}
+        </SkeletonRegion>}
         {value?.connections.length === 0 && <p className="px-4 py-6 text-xs text-muted-foreground sm:px-5">暂无连接，可新增连接。</p>}
         {value?.connections.map(connection => <ConnectionRow key={connection.id} connection={connection} expanded={expanded === connection.id}
           onExpand={() => setExpanded(previous => previous === connection.id ? null : connection.id)} onRefresh={refresh}

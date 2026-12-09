@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { SettingsView } from '@/components/settings/SettingsView';
+import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton';
 import { closeSettingsHistory, isSettingsPath, pushSettingsHistory } from '@/components/settings/settings-navigation';
 import { DesktopApps } from '@/components/desktop/DesktopApps';
 import {
@@ -355,9 +356,11 @@ function AppDock({
  */
 function WidgetSkeleton() {
   return (
-    <div className="h-full w-full flex items-center justify-center">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-    </div>
+    <SkeletonRegion label="正在加载小组件…" className="flex h-full w-full flex-col justify-center gap-2.5 p-4">
+      <Skeleton className="h-3.5 w-20" />
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-2/3" />
+    </SkeletonRegion>
   );
 }
 

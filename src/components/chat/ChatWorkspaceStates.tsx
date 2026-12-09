@@ -1,7 +1,8 @@
-import { ArrowLeft, LoaderCircle, MessageCircle, RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, MessageCircle, RefreshCw, TriangleAlert } from "lucide-react";
 
 import type { ChatWorkspaceSafeUiError } from "@/components/chat-workspace";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 
 export function ChatWorkspaceLoading({
   onBack,
@@ -34,16 +35,10 @@ export function ChatWorkspaceLoading({
           <SkeletonLine className="w-36" />
         </div>
         <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-muted-foreground">
-          <span className="flex items-center gap-2 text-sm">
-            <LoaderCircle
-              className="size-4 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            正在加载会话工作区
-          </span>
+          <LoadingStatus label="正在加载会话工作区" className="text-muted-foreground" />
         </div>
         <div className="border-t border-border p-4">
-          <div className="mist-solid mx-auto h-12 max-w-[720px] animate-pulse rounded-lg bg-muted/30 motion-reduce:animate-none" />
+          <Skeleton className="mist-solid mx-auto h-12 max-w-[720px] rounded-lg" />
         </div>
       </div>
     </div>
@@ -153,11 +148,7 @@ function ChatBackButton({ onBack }: { readonly onBack: () => void }) {
 }
 
 function SkeletonLine({ className }: { readonly className?: string }) {
-  return (
-    <div
-      className={`h-3 animate-pulse rounded-full bg-muted/55 motion-reduce:animate-none ${className ?? ""}`}
-    />
-  );
+  return <Skeleton className={className ? `h-3 ${className}` : "h-3"} />;
 }
 
 function getErrorTitle(code: ChatWorkspaceSafeUiError["code"]): string {

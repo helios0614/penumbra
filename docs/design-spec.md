@@ -522,6 +522,18 @@ Button 的视觉优先级由当前交互场景决定，不仅由操作名称决�
 
 只在键盘导航时显示 focus ring，鼠标点击不显示。
 
+### 5.6 加载状态（Loading）
+
+统一复用 `src/components/ui/skeleton.tsx` 提供的三项基础原语，不再手写 CSS 边框转圈或在主页面直接输出无样式裸文案：
+
+| 档位 | 适用场景 | 实现约定 |
+|---|---|---|
+| 骨架屏（`Skeleton` + `SkeletonRegion`） | 整页/懒加载路由、主列表、结构固定面板的首次读取 | 占位条使用 `bg-foreground/8 dark:bg-foreground/12`、`animate-pulse motion-reduce:animate-none`；单行文字用 `rounded-full`，控件/缩略图块对齐对应圆角（`rounded-xl` / `rounded-2xl`）；容器带 `role="status"`、`aria-busy="true"` 与 `sr-only` 状态文案 |
+| 轻转圈 + 文案（`LoadingStatus`） | 弹框正文、Popover、引用核对、已有快照时的刷新 | 左侧 `LoaderCircle`（`size="xs"` 用 `size-3.5` + `12px`，默认 `size="sm"` 用 `size-4` + `14px`），带 `animate-spin motion-reduce:animate-none`，文字用 `text-muted-strong` |
+| 控件内联态 | 按钮、开关、刷新图标、折叠单字段摘要 | `Button loading`、`Switch busy`、刷新图标 `animate-spin motion-reduce:animate-none`；不在紧凑单字段摘要中强加骨架或大转圈 |
+
+懒加载路由的 `Suspense` 兜底必须保留目标区域的 Surface 外壳（例如设置页的 `mist-glass rounded-[22px]`），避免切页时在壁纸上直接浮出裸文字。
+
 ---
 
 ## 6. 附加约定

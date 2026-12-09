@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Cable, Pencil, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FEATURE_GROUPS, FEATURE_NAMES, type FeatureUsage } from "@/domain/registry/feature-bindings";
 import { ConnectionError, RegistryVersion } from "../connections/ConnectionShared";
@@ -46,7 +47,27 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
         {notice && <p role="status" className="text-xs text-muted-strong">{notice}</p>}
       </header>
       <PageScrollArea label="功能分配列表" topLabel="回到功能分配顶部" contentClassName="space-y-4 px-4 py-3.5 sm:px-5">
-        {!snapshot && read.state.status === "loading" && <p role="status" className="py-2 text-xs text-muted-foreground">正在读取功能分配…</p>}
+        {!snapshot && read.state.status === "loading" && <SkeletonRegion label="正在读取功能分配…" className="space-y-4">
+          {[0, 1].map((group) => (
+            <div key={group} className="space-y-2">
+              <Skeleton className="h-3 w-20" />
+              <div className="divide-y divide-border/50">
+                {[0, 1].map((row) => (
+                  <div key={row} className="space-y-2 py-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton className="h-3.5 w-28" />
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="h-3 w-14" />
+                        <Skeleton className="size-5 rounded-md" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-3 w-56 max-w-full" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </SkeletonRegion>}
         {snapshot && FEATURE_GROUPS.map(group => <section key={group.name} aria-label={group.name}>
           <h4 className="mb-1 flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground"><span aria-hidden="true" className="h-3 w-0.5 rounded-full bg-primary/70" />{group.name}</h4>
           <div className="divide-y divide-border/50">{group.usages.map(usage => {

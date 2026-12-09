@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArrowUpDown, LoaderCircle, MoreHorizontal, Plus, Settings, Sparkles, X } from "lucide-react";
+import { Archive, ArrowUpDown, MoreHorizontal, Plus, Settings, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -267,13 +268,23 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
               </Button>
             </section>
           ) : home.loading && !overview ? (
-            <section
-              className="mist-glass flex items-center justify-center gap-2 rounded-[24px] px-4 py-10 text-sm text-muted-strong"
-              role="status"
+            <SkeletonRegion
+              label="正在读取今日打卡…"
+              className="mist-glass divide-y divide-border/50 rounded-[24px] px-4 py-2 sm:px-5"
             >
-              <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-              正在读取今日打卡…
-            </section>
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="flex items-center justify-between gap-3 py-3.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Skeleton className="size-10 shrink-0 rounded-2xl" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-3 w-20" />
+                    </div>
+                  </div>
+                  <Skeleton className="size-9 shrink-0 rounded-full" />
+                </div>
+              ))}
+            </SkeletonRegion>
           ) : home.error && !overview ? (
             <section className="mist-glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-4">
               <p role="alert" className="min-w-0 flex-1 text-sm text-muted-strong">

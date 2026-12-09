@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 import { useReadonlyDialogFrame } from "./useReadonlyDialogFrame";
 import "./global-search.css";
 
@@ -21,7 +22,7 @@ export function ReadonlyConversationDialog({ open, onClose, description, status,
         {status === "unavailable" ? <p role="status">原文已不可用，可能没有可追溯的来源、已被删除或当前无法读取。</p>
           : status === "empty" ? <p role="status">此来源范围内没有可显示的原文消息。</p>
           : status === "failed" ? <div role="alert"><p>原文读取失败，请稍后重试。</p><Button variant="ghost" className="mt-2" onClick={onRetry}>重新读取</Button></div>
-          : status === "ready" ? children : <p role="status">正在读取原文…</p>}
+          : status === "ready" ? children : <LoadingStatus label="正在读取原文…" className="py-4" />}
       </DialogBody>
     </DialogContent>
   </Dialog>;

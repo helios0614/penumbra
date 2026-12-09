@@ -1,10 +1,8 @@
-import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/skeleton";
 
 export function Loading({ children }: { readonly children: string }) {
-  return <p className="flex items-center gap-2 text-sm text-muted-strong" role="status">
-    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{children}
-  </p>;
+  return <LoadingStatus label={children} />;
 }
 
 export function ReadError({ title, message, retry, label }: {

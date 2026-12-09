@@ -6,6 +6,7 @@ import { activityCounts, activityEventLabel, eventDate, eventTime, filterActivit
 import { activityEventDetails, filterActivityTimeline, projectActivityTimeline, timelineEvents, type ActivityTimelineEntry } from "@/application/activity/activity-timeline";
 import type { ActivityRecord } from "@/domain/activity";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 
 import { ActivityReadIssue } from "./ActivityFeedback";
 
@@ -28,7 +29,18 @@ export function ActivityTimeline({ state, controller }: { readonly state: Activi
       <span className="text-[11px] text-muted-foreground">{state.logs.data ? `共 ${counts.all} 条事件 · 电脑 ${counts.pc} · 手机 ${counts.phone}` : state.logs.error ? "暂无可用记录" : ""}{state.logs.loading ? " · 同步中…" : ""}</span>
     </div>
     <div className="px-4"><ActivityReadIssue state={state} name="logs" text="活动记录读取失败" onRetry={() => void controller?.loadLogs()} /></div>
-    {!state.logs.data && state.logs.loading && <p role="status" className="px-5 py-12 text-center text-sm text-muted-foreground">正在读取活动记录…</p>}
+    {!state.logs.data && state.logs.loading && <SkeletonRegion label="正在读取活动记录…" className="divide-y divide-primary/10 px-4 sm:px-5">
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className="grid min-h-11 grid-cols-[5rem_1.25rem_minmax(0,1fr)] items-center gap-2 py-2.5 sm:gap-3">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="size-4 rounded-md" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-3.5 w-44 max-w-full" />
+            <Skeleton className="h-3 w-28" />
+          </div>
+        </div>
+      ))}
+    </SkeletonRegion>}
     {!state.logs.error && state.logs.data && !rows.length && <p className="px-5 py-12 text-center text-sm text-muted-foreground">当前范围内暂无{state.device === "pc" ? "电脑" : state.device === "phone" ? "手机" : ""}活动记录。</p>}
     {visible.length > 0 && <ol className="px-4 sm:px-5">{visible.map((entry, index) => {
       const event = timelineEvents(entry)[0];
