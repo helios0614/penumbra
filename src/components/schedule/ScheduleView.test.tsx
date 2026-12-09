@@ -7,7 +7,7 @@ import type { ManagedScheduleKind, Schedule } from "@/domain/schedule";
 import { TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogDescription } from "@/components/ui/alert-dialog";
-import { Dialog, DialogBody, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import { SchedulePage } from "./ScheduleView";
 import { ScheduleRows } from "./ScheduleRows";
 import { ScheduleCancelDialog } from "./ScheduleCancelDialog";
@@ -161,19 +161,41 @@ describe("real control callbacks without browser automation", () => {
     const busy = ScheduleCancelDialog({ item: row("alarm"), state: { ...initialScheduleState, pending: "sch_1" }, controller: null, onClose: close });
     const cancel = vi.fn(); find(busy, AlertDialog).props.onOpenChange?.(false, { cancel } as never); expect(cancel).toHaveBeenCalled();
   });
-  it("exposes an app-wide online alarm notice whose dismissal is local and makes no mutation", () => {
+  it("exposes a clean paper-note alarm notice with split time, queue progress and local-only dismissal", () => {
     const dismiss = vi.fn(), notice = ScheduleReminder({ notice: { type: "schedule-alarm", id: "a", content: "在线提醒", triggerAt: "2001-01-01 09:00" }, count: 2, dismiss });
     expect(find(notice, Dialog).props.open).toBe(true);
-    expect(renderToStaticMarkup(<>{find(notice, DialogDescription).props.children}{find(notice, DialogBody).props.children}</>)).toContain("关闭此提醒仅关闭本地提示");
-    find(notice, Button).props.onClick?.({} as never); expect(dismiss).toHaveBeenCalledOnce();
+    const content = find(notice, DialogContent);
+    expect(content.props.className).toContain("z-[200]");
+    expect(content.props.className).toContain("max-w-[400px]");
+    expect(content.props.className).toContain("min-h-[272px]");
+    expect(content.props.overlayClassName).toContain("z-[200]");
+    const html = renderToStaticMarkup(<Dialog open>{find(notice, DialogHeader)}{find(notice, DialogBody)}</Dialog>);
+    expect(html).toContain("ALARM");
+    expect(html).toContain("闹钟提醒");
+    expect(html).toContain("共 2 条");
+    expect(html).toContain("09:00");
+    expect(html).toContain("2001-01-01");
+    expect(html).toContain("在线提醒");
+    expect(html).toContain("font-decorative");
+    expect(html).toContain("normal-nums");
+    expect(html).not.toMatch(/服务器时间|服务器本地时间|已收到在线触发通知|模型回复请在对话中查看|关闭此提醒仅关闭本地提示/);
+    const button = find(notice, Button);
+    expect(renderToStaticMarkup(<>{button.props.children}</>)).toContain("下一条（还有 1 条）");
+    button.props.onClick?.({} as never); expect(dismiss).toHaveBeenCalledOnce();
+    const single = ScheduleReminder({ notice: { type: "schedule-alarm", id: "b", content: "单条提醒", triggerAt: "legacy text" }, count: 1, dismiss });
+    expect(renderToStaticMarkup(<>{find(single, DialogBody).props.children}</>)).toContain("时间格式异常：legacy text");
+    expect(renderToStaticMarkup(<>{find(single, Button).props.children}</>)).toBe("知道了");
     expect(find(ScheduleReminder({ count: 0, dismiss }), Dialog).props.open).toBe(false);
   });
-  it("uses a neutral camera-start notice for the shared monitor event without implying screenshot or response success", () => {
+  it("uses a clean neutral camera-start notice for the shared monitor event without implying screenshot or response success", () => {
     const dismiss = vi.fn(), notice = ScheduleReminder({ notice: { type: "monitor-alert", content: "<img src=private.jpg>查看一下" }, count: 1, dismiss });
     expect(find(notice, Dialog).props.open).toBe(true);
-    const html = renderToStaticMarkup(<>{find(notice, DialogDescription).props.children}{find(notice, DialogBody).props.children}</>);
-    expect(html).toContain("尚未确认截图或回复结果"); expect(html).toContain("&lt;img"); expect(html).not.toContain("<img");
-    expect(html).not.toMatch(/执行成功|截图成功|定时查岗已完成|服务器本地时间/);
+    const html = renderToStaticMarkup(<Dialog open>{find(notice, DialogHeader)}{find(notice, DialogBody)}</Dialog>);
+    expect(html).toContain("CHECK-IN");
+    expect(html).toContain("查岗提醒");
+    expect(html).toContain("开始查看摄像头");
+    expect(html).toContain("&lt;img"); expect(html).not.toContain("<img");
+    expect(html).not.toMatch(/执行成功|截图成功|定时查岗已完成|服务器时间|服务器本地时间|已收到在线触发通知|模型回复请在对话中查看|尚未确认截图或回复结果/);
     find(notice, Button).props.onClick?.({} as never); expect(dismiss).toHaveBeenCalledOnce();
   });
   it("describes monitor cancellation as a soft mark and retains the claim boundary", () => {
