@@ -14,7 +14,7 @@ export function ConnectionReferenceFacts({ value }: { value: References }) {
     <p>{value.references.length} 项引用 · {value.unresolved.length} 项无法解析</p>
     <ul className="space-y-1 text-muted-strong">
       {value.references.map((ref, index) => <li key={index} className="break-all">{label(ref)}</li>)}
-      {value.unresolved.map((ref, index) => <li key={`u${index}`} className="break-all text-warning">无法解析 · {label(ref)}</li>)}
+      {value.unresolved.map((ref, index) => <li key={`u${index}`} className="break-all text-warning-foreground">无法解析 · {label(ref)}</li>)}
     </ul>
   </div>;
 }

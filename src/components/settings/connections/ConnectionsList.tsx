@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, Eye, FlaskConical, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, FlaskConical, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
@@ -36,19 +36,24 @@ export function ConnectionsList() {
   const current = value?.connections.find(connection => connection.id === modal?.id);
   return <TooltipProvider>
     <section aria-label="连接管理面板" className="mist-glass flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-[22px] bg-background/70! dark:bg-background/50!">
-      <header className="shrink-0 space-y-2 border-b border-border/60 px-3 py-3 sm:px-4">
+      <header className="shrink-0 space-y-2 border-b border-border/60 px-4 py-3.5 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">连接管理 <span className="ml-1 font-normal text-muted-foreground">{value?.connections.length ?? "—"}</span></h3>
-          <div className="flex gap-1"><Button variant="ghost" size="icon" aria-label="刷新列表" title="刷新列表" disabled={task.state.status === "loading"} onClick={() => { void refresh(); }}><RefreshCw aria-hidden="true" /></Button>
-            <Button size="compact" onClick={() => setModal({ kind: "edit", id: null })}><Plus aria-hidden="true" />新增连接</Button></div>
+          <div className="flex items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger render={<Button variant="ghost" size="icon" aria-label="刷新列表" title="刷新列表" disabled={task.state.status === "loading"} onClick={() => { void refresh(); }}><RefreshCw aria-hidden="true" className={task.state.status === "loading" ? "animate-spin motion-reduce:animate-none" : undefined} /></Button>} />
+              <TooltipContent>刷新列表</TooltipContent>
+            </Tooltip>
+            <Button size="compact" onClick={() => setModal({ kind: "edit", id: null })}><Plus aria-hidden="true" />新增连接</Button>
+          </div>
         </div>
-        {value && <RegistryVersion value={value} />}
+        {value && (value.migration_required || value.diagnosticCount > 0 || value.deferredCount > 0) && <RegistryVersion value={value} />}
         <ConnectionError error={task.state.error} onRetry={() => { void refresh(); }} />
         {notice && <p role="status" className="text-xs text-muted-strong">{notice}</p>}
       </header>
       <PageScrollArea label="连接列表" topLabel="回到连接列表顶部" contentClassName="divide-y divide-border/60">
-        {!value && task.state.status === "loading" && <p role="status" className="p-4 text-xs">正在读取连接…</p>}
-        {value?.connections.length === 0 && <p className="p-4 text-xs text-muted-foreground">暂无连接，可新增连接。</p>}
+        {!value && task.state.status === "loading" && <p role="status" className="px-4 py-5 text-xs text-muted-foreground sm:px-5">正在读取连接…</p>}
+        {value?.connections.length === 0 && <p className="px-4 py-6 text-xs text-muted-foreground sm:px-5">暂无连接，可新增连接。</p>}
         {value?.connections.map(connection => <ConnectionRow key={connection.id} connection={connection} expanded={expanded === connection.id}
           onExpand={() => setExpanded(previous => previous === connection.id ? null : connection.id)} onRefresh={refresh}
           onAction={kind => { setNotice(""); setModal({ kind, id: connection.id }); }} actionRefs={actionRefs.current} />)}
@@ -93,9 +98,10 @@ function ConnectionRow({ connection, expanded, onExpand, onAction, onRefresh, ac
     });
     if (result) toast.show({ type: "success", text: "Key 已复制" });
   };
+  const revealing = reveal.state.data !== null || reveal.state.status === "loading";
   const actions = [
-    { kind: "reveal", label: reveal.state.data !== null || reveal.state.status === "loading" ? "隐藏" : "查看", icon: Eye, action: () => {
-      if (reveal.state.data !== null || reveal.state.status === "loading") reveal.reset();
+    { kind: "reveal", label: revealing ? "隐藏" : "查看", icon: revealing ? EyeOff : Eye, action: () => {
+      if (revealing) reveal.reset();
       else if (connection.credential.secret_ref) void reveal.run(signal => revealCredential(connection.id, connection.credential.secret_ref!, { signal }));
     }, disabled: !connection.credential.configured || review },
     { kind: "copy", label: "复制", icon: Copy, action: () => { void copyKey(); }, disabled: !connection.credential.configured || review || copy.state.status === "loading" },
@@ -108,8 +114,10 @@ function ConnectionRow({ connection, expanded, onExpand, onAction, onRefresh, ac
     feedback={(copyNotice || copy.state.error || reveal.state.error) ? <div className="space-y-2">
       {copyNotice && <p role="status" className="text-xs text-muted-strong">{copyNotice}</p>}
       <ConnectionError error={copy.state.error ?? reveal.state.error} />
-      {review && !checked && <Button size="sm" variant="outline" onClick={() => { void onRefresh().then(result => { if (result) setChecked(true); }); }}>重新读取凭据状态</Button>}
-      {review && <Button size="sm" variant="outline" disabled={!checked} onClick={() => { setReview(false); copy.reset(); reveal.reset(); setCopyNotice("已核对，可再次明确点击复制。"); }}>已核对，允许重新复制</Button>}
+      {review && <div className="flex flex-wrap gap-2">
+        {!checked && <Button size="compact" variant="outline" onClick={() => { void onRefresh().then(result => { if (result) setChecked(true); }); }}>重新读取凭据状态</Button>}
+        <Button size="compact" variant="outline" disabled={!checked} onClick={() => { setReview(false); copy.reset(); reveal.reset(); setCopyNotice("已核对，可再次明确点击复制。"); }}>已核对，允许重新复制</Button>
+      </div>}
     </div> : null}
     controls={<Tooltip><TooltipTrigger render={<ResourceAction ref={element => { actionRefs[`${connection.id}:edit`] = element; }} icon={Pencil} iconOnly label="编辑" aria-label={`编辑：${connection.name}`} onClick={() => onAction("edit")} />} /><TooltipContent>编辑</TooltipContent></Tooltip>}>
       <dl className="space-y-1.5">
@@ -120,11 +128,14 @@ function ConnectionRow({ connection, expanded, onExpand, onAction, onRefresh, ac
           <ResourceField label="Gateway ID">{connection.gateway_id || "未填写"}</ResourceField>
         </>}
         <ResourceField label="凭据" actions={<ResourceActions separated={false} className="shrink-0 gap-x-1.5 gap-y-0" aria-label={`${connection.name}的凭据操作`}>
-          {actions.filter(({ kind }) => kind === "copy" || kind === "reveal").map(({ kind, label, icon: Icon, action, disabled }) => <ResourceAction key={kind} ref={element => { actionRefs[`${connection.id}:${kind}`] = element; }}
-            icon={Icon} label={label} iconOnly compactIcon aria-label={`${label}：${connection.name}`} disabled={disabled} onClick={action} />)}
+          {actions.filter(({ kind }) => kind === "copy" || kind === "reveal").map(({ kind, label, icon: Icon, action, disabled }) => <Tooltip key={kind}>
+            <TooltipTrigger render={<ResourceAction ref={element => { actionRefs[`${connection.id}:${kind}`] = element; }}
+              icon={Icon} label={label} iconOnly compactIcon aria-label={`${label}：${connection.name}`} disabled={disabled} onClick={action} />} />
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>)}
         </ResourceActions>}>{connection.credential.configured ? `已配置 · ${connection.credential.masked}` : "未配置"}</ResourceField>
       </dl>
-      {reveal.state.data !== null && <p aria-label="临时 Key 明文" className="break-all font-mono text-xs">{reveal.state.data}</p>}
+      {reveal.state.data !== null && <p aria-label="临时 Key 明文" className="select-text break-all rounded-xl border border-border/60 bg-background/25 px-3 py-2 font-mono text-xs">{reveal.state.data}</p>}
       <ResourceActions aria-label={`${connection.name}的操作`}>
         {actions.filter(({ kind }) => kind === "test" || kind === "delete").map(({ kind, label, icon: Icon, action, disabled }) => <ResourceAction key={kind} ref={element => { actionRefs[`${connection.id}:${kind}`] = element; }}
           icon={Icon} label={label} danger={kind === "delete"} aria-label={`${label}：${connection.name}`} disabled={disabled} onClick={action} />)}

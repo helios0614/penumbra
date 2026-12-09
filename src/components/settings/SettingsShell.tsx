@@ -130,12 +130,12 @@ export function SettingsShell({ pages, onClose }: {
         </PageScrollArea>
       </aside>
       <section className={cn("min-h-0 min-w-0 flex-1 flex-col", activePage ? "flex" : "hidden md:flex")} aria-label="设置页面">
-        <div className={cn("mist-glass mb-3 flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2", displayId === "connections" && "mb-2 px-2 py-1 md:mb-3 md:px-3 md:py-2")}>
+        <div className="mist-glass mb-3 flex shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 sm:px-5">
           {activePage && <button type="button" onClick={goBack} aria-label={path.length > 1 ? "返回上级设置" : "返回设置分类"}
             className={cn("grid size-9 shrink-0 place-items-center rounded-xl hover:bg-background/40 focus-visible:outline-2 focus-visible:outline-ring", path.length <= 1 && "md:hidden")}><ArrowLeft className="size-4" aria-hidden="true" /></button>}
           <div className="min-w-0">
             <h2 ref={titleRef} tabIndex={-1} className="text-sm font-semibold text-foreground outline-none">{displayPage?.title ?? "设置分类"}</h2>
-            <p className={cn("text-xs text-muted-foreground", displayId === "connections" && "hidden md:block")}>{displayPage?.description ?? "选择分类，查看或调整设置。"}</p>
+            <p className="text-xs text-muted-foreground">{displayPage?.description ?? "选择分类，查看或调整设置。"}</p>
           </div>
         </div>
         {/* Keep appearance mounted; pages with transient credentials mount only while active. */}
