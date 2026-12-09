@@ -20,7 +20,7 @@ export interface DiaryState {
   readonly reader: DiaryReader | null;
   readonly editor: DiaryEditor | null;
   readonly autoFeed: DiaryAutoFeed;
-  readonly notice: { readonly text: string; readonly description?: string } | null;
+  readonly notice: { readonly text: string; readonly description?: string; readonly error?: boolean } | null;
 }
 
 export function initialDiaryState(date = localDiaryDate()): DiaryState {

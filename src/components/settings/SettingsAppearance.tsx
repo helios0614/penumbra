@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AI_COLOR_PRESETS, DEFAULT_AI_COLOR, DEFAULT_THEME_COLOR, THEME_COLOR_PRESETS, type ThemeMode } from "@/lib/theme";
@@ -9,6 +9,7 @@ import {
 import { loadAppearance, saveAppearance, useAppearance } from "@/domain/appearance/appearance-store";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { AppearanceAvatars } from "./AppearanceAvatars";
 import { AppearanceWallpaper } from "./AppearanceWallpaper";
 import { SettingsSectionHeading } from "./SettingsSectionHeading";
@@ -27,24 +28,25 @@ const themeModeOptions = [
 
 export function SettingsAppearance() {
   const { config, status, saving } = useAppearance();
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const toast = useToast("settings-appearance");
   const { themeMode, wallpaper, avatars } = config;
   const themeColor = config.themeColor ?? DEFAULT_THEME_COLOR;
   const aiColor = config.aiColor ?? DEFAULT_AI_COLOR;
   const disabled = status !== "ready" || saving;
 
-  async function save(action: () => Promise<AppearanceConfig>, fallback: string): Promise<boolean> {
-    setSaveError(null);
+  async function save(action: () => Promise<AppearanceConfig>, fallback: string, silentError = false): Promise<boolean> {
     try {
       await saveAppearance(action);
       return true;
     } catch (error) {
-      setSaveError(appearanceSaveError(error, fallback));
+      if (!silentError) {
+        toast.show({ type: "error", text: appearanceSaveError(error, fallback), dedupeKey: "settings-appearance-error" });
+      }
       return false;
     }
   }
 
-  const savePatch = (patch: AppearancePatch) => save(() => patchAppearance(patch), "保存外观失败，请稍后重试");
+  const savePatch = (patch: AppearancePatch, silentError = false) => save(() => patchAppearance(patch), "保存外观失败，请稍后重试", silentError);
   const upload = (slot: AppearanceImageSlot, file: File) => save(() => uploadAppearanceImage(slot, file), "保存图片失败，请稍后重试");
   const remove = (slot: AppearanceImageSlot) => save(() => deleteAppearanceImage(slot), "移除图片失败，请稍后重试");
 
@@ -68,7 +70,6 @@ export function SettingsAppearance() {
       )}
       {status === "loading" && <LoadingStatus label="正在读取外观配置…" />}
       {saving && <LoadingStatus label="正在保存外观配置…" />}
-      {saveError && <p className="text-sm text-destructive" role="alert">{saveError}</p>}
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <legend className="sr-only">外观设置</legend>
         <div className="mist-glass rounded-[24px] p-4 sm:p-5">
@@ -125,7 +126,7 @@ export function SettingsAppearance() {
               title="主题颜色"
               description="桌面 App 图标、按钮和强调色会一起更新。"
             />
-            <ThemeColorDialog title="自定义主题颜色" value={themeColor} onApply={color => savePatch({ themeColor: color })} disabled={disabled} />
+            <ThemeColorDialog title="自定义主题颜色" value={themeColor} onApply={color => savePatch({ themeColor: color }, true)} disabled={disabled} />
           </div>
 
           <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-8">
@@ -171,7 +172,7 @@ export function SettingsAppearance() {
                 <span className="mt-1 size-1.5 shrink-0 rounded-full bg-current" />
                 <span className="text-xs font-medium leading-relaxed">你好，我是 Aion</span>
               </div>
-              <ThemeColorDialog title="自定义 AI 主题色" value={aiColor} onApply={color => savePatch({ aiColor: color })} disabled={disabled} />
+              <ThemeColorDialog title="自定义 AI 主题色" value={aiColor} onApply={color => savePatch({ aiColor: color }, true)} disabled={disabled} />
             </div>
           </div>
 

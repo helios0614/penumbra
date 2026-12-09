@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsView } from "./SettingsView";
@@ -31,5 +32,31 @@ describe("Settings page structure", () => {
     const root = html.match(/<div[^>]*aria-labelledby="settings-page-title"[^>]*>/)?.[0];
     expect(root).toContain("max-w-5xl");
     expect(root).not.toContain("max-w-6xl");
+  });
+  it("mounts one anchored ToastProvider in SettingsShell and routes page-level transient notices to Toast", () => {
+    const shell = readFileSync(new URL("./SettingsShell.tsx", import.meta.url), "utf8");
+    expect(shell).toContain("<ToastProvider viewportRef={viewportRef} mobileClearance={16}>");
+    for (const subpage of [
+      "./web/WebSettingsPage.tsx",
+      "./speech/SpeechSettingsPage.tsx",
+      "./music/MusicSettingsPage.tsx",
+      "./embedding/EmbeddingSettingsPage.tsx",
+    ]) {
+      expect(readFileSync(new URL(subpage, import.meta.url), "utf8"), subpage).not.toContain("<ToastProvider");
+    }
+    for (const page of [
+      "./connections/ConnectionsList.tsx",
+      "./features/FeatureBindingsPage.tsx",
+      "./mcp/MCPPage.tsx",
+      "./mcp/MCPAdvanced.tsx",
+      "./SettingsAppearance.tsx",
+    ]) {
+      expect(readFileSync(new URL(page, import.meta.url), "utf8"), page).toContain("useToast(");
+    }
+    expect(readFileSync(new URL("./connections/ConnectionsList.tsx", import.meta.url), "utf8")).not.toContain("const [notice, setNotice]");
+    expect(readFileSync(new URL("./features/FeatureBindingsPage.tsx", import.meta.url), "utf8")).not.toContain("const [notice, setNotice]");
+    expect(readFileSync(new URL("./mcp/MCPPage.tsx", import.meta.url), "utf8")).not.toContain("const [counts, setCounts] = useState<ReadonlyMap<string, MCPTool[] | null>>(() => new Map()), [notice, setNotice]");
+    expect(readFileSync(new URL("./mcp/MCPAdvanced.tsx", import.meta.url), "utf8")).not.toContain("[notice, setNotice]");
+    expect(readFileSync(new URL("./SettingsAppearance.tsx", import.meta.url), "utf8")).not.toContain("const [saveError, setSaveError]");
   });
 });

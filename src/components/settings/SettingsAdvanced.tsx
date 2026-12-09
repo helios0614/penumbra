@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/components/ui/toast";
 import {
   readCacheSettings, setCacheEnabled, setKeepalive, setSystemCacheTtl, type SystemCacheTtl,
 } from "@/domain/advanced-settings/advanced-settings-client";
@@ -17,7 +18,10 @@ const ttlOptions = [
 const ttlLabel = "Anthropic 系统缓存有效期";
 
 export function SettingsAdvanced() {
-  const { value, pending, error, refresh, save } = useSettingsReadback(readCacheSettings);
+  const toast = useToast("settings-advanced");
+  const { value, pending, error, refresh, save } = useSettingsReadback(readCacheSettings, {
+    onWriteError: text => toast.show({ type: "error", text, dedupeKey: "settings-advanced-write-error" }),
+  });
   const busy = pending !== null;
   const keepaliveHintId = useId();
 

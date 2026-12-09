@@ -11,7 +11,9 @@ vi.mock("react", async original => {
   const actual = await original<typeof React>();
   return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect", "useSyncExternalStore"].map(key => [key, vi.fn(actual[key as keyof typeof actual] as never)])) };
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const toastShow = vi.fn();
+vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }) }));
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 describe("shared media interactions with synthetic UI geometry", () => {
   it("does not reset a cached load event when passive mount effects flush later", () => {
     const s = hookSession(() => MediaImage({ image: { url: "cached-image", label: "cached" } }));

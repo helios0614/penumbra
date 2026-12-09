@@ -63,6 +63,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
     onSaved: (saved: T) => void,
     onError: (error: unknown) => string,
     success: string,
+    inlineError = false,
   ): Promise<boolean> {
     if (write.current || !reads.sessionAvailable()) return false;
     const controller = new AbortController();
@@ -78,7 +79,11 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
     } catch (error) {
       if (write.current !== controller || !reads.sessionAvailable()) return false;
       if (error instanceof ApiError && error.status === 401) reads.expireSession();
-      else setWriteError(onError(error));
+      else {
+        const message = onError(error);
+        if (inlineError) setWriteError(message);
+        else toast.show({ type: "error", text: message, dedupeKey: "menstrual-write-error" });
+      }
       return false;
     } finally {
       if (write.current === controller) {
@@ -109,6 +114,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
     success: string,
     id?: string,
     onSaved?: (period: Period | void) => void,
+    inlineError = false,
   ) {
     return runWrite(task, saved => {
       if (saved) reads.refreshAfterWrite(saved.id, saved);
@@ -124,7 +130,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
         if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") reads.refreshAfterWrite(id);
       }
       return menstrualWriteError(error);
-    }, success);
+    }, success, inlineError);
   }
 
   function closeDaily() {
@@ -155,7 +161,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
           if (error.code === "NETWORK_ERROR" || error.code === "TIMEOUT") reads.refreshDaysFor(id);
         }
         return menstrualDayWriteError(error);
-      }, clear ? "已清除当天记录" : "已保存当天记录");
+      }, clear ? "已清除当天记录" : "已保存当天记录", true);
   }
 
   function openDraft(period?: Period) {
@@ -272,8 +278,6 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
             </div>}
             <div className="px-1">
               <div className="empty:hidden mt-2 space-y-1.5">
-                {busy && page === "calendar" && !draft && !editingDay && <Loading>正在提交经期记录</Loading>}
-                {writeError && page === "calendar" && !deleteTarget && !editingDay && <p className="text-sm text-destructive" role="alert">{writeError}</p>}
                 {(!reads.periods || reads.periodsRefreshing) && <Loading>正在读取经期记录</Loading>}
                 {reads.periods?.error && <ReadError title="经期读取失败" message={reads.periods.error} retry={reads.retryPeriods} label="重试经期记录" />}
                 {failure && <ReadError title="部分每日记录读取失败" message={failure} retry={reads.retryDays} label="重试每日明细" />}
@@ -286,14 +290,14 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
       {!reads.expired && page === "statistics" && <MenstrualStatistics overview={reads.overview} onRetry={reads.retryOverview} onOpenCycleDetail={() => navigate("cycles")} />}
       {!reads.expired && page === "cycles" && <MenstrualCycleDetail periods={reads.periods} onRetry={reads.retryPeriods} />}
       {!reads.expired && settingsRequested && <MenstrualSettingsView hidden={page !== "settings"} settings={reads.settings}
-        busy={busy} error={page === "settings" ? writeError : null} onRetry={reads.retrySettings} onSave={saveSettings} />}
+        busy={busy} onRetry={reads.retrySettings} onSave={saveSettings} />}
       {!reads.expired && editingDay && <MenstrualDailySheet target={editingDay} today={today} busy={busy}
         error={writeError} trigger={dailyTrigger} onClose={closeDaily} onSave={saveDaily} />}
       {!reads.expired && deleteTarget && <PeriodDeleteDialog periodStart={deleteTarget.start_date} busy={busy} finalFocus={deleteTrigger}
         error={writeError} onClose={() => { setDeleteTarget(null); setWriteError(null); }}
         onConfirm={() => void submit(signal => deleteMenstrualPeriod(deleteTarget.id, signal), "已删除经期", deleteTarget.id, () => {
           setDeleteTarget(null); if (draft?.original?.id === deleteTarget.id) setDraft(null);
-        })} />}
+        }, true)} />}
     </main>
   </TooltipProvider>;
 }

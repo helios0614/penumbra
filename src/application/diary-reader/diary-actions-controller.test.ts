@@ -86,7 +86,8 @@ describe("Diary archived editing lifecycle", () => {
     await controller.saveEdit(); await controller.verifyEdit(); expect(api.updateArchivedDiary).toHaveBeenCalledTimes(1);
     expect(controller.getState().editor?.uncertain).toBe(true);
     controller.changeDraft({ title: "核对期间的新修改" }); setSaved({ ...original, title: "", content: "保留的草稿" }); await controller.verifyEdit();
-    expect(controller.getState().editor).toMatchObject({ uncertain: false, baseline: { content: "保留的草稿" }, draft: { title: "核对期间的新修改" } });
+    expect(controller.getState().editor).toMatchObject({ uncertain: false, error: null, baseline: { content: "保留的草稿" }, draft: { title: "核对期间的新修改" } });
+    expect(controller.getState().notice).toEqual({ text: "日记已保存", description: "已确认上次保存，新增修改尚未保存。" });
   });
   it.each([new DiaryWriteRejectedError(), new ApiError("denied", 403)])("retains editable draft after a definite rejection and permits an explicit retry", async (error) => {
     const { controller, api } = await setup(); controller.beginEdit(); controller.changeDraft({ content: "第一次草稿" }); api.updateArchivedDiary.mockRejectedValueOnce(error);
@@ -133,7 +134,8 @@ describe("Diary real global automatic feed setting", () => {
     const { controller, api } = await setup(); await controller.loadAutoFeed(); const delayed = deferred<boolean>(); api.setDiaryAutoFeed.mockImplementationOnce(() => delayed.promise);
     const toggling = controller.toggleAutoFeed(true); await controller.toggleAutoFeed(true); expect(api.setDiaryAutoFeed).toHaveBeenCalledTimes(1);
     expect(controller.getState().autoFeed).toMatchObject({ enabled: false, saving: true }); delayed.reject(new ApiError("denied", 403)); await toggling;
-    expect(controller.getState().autoFeed).toMatchObject({ enabled: false, saving: false, uncertain: false });
+    expect(controller.getState().autoFeed).toMatchObject({ enabled: false, saving: false, uncertain: false, error: null });
+    expect(controller.getState().notice).toEqual({ text: "切换失败，保留上次确认的设置。", error: true });
   });
   it("keeps an unknown outcome locked until read-only verification confirms the target", async () => {
     const { controller, api } = await setup(); await controller.loadAutoFeed(); api.setDiaryAutoFeed.mockRejectedValueOnce(new ApiError("timeout", 0, null, "TIMEOUT"));

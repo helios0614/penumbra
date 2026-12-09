@@ -6,8 +6,14 @@ import { AlertDialogAction, AlertDialogDescription } from "@/components/ui/alert
 import { DiaryFeedAction } from "./DiaryFeedAction";
 import { createDiaryFeedController, type DiaryFeedState } from "@/application/diary-chat/diary-feed-controller";
 
+const toastShow = vi.fn();
 vi.mock("react", async original => ({ ...await original<typeof import("react")>() }));
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+vi.mock("@/components/ui/toast", () => ({
+  useFeedbackToast: (result: object | null, input: unknown) => {
+    if (result && input) toastShow(input);
+  },
+}));
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 describe("manual calendar feed UI", () => {
   it("opens the exact receipt ID even if the index is empty, without auto-navigation or a second launch", () => {
     const open = vi.fn(), c = createDiaryFeedController(async () => true);
@@ -33,6 +39,11 @@ describe("manual calendar feed UI", () => {
   it("keeps start a small date-local action and prevents duplicate receipt links once indexed", () => {
     const html = renderToStaticMarkup(<DiaryFeedAction date="2020-01-02" indexedEntryId="real" state={{ busyDate: null, notices: { "2020-01-02": { kind: "started", entryId: "real", text: "已开始投喂" } } }} controller={null} onOpen={vi.fn()} />);
     expect(html).toContain("开始投喂"); expect(html).not.toContain("进入本次日记对话");
+    expect(html).not.toContain("已开始投喂");
+    const refusedHtml = renderToStaticMarkup(<DiaryFeedAction date="2020-01-02" state={{ busyDate: null, notices: { "2020-01-02": { kind: "refused", text: "未启动投喂" } } }} controller={null} onOpen={vi.fn()} />);
+    expect(refusedHtml).not.toContain("未启动投喂");
+    const draftHtml = renderToStaticMarkup(<DiaryFeedAction date="2020-01-02" state={{ busyDate: null, notices: { "2020-01-02": { kind: "draft", entryId: "old", text: "这一天已有草稿。" } } }} controller={null} onOpen={vi.fn()} />);
+    expect(draftHtml).toContain("这一天已有草稿。");
   });
   it.each([false, true])("restores the disabled trigger's lost focus only if the user did not move focus: %s", moved => {
     const body = {}, elsewhere = {}, documentStub = { activeElement: body as unknown, body };

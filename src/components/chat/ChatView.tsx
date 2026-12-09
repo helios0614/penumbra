@@ -62,7 +62,7 @@ import { ConversationDialog, type ConversationAction } from "./ConversationActio
 import { ChatRequestParametersMenu } from "./ChatRequestParametersMenu";
 import { useChatSettings, type ChatSettingsUi } from "@/components/chat-workspace/useChatSettings";
 import type { SenderDraft, SenderHandle } from "./composer-draft";
-import { useToast } from "@/components/ui/toast";
+import { useFeedbackToast, useToast } from "@/components/ui/toast";
 import { useAttachmentDrafts } from "./useAttachmentDrafts";
 import { AttachmentDrafts, AttachmentDrop, AttachmentPicker } from "./AttachmentDrafts";
 import { SubmissionRecovery } from "./SubmissionRecovery";
@@ -252,11 +252,16 @@ export function ChatView({ onBack }: { readonly onBack?: () => void }) {
         const current = workspace.getState();
         if (current.status === "ready" && !current.conversationMutation) toast.show({ type: "success", text: "会话已创建" });
       }}
-      onRenameConversation={async (id, title) => { await workspace.renameConversation(id, title); toast.show({ type: "success", text: "会话已重命名" }); }}
+      onRenameConversation={async (id, title) => {
+        await workspace.renameConversation(id, title);
+        const current = workspace.getState();
+        if (current.status === "ready" && !current.conversationListError) toast.show({ type: "success", text: "会话已重命名" });
+      }}
       onDeleteConversation={async (id) => {
         if (send.isExecutionActive(id)) throw new Error("该会话的请求尚未结束，暂不能删除。");
         await workspace.deleteConversation(id);
-        toast.show({ type: "success", text: "会话已删除" });
+        const current = workspace.getState();
+        if (current.status === "ready" && !current.conversationListError) toast.show({ type: "success", text: "会话已删除" });
       }}
       onLoadOlderHistory={workspace.loadOlderHistory}
       onLoadNewerHistory={workspace.loadNewerHistory}
@@ -474,10 +479,11 @@ export function ChatWorkspaceView({
     try { await onCreateConversation(); setSheetOpen(false); }
     catch { setManagementError("新建会话未确认，原会话与草稿已保留。请刷新列表核对后再试。"); }
   };
+  const workspaceToast = useToast("chat-workspace");
   const refreshList = async () => {
     setManagementError(null);
     try { await onRefreshConversationList?.(); }
-    catch { setManagementError("会话列表更新失败，请稍后重试。"); }
+    catch { workspaceToast.show({ type: "error", text: "会话列表更新失败，请稍后重试。", dedupeKey: "chat-list-refresh-error" }); }
   };
   const listManagement = {
     onCreate: onCreateConversation ? () => { void create(); } : undefined,
@@ -779,6 +785,12 @@ function ChatExecutionNotice({ state, onRetryFinalization }: {
   readonly state: ChatSendState;
   readonly onRetryFinalization?: () => void | Promise<void>;
 }) {
+  const rejectedError = state.kind === "error" && state.rejectedSubmission ? state.error : null;
+  useFeedbackToast(
+    rejectedError,
+    rejectedError ? { type: "error", text: rejectedError.message, dedupeKey: "chat-rejected-submission" } : null,
+    "chat-execution",
+  );
   // Discovery and settlement are automatic work, not requests for intervention.
   if (state.checking || state.discovering || state.kind === "finalizing" || state.kind === "regenerate-finalizing") return null;
   const error = executionNoticeError(state);
@@ -795,7 +807,7 @@ function ChatExecutionNotice({ state, onRetryFinalization }: {
     {onRetryFinalization && <Button variant="ghost" size="compact" onClick={() => void onRetryFinalization()}>重新核对</Button>}
   </div> : null;
   if (state.kind === "error" && state.confirmedFailure && state.failedMessageId) return null;
-  if (state.kind === "error" && state.rejectedSubmission) return <p data-chat-execution-feedback role="alert" className="mx-auto mb-2 max-w-[720px] text-xs text-muted-strong">{error.message}</p>;
+  if (rejectedError) return null;
   const uncertain = state.kind === "finalization-uncertain" || state.kind === "regenerate-finalization-uncertain";
   if (uncertain) return <div data-chat-execution-feedback className="mx-auto mb-2 flex max-w-[720px] items-center gap-2 text-xs text-muted-strong">
     <span role="status" title={error.message}>回复结果待确认</span>

@@ -87,7 +87,7 @@ export function useSpeechSettings() {
           if (!signal.aborted) setError({ scope, text: observed
             ? "凭据引用已失效。已读回当前状态，请重新确认。"
             : "凭据引用已失效。请重新读取后再查看。" });
-        } else setError({ scope, text: "无法查看凭据，请重试。" });
+        } else toast.show({ type: "error", text: "无法查看凭据，请重试。", dedupeKey: `speech-reveal-error:${target}` });
       }
     });
   }

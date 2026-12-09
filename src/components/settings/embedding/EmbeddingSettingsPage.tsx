@@ -2,7 +2,6 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { ToastProvider } from "@/components/ui/toast";
 import { defaultEmbeddingUrl } from "@/domain/embedding-settings/embedding-settings-client";
 import { ResourceStatus } from "../ResourceList";
 import { SettingsCredentialActions } from "../SettingsCredentialActions";
@@ -10,10 +9,6 @@ import { SettingsServiceAddress } from "../SettingsServiceAddress";
 import { useEmbeddingSettings, type EmbeddingScope } from "./useEmbeddingSettings";
 
 export function EmbeddingSettingsPage() {
-  return <ToastProvider mobileClearance={16}><EmbeddingSettingsPanel /></ToastProvider>;
-}
-
-function EmbeddingSettingsPanel() {
   const embedding = useEmbeddingSettings();
   const { snapshot, current, pending, error } = embedding;
   const [addressDraft, setAddressDraft] = useState("");

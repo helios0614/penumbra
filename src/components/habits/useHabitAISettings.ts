@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { useToast } from "@/components/ui/toast";
 import { getHabitAISettings, habitReadError, habitWriteError, isHabitWriteUnconfirmed, patchHabitAISettings } from "@/domain/habits/habits-client";
 import type { HabitAISetting, HabitAISettings } from "@/domain/habits/habits-types";
 
 export function useHabitAISettings(active: boolean) {
+  const toast = useToast("habit-ai-settings");
   const [saved, setSaved] = useState<HabitAISettings | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
-  const [saveErrors, setSaveErrors] = useState<Partial<Record<HabitAISetting, string>>>({});
   const [busy, setBusy] = useState<ReadonlySet<HabitAISetting>>(new Set());
   const [readAttempt, setReadAttempt] = useState(0);
   const pending = useRef(new Set<HabitAISetting>());
@@ -19,7 +20,6 @@ export function useHabitAISettings(active: boolean) {
     const current = () => !request.signal.aborted && version === readRevision.current;
     setSaved(null);
     setReadError(null);
-    setSaveErrors({});
     void writes.current.then(async () => {
       if (!current()) return;
       try {
@@ -38,7 +38,6 @@ export function useHabitAISettings(active: boolean) {
     pending.current.add(field);
     setBusy(new Set(pending.current));
     readRevision.current += 1;
-    setSaveErrors(previous => ({ ...previous, [field]: undefined }));
 
     // Each PATCH returns the whole settings document. Serialize dispatch to
     // prevent an older full snapshot overwriting another field's newer value.
@@ -47,18 +46,18 @@ export function useHabitAISettings(active: boolean) {
         setSaved(await patchHabitAISettings({ [field]: checked }));
         setReadError(null);
       } catch (error) {
-        let message = habitWriteError(error);
         if (isHabitWriteUnconfirmed(error)) {
           try {
             setSaved(await getHabitAISettings());
             setReadError(null);
-            message = "未收到保存确认，已重新读取设置。";
+            toast.show({ type: "info", text: "未收到保存确认，已重新读取设置。", dedupeKey: `habit-ai:${field}` });
           } catch {
             setSaved(null);
             setReadError("保存结果未确认，请重新读取设置。");
           }
+        } else {
+          toast.show({ type: "error", text: habitWriteError(error), dedupeKey: `habit-ai:${field}` });
         }
-        setSaveErrors(previous => ({ ...previous, [field]: message }));
       } finally {
         pending.current.delete(field);
         setBusy(new Set(pending.current));
@@ -66,5 +65,5 @@ export function useHabitAISettings(active: boolean) {
     });
   }
 
-  return { saved, readError, saveErrors, busy, change, retry: () => setReadAttempt(value => value + 1) };
+  return { saved, readError, busy, change, retry: () => setReadAttempt(value => value + 1) };
 }

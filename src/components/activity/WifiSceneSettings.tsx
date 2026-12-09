@@ -16,7 +16,6 @@ export function WifiSceneSettings({ state, controller }: { readonly state: Activ
       {state.phone.data?.status.wifi.fresh && state.phone.data.status.wifi.scene === "unknown" && <p className="text-xs leading-5 text-muted-foreground">手机最近一次采样未能识别网络，请检查手机权限或核对已保存标记。</p>}
       {state.wifi.loading && <LoadingStatus size="xs" label="正在读取 Wi-Fi 标记…" />}
       <ActivityReadIssue state={state} name="wifi" text="网络标记暂不可用" onRetry={() => void controller?.loadWifi()} />
-      {state.notice?.error && state.notice.source === "wifi" && <p role="alert" className="text-xs leading-5 text-muted-strong">{state.notice.text}</p>}
       <div className="divide-y divide-primary/10">
         {(["home", "work"] as const).map((kind) => <section key={kind} aria-labelledby={`activity-wifi-${kind}`} className="min-w-0 pt-3 first:pt-0">
           <h3 id={`activity-wifi-${kind}`} className="mb-1 text-xs font-medium text-muted-strong">{kind === "home" ? "家庭网络" : "公司网络"}</h3>

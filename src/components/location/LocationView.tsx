@@ -41,7 +41,8 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
     navigation.current = active;
     return () => { active.dispose(); navigation.current = null; };
   }, []);
-  useFeedbackToast(state.feedback, state.feedback && !state.feedback.error && !state.feedback.persistent ? { type: state.feedback.info ? "info" : "success", text: state.feedback.text } : null);
+  const toastFeedback = state.feedback && (!state.feedback.error || !state.feedback.section) ? state.feedback : null;
+  useFeedbackToast(state.feedback, toastFeedback ? { type: toastFeedback.error ? "error" : toastFeedback.info ? "info" : "success", text: toastFeedback.text } : null);
   const busy = Boolean(state.pending);
   return <TooltipProvider><main className="location-page mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="location-page-title">
     <PageHeader eyebrow="LOCATION" title="定位" titleId="location-page-title" description="最近的位置与天气，还有身边的小发现。" actions={<>
@@ -49,8 +50,8 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
       {onBack && <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" disabled={busy} onClick={() => navigation.current?.exit(onBack)} />}><X aria-hidden="true" /></TooltipTrigger><TooltipContent>返回桌面</TooltipContent></Tooltip>}
     </>} />
     <PageScrollArea label="定位页面内容" topLabel="回到定位顶部" className="mt-3 sm:mt-4" contentClassName="space-y-3 pb-1 sm:space-y-4">
-      {connection !== "connected" && <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-strong" role="status">
-        <span>{connection === "blocked" ? "实时连接需要重新登录后恢复。" : connection === "reconnecting" ? "实时连接正在恢复，可手动刷新显示。" : "正在连接位置更新…"}</span>
+      {(connection === "blocked" || connection === "reconnecting") && <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-strong" role="status">
+        <span>{connection === "blocked" ? "实时连接需要重新登录后恢复。" : "实时连接正在恢复，可手动刷新显示。"}</span>
         {connection === "blocked" && <Button type="button" variant="ghost" className="h-11 text-xs" onClick={reconnect}>恢复连接</Button>}
       </div>}
       {state.configLoading && !state.config && <LoadingStatus label="正在读取定位配置…" className="px-1" />}
@@ -59,7 +60,6 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
       <form noValidate aria-label="定位与静默配置" onSubmit={(event) => { event.preventDefault(); void controller?.save(); }} aria-busy={state.pending === "save"}>
         <LocationQuietHours state={state} controller={controller} />
       </form>
-      {state.feedback && (state.feedback.error || state.feedback.persistent) && !state.feedback.section && <p role={state.feedback.error ? "alert" : "status"} className="mist-glass-strong rounded-[24px] px-4 py-3 text-xs leading-5 text-muted-strong">{state.feedback.text}</p>}
       <LocationAdvanced state={state} controller={controller} onHome={() => setConfirmation("home")} onClear={() => setConfirmation("clear")} />
       <LocationPois state={state} controller={controller} onDetail={setPoi} />
     </PageScrollArea>

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { ChatShell } from "@/components/chat/ChatShell";
 import { BubbleList } from "@/components/chat/BubbleList";
@@ -7,6 +7,7 @@ import { useDisplayNames } from "@/components/identity/useDisplayNames";
 import { Sender } from "@/components/chat/Sender";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { MessageEditDialog } from "@/components/chat/MessageEditDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import type { DiaryMessage } from "@/domain/diary/diary-chat-types";
@@ -23,7 +24,16 @@ import "./diary-chat.css";
 export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryId: string; readonly onBack: () => void; readonly onArchived?: (entry: ArchivedDiary) => void }) {
   const { state, controller, connection } = useDiaryChat(entryId);
   const { aiName } = useDisplayNames(!!state.entry);
+  const toast = useToast(`diary-chat:${entryId}`);
   const extraction = useDiaryExtraction(entry => { onArchived?.(entry); void controller?.refresh(); });
+  const lastExtractError = useRef<string | null>(null);
+  useEffect(() => {
+    const error = !extraction.state.preview ? extraction.state.error : null;
+    if (error && error !== lastExtractError.current) {
+      toast.show({ type: "error", text: error, dedupeKey: `diary-chat-extract:${entryId}` });
+    }
+    lastExtractError.current = error;
+  }, [extraction.state.error, extraction.state.preview, entryId, toast]);
   useLayoutEffect(() => {
     extraction.controller?.observe(entryId, state.messages, state.status !== "missing");
   }, [extraction.controller, entryId, state.messages, state.status]);
@@ -62,7 +72,13 @@ export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryI
         await controller.delete(confirmation.message);
         if (mounted.current) setConfirmation(null);
       }
-    } catch (error) { if (mounted.current) setActionError(safeError(error)); }
+    } catch (error) {
+      if (mounted.current) {
+        const message = safeError(error);
+        if (confirmation.kind === "regenerate") toast.show({ type: "error", text: message, dedupeKey: `diary-chat-action:${entryId}` });
+        else setActionError(message);
+      }
+    }
     finally { confirmBusy.current = false; }
   };
   const targetIndex = state.messages?.findIndex(row => row.id === confirmation?.message.id) ?? -1;
@@ -82,8 +98,6 @@ export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryI
     {state.loading && <LoadingStatus size="xs" className="shrink-0 px-4 py-2" label={state.messages === null ? "正在读取对话…" : "正在刷新对话…"} />}
     {state.error && <div role="alert" className="shrink-0 px-4 py-2 text-sm leading-6"><p>{state.error.message}</p><Button type="button" variant="ghost" size="sm" disabled={state.loading} onClick={() => void controller?.refresh()}>重试读取</Button></div>}
     {state.sendError && <p role="alert" className="shrink-0 px-4 py-2 text-xs leading-5 text-muted-strong">{state.sendError}</p>}
-    {actionError && !confirmation && <p role="alert" className="shrink-0 px-4 py-2 text-xs leading-5 text-muted-strong">{actionError}</p>}
-    {extraction.state.error && !extraction.state.preview && <p role="status" className="shrink-0 px-4 py-2 text-xs leading-5 text-muted-strong">{extraction.state.error}</p>}
     {(connection === "reconnecting" || connection === "blocked") && <p role="status" className="shrink-0 px-4 py-1 text-xs text-muted-strong">实时连接不可用，可手动刷新。</p>}
   </>}>
     {(state.messages !== null || messages.length > 0) && <AiNameContext.Provider value={aiName}>

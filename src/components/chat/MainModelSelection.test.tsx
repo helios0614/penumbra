@@ -16,12 +16,14 @@ import { createChatWorkspaceController } from "@/components/chat-workspace/chat-
 import { getChatSenderAvailability } from "@/components/chat-workspace/chat-sender-policy";
 import { messageWire } from "@/test-fixtures/main-chat-wire";
 
+const toastShow = vi.fn();
 vi.mock("@/components/identity/AiNameContext", () => ({ useAiName: () => "合成助手" }));
+vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }) }));
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof React>();
   return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect"].map((key) => [key, vi.fn(actual[key as keyof typeof actual] as never)])) };
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function setup(selected = true) {
   const wire = mainConfigurationWire();
   wire.connections.push({ ...wire.connections[0], id: "connection-b", name: "备用连接", default_model: "preset-b", transport: "unknown" });

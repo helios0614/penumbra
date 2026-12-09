@@ -17,7 +17,12 @@ vi.mock("@/domain/appearance/appearance-client", async original => ({
   ...await original<typeof import("@/domain/appearance/appearance-client")>(),
   uploadAppearanceImage: vi.fn(),
 }));
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const toastShow = vi.fn();
+vi.mock("@/components/ui/toast", () => ({
+  ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+  useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }),
+}));
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("Settings version switch", () => {
   it("labels the legacy link with the configured AI name", async () => {
@@ -204,6 +209,27 @@ describe("Settings version switch", () => {
     hooks.render(); hooks.commit();
     const saved = new Event("beforeunload", { cancelable: true }); host.dispatchEvent(saved);
     expect(saved.defaultPrevented).toBe(false);
+    hooks.dispose();
+  });
+
+  it("reports transient wallpaper upload failure via Toast instead of a top-of-page inline alert", async () => {
+    const config: AppearanceConfig = {
+      themeMode: "system", themeColor: null, aiColor: null,
+      wallpaper: { ...DEFAULT_WALLPAPER_SETTINGS, image: null },
+      avatars: { user: null, assistant: null }, stickerImage: null, stickers: [],
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(config)));
+    await loadAppearance();
+    vi.mocked(uploadAppearanceImage).mockRejectedValueOnce("network");
+    const hooks = hookSession(() => SettingsAppearance());
+    const wallpaper = find(hooks.render(), AppearanceWallpaper);
+    hooks.commit();
+    const ok = await wallpaper.props.onUpload(new File(["image"], "wallpaper.png", { type: "image/png" }));
+    expect(ok).toBe(false);
+    expect(toastShow).toHaveBeenCalledWith(expect.objectContaining({
+      type: "error",
+      text: "保存图片失败，请稍后重试",
+    }));
     hooks.dispose();
   });
 });

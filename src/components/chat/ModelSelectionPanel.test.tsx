@@ -5,8 +5,10 @@ import { find, hookSession } from "./test-utils/hook-session";
 import { AppSelect } from "@/components/ui/app-select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+const toastShow = vi.fn();
 vi.mock("react", async original => { const actual = await original<typeof React>(); return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect"].map(k => [k, vi.fn(actual[k as keyof typeof actual] as never)])) }; });
-afterEach(() => vi.restoreAllMocks());
+vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }) }));
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); });
 it("shares Main's picker but stages quick/advanced Diary edits until explicit save", () => {
   const commit = vi.fn(), change = vi.fn(patch => ({ connectionId: "a", protocol: "anthropic_messages", model: "typed", ...patch }));
   const editor: ModelSelectionEditor = { draft: { connectionId: "a", protocol: "anthropic_messages", model: "typed" }, dirty: true, complete: true, pending: false, locked: false, notice: null, change, commit, refresh: vi.fn(async () => {}) };

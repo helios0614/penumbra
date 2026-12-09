@@ -43,4 +43,13 @@ describe("Activity connection feedback", () => {
     expect(refresh).toHaveBeenCalledOnce(); expect(reconnect).toHaveBeenCalledOnce();
     expect(ActivityPageFeedback({ state: INITIAL_ACTIVITY_STATE, controller: null, connection: "connected", reconnect })).toBeNull();
   });
+  it("routes non-modal mutation errors to Toast instead of inline alert boxes", () => {
+    const state = { ...INITIAL_ACTIVITY_STATE, notice: { text: "操作失败", error: true, source: "wifi" as const } };
+    vi.spyOn(hooks, "useActivity").mockReturnValue({ state, controller: null, connection: "connected", reconnect: vi.fn() });
+    const html = renderToStaticMarkup(<ActivityView />);
+    expect(html).not.toContain("操作失败");
+    const pageErr = { ...INITIAL_ACTIVITY_STATE, notice: { text: "清空失败", error: true, source: "clear" as const } };
+    vi.spyOn(hooks, "useActivity").mockReturnValue({ state: pageErr, controller: null, connection: "connected", reconnect: vi.fn() });
+    expect(renderToStaticMarkup(<ActivityView />)).not.toContain("清空失败");
+  });
 });

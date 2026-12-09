@@ -16,10 +16,11 @@ vi.mock("react", async (original) => {
     ),
   ) };
 });
+const toastShow = vi.fn();
 vi.mock("@/components/ui/toast", () => ({
-  useToast: () => ({ show: vi.fn(), clear: vi.fn(), dismiss: vi.fn() }),
+  useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }),
 }));
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const saved = { enabled: false, inject_today: true, query_records: true, write_records: false };
 const response = (value: unknown) => Response.json(value);
@@ -107,7 +108,8 @@ describe("打卡 AI 设置合同", () => {
     await vi.waitFor(() => expect(sw(session.render(), "write_records").checked).toBe(false));
     sw(session.render(), "write_records").onCheckedChange(true);
     await vi.waitFor(() => expect(sw(session.render(), "write_records").checked).toBe(true));
-    expect(JSON.stringify(session.render())).toContain("未收到保存确认，已重新读取设置");
+    expect(toastShow).toHaveBeenCalledWith(expect.objectContaining({ type: "info", text: "未收到保存确认，已重新读取设置。" }));
+    expect(JSON.stringify(session.render())).not.toContain("未收到保存确认，已重新读取设置");
     expect(fetch.mock.calls.map(([, request]) => request.method)).toEqual(["GET", "GET", "PATCH", "GET"]);
     session.dispose();
   });
@@ -121,7 +123,8 @@ describe("打卡 AI 设置合同", () => {
     session.commit();
     await vi.waitFor(() => expect(sw(session.render(), "inject_today").checked).toBe(true));
     sw(session.render(), "inject_today").onCheckedChange(false);
-    await vi.waitFor(() => expect(JSON.stringify(session.render())).toContain("保存失败，请稍后重试。"));
+    await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.objectContaining({ type: "error", text: "保存失败，请稍后重试。" })));
+    expect(JSON.stringify(session.render())).not.toContain("保存失败，请稍后重试。");
     expect(sw(session.render(), "inject_today")).toMatchObject({ checked: true, busy: false });
     expect(sw(session.render(), "query_records").checked).toBe(true);
     expect(fetch.mock.calls.map(([, request]) => request.method)).toEqual(["GET", "PATCH"]);

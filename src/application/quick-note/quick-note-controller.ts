@@ -115,9 +115,10 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
       return generation === feedbackGeneration && synced !== false;
     } catch (error) {
       if (disposed) return false;
-      const text = uncertainFailure(error) ? "操作结果暂时无法确认，已尝试重新读取记录核对。请查看日志与正文，勿重复提交来恢复读取失败。" : failureText(error);
+      const uncertain = uncertainFailure(error);
+      const text = uncertain ? "操作结果暂时无法确认，已尝试重新读取记录核对。请查看日志与正文，勿重复提交来恢复读取失败。" : failureText(error);
       await load(false, true);
-      if (generation === feedbackGeneration) publish({ notice: { tone: "error", text } });
+      if (generation === feedbackGeneration) publish({ notice: uncertain ? { tone: "error", text } : { tone: "error", text, toast: "error" } });
       return false;
     } finally {
       writeAbort = null;
@@ -193,7 +194,7 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
     clearNotice() { feedbackGeneration++; publish({ notice: null }); },
     async selectDate(date: string) {
       if (disposed) return;
-      try { parseDateKey(date); } catch (error) { publish({ notice: { tone: "error", text: failureText(error) } }); return; }
+      try { parseDateKey(date); } catch (error) { publish({ notice: { tone: "error", text: failureText(error), toast: "error" } }); return; }
       if (date === state.date) return;
       feedbackGeneration++;
       publish({ date, page: 1, notice: null });

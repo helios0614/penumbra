@@ -20,7 +20,7 @@ vi.mock("react", async (original) => {
   const actual = await original<typeof React>();
   return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect"].map(key => [key, vi.fn(actual[key as keyof typeof actual] as never)])) };
 });
-vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ show: vi.fn(), clear: vi.fn(), dismiss: vi.fn() }), useFeedbackToast: vi.fn() }));
 vi.mock("@/components/chat-workspace/useChatWorkspace", () => ({ useChatWorkspace: () => ({ state: live.state, getState: () => live.state }) }));
 vi.mock("@/components/chat-workspace", async original => ({
   ...await original<typeof import("@/components/chat-workspace")>(),

@@ -215,7 +215,7 @@ describe("Location explicit operations", () => {
   it("keeps a denied clipboard operation in the key form without reporting copy success", async () => {
     const { controller } = setup(); await controller.refresh();
     await controller.useKey(async () => { throw new Error("denied"); });
-    expect(controller.getState().feedback).toEqual({ text: "Key 复制失败，请重试。", error: true, section: "key" });
+    expect(controller.getState().feedback).toEqual({ text: "Key 复制失败，请重试。", error: true });
     expect(controller.getState().revealedKey).toBeNull();
   });
   it("queries only explicitly, keeps cached rows on failure, and accepts empty successful results", async () => {

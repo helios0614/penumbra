@@ -57,7 +57,8 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
   useEffect(() => {
     if (cancel && !busy && !state.issue && state.items.some((item) => item.id === cancel.id && item.status === "cancelled")) setCancel(null);
   }, [cancel, busy, state.issue, state.items]);
-  useFeedbackToast(state.feedback, state.feedback && !state.feedback.error ? { type: "success", text: state.feedback.text } : null, `${kind}:${view}`);
+  const pageFeedback = state.feedback && (!state.feedback.error || (!creating && !cancel)) ? state.feedback : null;
+  useFeedbackToast(pageFeedback, pageFeedback ? { type: pageFeedback.error ? "error" : "success", text: pageFeedback.text } : null, `${kind}:${view}`);
   const rows = (items: readonly Schedule[]) => <ScheduleRows items={items} kind={kind} busy={state.pending} blocked={Boolean(state.issue)} onCancel={(item, trigger) => { cancelTrigger.current = trigger; controller?.changeScope(); setCancel(item); }} onToggle={(item) => void controller?.act(item.id, item.status === "done" ? "restore" : "done")} />;
   return <TooltipProvider><main className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby={`${kind}-page-title`}>
     <PageHeader eyebrow={meta.eyebrow} title={onClockKindChange && (kind === "alarm" || kind === "monitor")
@@ -73,12 +74,11 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
       {state.loaded && <span className={countClass} aria-hidden="true" data-schedule-total="true">{primary.length}</span>}
       <div ref={listScrollRef} role="region" tabIndex={0} aria-label={`${meta.title}页面内容`} data-schedule-list-scroll="true"
         className="scrollbar-none min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-5 focus-visible:outline-2 focus-visible:outline-ring sm:px-6">
-        {realtime.connection !== "connected" && <div role="status" className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs leading-5 text-muted-strong">
-          <span>{realtime.connection === "blocked" ? "实时连接需要重新登录后恢复。" : realtime.connection === "connecting" ? "正在连接实时更新…" : "实时连接正在恢复，可手动刷新。"}</span>
+        {(realtime.connection === "blocked" || realtime.connection === "reconnecting") && <div role="status" className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs leading-5 text-muted-strong">
+          <span>{realtime.connection === "blocked" ? "实时连接需要重新登录后恢复。" : "实时连接正在恢复，可手动刷新。"}</span>
           <Button variant="ghost" size="compact" onClick={realtime.reconnect}>恢复连接</Button>
         </div>}
         {!creating && !cancel && <ScheduleIssue state={state} controller={controller} />}
-        {state.feedback?.error && !creating && !cancel && <p role="alert" className="px-1 text-xs leading-5 text-destructive">{state.feedback.text}</p>}
         {state.error && <div role="alert" className="mist-glass rounded-2xl px-4 py-3 text-xs leading-5 text-muted-strong"><p>{state.error}{state.loaded ? " 以下仍是上次读取的数据。" : ""}</p><Button variant="soft-primary" size="compact" className="mt-2" disabled={busy || state.loading} onClick={() => void controller?.refresh()}>重新读取</Button></div>}
         {!state.loaded ? (state.error ? <p role="status" className="py-8 text-center text-sm text-muted-strong">尚未读取到列表</p>
           : <SkeletonRegion label="正在读取…" className="divide-y divide-primary/10">

@@ -17,13 +17,18 @@ describe("Location feedback outlets", () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(feedback, { type: "success", text: feedback.text });
     expect(html).not.toContain(feedback.text);
   });
-  it("keeps failed saves/uncertainty in the affected form and drafts in persistent feedback", () => {
+  it("keeps section-scoped form save errors inline while routing unsectioned errors and refresh notices to Toast", () => {
     const notify = vi.spyOn(toast, "useFeedbackToast").mockImplementation(() => {});
     const feedback = { text: "保存结果尚未确认，草稿已保留", error: true, section: "position" as const };
     const html = renderToStaticMarkup(<LocationPage state={{ ...state, feedback }} controller={null} connection="connected" reconnect={vi.fn()} />);
     expect(notify).toHaveBeenCalledWith(feedback, null); expect(html.match(/保存结果尚未确认，草稿已保留/g)).toHaveLength(1);
-    const retained = { text: "显示已更新，未保存的修改已保留。", error: false, persistent: true };
+    const retained = { text: "显示已更新，未保存的修改已保留。", error: false, info: true };
     const dirty = renderToStaticMarkup(<LocationPage state={{ ...state, feedback: retained }} controller={null} connection="connected" reconnect={vi.fn()} />);
-    expect(notify).toHaveBeenLastCalledWith(retained, null); expect(dirty).toContain(retained.text);
+    expect(notify).toHaveBeenLastCalledWith(retained, { type: "info", text: retained.text }); expect(dirty).not.toContain(retained.text);
+    const copyFailed = { text: "Key 复制失败，请重试。", error: true };
+    const failed = renderToStaticMarkup(<LocationPage state={{ ...state, feedback: copyFailed }} controller={null} connection="connected" reconnect={vi.fn()} />);
+    expect(notify).toHaveBeenLastCalledWith(copyFailed, { type: "error", text: copyFailed.text }); expect(failed).not.toContain(copyFailed.text);
+    const connecting = renderToStaticMarkup(<LocationPage state={state} controller={null} connection="connecting" reconnect={vi.fn()} />);
+    expect(connecting).not.toContain("正在连接位置更新");
   });
 });

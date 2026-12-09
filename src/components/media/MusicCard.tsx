@@ -59,7 +59,6 @@ export function MusicCard({ song, identity }: { song: MusicMedia; identity: stri
       <Slider ariaLabel={`音乐音量：${song.name}`} value={state.volume} onValueChange={value => controller?.setVolume(value)} disabled={!controller} className="min-w-0 flex-1" />
       <span className="w-8 shrink-0 text-right text-[10px] tabular-nums" aria-hidden="true">{state.volume}%</span>
     </div>}
-    {state.volumeError && <p role="alert" className="text-xs text-destructive-foreground">{state.volumeError}</p>}
     {failed && <p role="alert" className="mt-2 text-xs text-destructive-foreground">{state.error}</p>}
     {!song.id && <p className="mt-2 text-xs text-muted-strong">这条记录没有可靠的歌曲 ID，暂不能播放。</p>}
     {song.id && <div className="music-result-links">

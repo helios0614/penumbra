@@ -2,7 +2,6 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { ToastProvider } from "@/components/ui/toast";
 import { ResourceStatus } from "../ResourceList";
 import { SettingsCredentialActions } from "../SettingsCredentialActions";
 import { useMusicSettings } from "./useMusicSettings";
@@ -16,10 +15,6 @@ const loginErrors = {
 const attemptTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "medium" });
 
 export function MusicSettingsPage() {
-  return <ToastProvider mobileClearance={16}><MusicSettingsPanel /></ToastProvider>;
-}
-
-function MusicSettingsPanel() {
   const music = useMusicSettings();
   const { credential, current, pending, error, login } = music;
   const [dialog, setDialog] = useState(false);

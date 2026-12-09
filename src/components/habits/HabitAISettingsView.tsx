@@ -22,7 +22,7 @@ export function HabitAISettingsView({ onBack, settings }: {
   readonly onBack: () => void;
   readonly settings: ReturnType<typeof useHabitAISettings>;
 }) {
-  const { saved, busy, readError, saveErrors, change, retry } = settings;
+  const { saved, busy, readError, change, retry } = settings;
   const title = useRef<HTMLSpanElement>(null);
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
 
@@ -42,7 +42,6 @@ export function HabitAISettingsView({ onBack, settings }: {
           checked={saved[field]} busy={busy.has(field)} disabled={unavailable} className="shrink-0"
           onCheckedChange={checked => change(field, checked)} />
       </div>
-      {saveErrors[field] && <p className="mt-1 pl-8 text-xs text-destructive" role="alert">{saveErrors[field]}</p>}
     </div>;
   }
 

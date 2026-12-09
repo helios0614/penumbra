@@ -86,8 +86,12 @@ export function useWebSettings() {
             ? "凭据引用已失效。请重新读取后再查看。"
             : "凭据引用已失效。请核对当前状态后再查看。");
         } else {
-          setError(failure instanceof WebSettingsError && failure.code === "auth"
-            ? "登录后重新查看凭据。" : "无法查看凭据，请重试。");
+          toast.show({
+            type: "error",
+            text: failure instanceof WebSettingsError && failure.code === "auth"
+              ? "登录后重新查看凭据。" : "无法查看凭据，请重试。",
+            dedupeKey: "web-reveal-error",
+          });
         }
       }
     });

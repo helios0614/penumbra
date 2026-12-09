@@ -69,9 +69,13 @@ describe("time pages use real schedule semantics", () => {
     const stale = page("todo", [row("todo")], { error: "离线" }); expect(stale).toContain("上次读取的数据"); expect(stale).toContain("事项 sch_1");
     expect(page("todo", [row("todo")])).not.toContain("上次读取的数据");
   });
-  it("keeps an uncertain write visible instead of presenting a transient error toast", () => {
+  it("keeps an uncertain write visible instead of presenting a transient error toast, and suppresses initial connecting/transient list errors inline", () => {
     const html = page("todo", [], { issue: { text: "创建结果未知，不会自动重发" } });
     expect(html).toContain('role="alert"'); expect(html).toContain("创建结果未知"); expect(html).toContain("重新读取核对");
+    const listError = page("todo", [], { feedback: { text: "记录已变化，请刷新后再操作。", error: true, source: "action" } });
+    expect(listError).not.toContain("记录已变化，请刷新后再操作。");
+    const connecting = renderToStaticMarkup(<SchedulePage kind="todo" state={{ ...initialScheduleState, loaded: true }} controller={null} realtime={{ connection: "connecting", reconnect: vi.fn() }} />);
+    expect(connecting).not.toContain("正在连接实时更新");
   });
   it.each(["reminder", "todo", "alarm", "monitor"] as const)("pins the count at the paper's upper right without a list title bar for %s", (kind) => {
     const html = page(kind);

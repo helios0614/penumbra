@@ -30,7 +30,7 @@ export function QuickNoteView({ onBack }: { readonly onBack?: () => void }) {
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<QuickNoteConfirmation | null>(null);
-  useFeedbackToast(state.notice, state.notice?.toast ? { type: state.notice.toast, text: state.notice.text, description: state.notice.description } : null, `${state.date}:${navigation.reader?.id ?? "overview"}`);
+  useFeedbackToast(state.notice, !retryOpen && state.notice?.toast ? { type: state.notice.toast, text: state.notice.text, description: state.notice.description } : null, `${state.date}:${navigation.reader?.id ?? "overview"}`);
   const pageState = retryOpen ? { ...state, notice: null } : state;
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const readerActions = useRef<HTMLButtonElement>(null);

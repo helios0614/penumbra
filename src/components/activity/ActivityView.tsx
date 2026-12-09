@@ -20,7 +20,8 @@ export function ActivityView({ onBack }: { readonly onBack?: () => void }) {
   const [menu, setMenu] = useState(false), [summary, setSummary] = useState(false), [clear, setClear] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const queryKey = JSON.stringify(state.query);
-  useFeedbackToast(state.notice, state.notice && !state.notice.error ? { type: "success", text: state.notice.text } : null, `${queryKey}:${state.device}`);
+  const toastNotice = state.notice && state.notice.source !== "wifi-dialog" ? state.notice : null;
+  useFeedbackToast(toastNotice, toastNotice ? { type: toastNotice.error ? "error" : "success", text: toastNotice.text } : null, `${queryKey}:${state.device}`);
   return <TooltipProvider><main className="mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="activity-page-title">
     <PageHeader eyebrow="ACTIVITY LOG" title="活动日志" titleId="activity-page-title" description="设备上的点滴活动，构成一天的轨迹。" actions={<>
       <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="刷新活动数据" disabled={state.logs.loading || Boolean(state.pending)} onClick={() => void controller?.refresh()} />}><RefreshCw aria-hidden="true" /></TooltipTrigger><TooltipContent>刷新活动数据</TooltipContent></Tooltip>
@@ -32,7 +33,6 @@ export function ActivityView({ onBack }: { readonly onBack?: () => void }) {
     <PageScrollArea label="活动日志页面内容" topLabel="回到活动日志顶部" className="mt-3 sm:mt-4" contentClassName="space-y-3 pb-2" resetKey={`${queryKey}:${state.device}`}>
       <ActivityPageFeedback state={state} controller={controller} connection={connection} reconnect={reconnect} />
       <PhoneStatusPanel state={state} controller={controller} />
-      {state.notice?.error && state.notice.source !== "wifi" && state.notice.source !== "wifi-dialog" && <p role="alert" className="mist-glass-strong rounded-[24px] px-4 py-3 text-xs leading-5 text-muted-strong">{state.notice.text}</p>}
       <ActivityControls state={state} controller={controller} />
       <ActivityTimeline state={state} controller={controller} />
     </PageScrollArea>

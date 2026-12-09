@@ -8,7 +8,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
-import { ToastProvider } from "@/components/ui/toast";
 import { validHttpsBaseAddress } from "@/domain/service-settings/service-address";
 import {
   speechConfigs, speechPatch, ttsProviders, type SpeechDraft, type SpeechPatch, type SpeechTarget,
@@ -21,10 +20,6 @@ import { useSpeechSettings, type SpeechScope } from "./useSpeechSettings";
 type AddressConfirmation = { target: Exclude<SpeechTarget, "siliconflow">; patch: SpeechPatch; origin: string };
 
 export function SpeechSettingsPage() {
-  return <ToastProvider mobileClearance={16}><SpeechSettingsPanel /></ToastProvider>;
-}
-
-function SpeechSettingsPanel() {
   const speech = useSpeechSettings();
   const { snapshot, current, pending, error } = speech;
   const [drafts, setDrafts] = useState<Partial<Record<SpeechTarget, SpeechDraft>>>({});

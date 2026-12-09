@@ -3,6 +3,7 @@ import { Cable, Pencil, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { FEATURE_GROUPS, FEATURE_NAMES, type FeatureUsage } from "@/domain/registry/feature-bindings";
 import { ConnectionError, RegistryVersion } from "../connections/ConnectionShared";
@@ -11,10 +12,10 @@ import { FeatureSelectionSummary, FeatureStatus } from "./FeatureBindingSummary"
 import { FeatureBindingDialog } from "./FeatureBindingDialog";
 import { readFeatureSnapshot, type FeatureSnapshot } from "./feature-snapshot";
 export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onManageConnections: () => void; focusUsage?: FeatureUsage }) {
+  const toast = useToast("feature-bindings");
   const read = useRegistryTask<FeatureSnapshot>();
   const [snapshot, setSnapshot] = useState<FeatureSnapshot | null>(null);
   const [editing, setEditing] = useState<FeatureUsage | null>(null);
-  const [notice, setNotice] = useState("");
   const actions = useRef<Record<string, HTMLButtonElement | null>>({});
   const refresh = async () => { const value = await read.run(readFeatureSnapshot); if (value) setSnapshot(value); };
   useEffect(() => { void refresh(); }, []);
@@ -44,7 +45,6 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
         {snapshot && (snapshot.registry.migration_required || snapshot.registry.diagnosticCount > 0 || snapshot.registry.deferredCount > 0) && <RegistryVersion value={snapshot.registry} writeSubject="功能分配" />}
         <ConnectionError error={read.state.error} onRetry={() => { void refresh(); }} />
         {read.state.error && snapshot && <p className="text-xs text-warning-foreground">当前显示上次读取结果，请重新读取后编辑。</p>}
-        {notice && <p role="status" className="text-xs text-muted-strong">{notice}</p>}
       </header>
       <PageScrollArea label="功能分配列表" topLabel="回到功能分配顶部" contentClassName="space-y-4 px-4 py-3.5 sm:px-5">
         {!snapshot && read.state.status === "loading" && <SkeletonRegion label="正在读取功能分配…" className="space-y-4">
@@ -82,7 +82,7 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
                 {item.follow_main ? <span className="inline-flex items-center gap-1.5 text-xs leading-5 text-muted-foreground"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary/50" />跟随主聊天</span> : <FeatureStatus feature={item} />}
                 <Tooltip>
                   <TooltipTrigger render={<Button ref={element => { actions.current[usage] = element; }} variant="ghost" size="icon-lg" className="shrink-0" aria-label={`编辑：${FEATURE_NAMES[usage]}`} title="编辑"
-                    disabled={read.state.status !== "success"} onClick={() => { setNotice(""); setEditing(usage); }}><Pencil className="size-4" aria-hidden="true" /></Button>} />
+                    disabled={read.state.status !== "success"} onClick={() => { setEditing(usage); }}><Pencil className="size-4" aria-hidden="true" /></Button>} />
                   <TooltipContent>编辑</TooltipContent>
                 </Tooltip>
               </div>
@@ -95,7 +95,7 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
     </section>
     {feature && snapshot && <FeatureBindingDialog key={feature.usage} initial={snapshot} usage={feature.usage}
       finalFocus={() => actions.current[feature.usage]} onObserved={setSnapshot}
-      onSaved={cleared => { setEditing(null); setNotice(cleared ? "当前分配已清除并读回。" : "功能分配已保存并读回。"); }}
+      onSaved={cleared => { setEditing(null); toast.show({ type: "success", text: cleared ? "当前分配已清除并读回。" : "功能分配已保存并读回。" }); }}
       onClose={() => { setEditing(null); void refresh(); }} onManageConnections={onManageConnections} />}
   </TooltipProvider>;
 }

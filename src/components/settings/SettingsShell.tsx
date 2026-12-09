@@ -3,6 +3,7 @@ import { useDisplayNames } from "@/components/identity/useDisplayNames";
 import { ArrowLeft, ArrowUpRight, ChevronRight, X } from "lucide-react";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
+import { ToastProvider } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { backSettingsPage, pushSettingsPage, readSettingsPath } from "./settings-navigation";
 
@@ -42,6 +43,7 @@ export function SettingsShell({ pages, onClose }: {
   const [path, setPath] = useState<readonly string[]>(() => typeof window === "undefined" ? [] : readSettingsPath(window.history.state, pages.map(page => page.id)));
   const [isDesktop, setIsDesktop] = useState(matchesDesktopSettingsViewport);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const categoryRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const activeId = path[path.length - 1];
   const previousPageId = path[path.length - 2];
@@ -91,7 +93,8 @@ export function SettingsShell({ pages, onClose }: {
     });
   };
 
-  return <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden" aria-labelledby="settings-page-title">
+  return <ToastProvider viewportRef={viewportRef} mobileClearance={16}>
+  <div ref={viewportRef} className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden" aria-labelledby="settings-page-title">
     <PageHeader eyebrow="Settings" title="设置" titleId="settings-page-title"
       description="外观、API 连接、功能分配与服务配置。"
       actions={onClose && <PageHeaderAction onClick={onClose} aria-label="返回桌面"><X aria-hidden="true" /></PageHeaderAction>} />
@@ -148,5 +151,6 @@ export function SettingsShell({ pages, onClose }: {
         </PageScrollArea>)}
       </section>
     </div>
-  </div>;
+  </div>
+  </ToastProvider>;
 }

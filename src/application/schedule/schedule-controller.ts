@@ -115,15 +115,16 @@ export function createScheduleController(kind: ManagedScheduleKind, api = { ...c
       if (!item || !canScheduleAction(item, action)) { publish({ feedback: { source: "action", error: true, text: "记录已变化，请刷新后再操作。" } }); return false; }
       cancelRead(); const abort = new AbortController(); mutation = abort; const owner = scope;
       publish({ pending: id, feedback: null });
+      let mutated = false;
       try {
         await api.mutateSchedule(id, action, { signal: abort.signal });
         if (disposed || abort.signal.aborted) return false;
-        publish({ issue: { id, action, text: "操作已返回，正在重新读取并核对记录状态。" } });
+        mutated = true;
         if (!await verify(id, action, abort.signal)) return false;
         success(action === "done" ? "待办已完成" : action === "restore" ? "待办已恢复" : kind === "monitor" ? "查岗已标记取消" : "已取消", "action", owner); return true;
       } catch (error) {
         if (disposed) return false;
-        if (state.issue || uncertain(error)) publish({ issue: { id, action, text: "操作结果尚未核实，请重新读取核对；不会自动重发。" } });
+        if (mutated || state.issue || uncertain(error)) publish({ issue: { id, action, text: "操作结果尚未核实，请重新读取核对；不会自动重发。" } });
         else publish({ feedback: { source: "action", error: true, text: scheduleFailure(error) } });
         return false;
       } finally { finish(); }

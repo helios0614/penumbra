@@ -1,5 +1,6 @@
-import { useState, type ChangeEvent } from 'react';
+import type { ChangeEvent } from 'react';
 import { Flower2, ImagePlus } from 'lucide-react';
+import { useToast } from '@/components/ui/toast';
 import {
   APPEARANCE_IMAGE_ACCEPT, appearanceImageUrl, appearanceSaveError, uploadAppearanceImage,
 } from '@/domain/appearance/appearance-client';
@@ -8,17 +9,20 @@ import { saveAppearance, useAppearance } from '@/domain/appearance/appearance-st
 export function StickerWidget() {
   const { config, status, saving } = useAppearance();
   const imageUrl = appearanceImageUrl('sticker', config.stickerImage);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast('sticker-widget');
 
   const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!file) return;
-    setError(null);
     try {
       await saveAppearance(() => uploadAppearanceImage('sticker', file));
     } catch (error) {
-      setError(appearanceSaveError(error, '保存贴纸失败，请稍后重试'));
+      toast.show({
+        type: 'error',
+        text: appearanceSaveError(error, '保存贴纸失败，请稍后重试'),
+        dedupeKey: 'sticker-upload-error',
+      });
     }
   };
 
@@ -55,7 +59,6 @@ export function StickerWidget() {
           <ImagePlus className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
           换图
         </span>
-        {error && <span role="alert" className="absolute inset-x-1 bottom-1 rounded-lg bg-background/95 px-1.5 py-1 text-center text-[10px] text-destructive">{error}</span>}
       </label>
     </div>
   );

@@ -3,8 +3,13 @@ import { advancedSettingsError } from "@/domain/advanced-settings/advanced-setti
 
 type SettingsWrite = (signal: AbortSignal) => Promise<void>;
 
-export function useSettingsReadback<T>(read: (signal: AbortSignal) => Promise<T>) {
+export function useSettingsReadback<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  options?: { readonly onWriteError?: (message: string) => void },
+) {
   const request = useRef<AbortController | null>(null);
+  const onWriteErrorRef = useRef(options?.onWriteError);
+  onWriteErrorRef.current = options?.onWriteError;
   const [value, setValue] = useState<T | null>(null);
   const [pending, setPending] = useState<"read" | "save" | null>("read");
   const [error, setError] = useState("");
@@ -29,7 +34,9 @@ export function useSettingsReadback<T>(read: (signal: AbortSignal) => Promise<T>
         // A failed readback leaves the current value unknown.
         if (reading) setValue(null);
         const label = reading ? (write ? "保存后的读取失败" : "读取失败") : "保存失败";
-        setError(`${label} · ${advancedSettingsError(cause)}`);
+        const message = `${label} · ${advancedSettingsError(cause)}`;
+        if (!reading && onWriteErrorRef.current) onWriteErrorRef.current(message);
+        else setError(message);
       }
       return false;
     } finally {

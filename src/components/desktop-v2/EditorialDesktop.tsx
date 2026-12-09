@@ -6,6 +6,7 @@ import {
   type DesktopAppId,
 } from "@/components/apps/DesktopAppView";
 import { SettingsView } from "@/components/settings/SettingsView";
+import { ToastProvider } from "@/components/ui/toast";
 import { closeSettingsHistory, isSettingsPath, pushSettingsHistory } from "@/components/settings/settings-navigation";
 import { cn } from "@/lib/utils";
 import { getDesktopAppId, getDesktopAppPath, getDesktopPath } from "@/lib/app-paths";
@@ -83,6 +84,7 @@ export function EditorialDesktop() {
   };
 
   return (
+    <ToastProvider mobileClearance={112}>
     <div className="editorial-desktop flex h-dvh flex-col overflow-hidden text-foreground">
       <header className="shrink-0 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
         <div className="mx-auto flex max-w-6xl items-end justify-between gap-4">
@@ -144,6 +146,7 @@ export function EditorialDesktop() {
         <EditorialDock onHome={goHome} onLaunch={openApp} onSettings={openSettings} />
       )}
     </div>
+    </ToastProvider>
   );
 }
 

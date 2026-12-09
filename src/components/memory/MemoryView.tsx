@@ -209,7 +209,7 @@ export function MemoryReadingPanel({
         data-memory-list-scroll="true"
       >
         {managementState && onRefreshTask && <MemoryManagementFeedback state={managementState} onRefreshTask={onRefreshTask} />}
-        {mutationError && (
+        {mutationError?.code === "sync" && (
           <MemoryMutationError error={mutationError} onRetry={onRetry} isLoading={isLoading} />
         )}
         {!data && isLoading && <MemoryListLoading />}

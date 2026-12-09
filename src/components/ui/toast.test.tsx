@@ -89,6 +89,16 @@ describe("Toast rendering and viewport", () => {
     expect(source).toContain('role="status" aria-live="polite" aria-atomic="true"'); expect(source).toContain("document.body");
     const app = readFileSync(new URL("../apps/DesktopAppView.tsx", import.meta.url), "utf8");
     expect(app).toContain("<ToastProvider key={appId} viewportRef={viewportRef}");
-    for (const path of ["../../widgets/Desktop.tsx", "../desktop-v2/EditorialDesktop.tsx"]) expect(readFileSync(new URL(path, import.meta.url), "utf8")).toContain("<DesktopAppView");
+    for (const path of ["../../widgets/Desktop.tsx", "../desktop-v2/EditorialDesktop.tsx"]) {
+      const desktopSource = readFileSync(new URL(path, import.meta.url), "utf8");
+      expect(desktopSource).toContain("<DesktopAppView");
+      expect(desktopSource).toContain("<ToastProvider");
+    }
+    const desktopSource = readFileSync(new URL("../../widgets/Desktop.tsx", import.meta.url), "utf8");
+    expect(desktopSource).toContain("useToast(");
+    expect(desktopSource).not.toContain("关闭外观提示");
+    const stickerSource = readFileSync(new URL("../../widgets/StickerWidget.tsx", import.meta.url), "utf8");
+    expect(stickerSource).toContain("useToast(");
+    expect(stickerSource).not.toContain('role="alert"');
   });
 });

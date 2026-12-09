@@ -26,6 +26,8 @@ describe("Quick Note inline configuration form", () => {
     expect(uncertain.match(/<input\b[^>]*>/g)?.filter((input) => input.includes('data-slot="input"') && input.includes("disabled"))).toHaveLength(3);
     expect(render({ ...state, phase: "saving" })).toContain("保存中…");
     expect(render({ ...state, phase: "verifying" })).toContain("正在读回…");
-    expect(render({ ...state, saved: true })).toContain("配置已保存，并已重新读取服务端结果");
+    const savedHtml = render({ ...state, saved: true });
+    expect(savedHtml).toContain(">完成<");
+    expect(savedHtml).not.toContain("配置已保存，并已重新读取服务端结果");
   });
 });

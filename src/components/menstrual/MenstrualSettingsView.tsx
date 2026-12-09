@@ -10,7 +10,6 @@ import type { MenstrualRead } from "./useMenstrualReads";
 
 interface SettingsActions {
   readonly busy: boolean;
-  readonly error: string | null;
   readonly onSave: (patch: MenstrualSettingsPatch) => void;
 }
 
@@ -49,7 +48,7 @@ function ReferenceInput({ name, label, value, changed, invalid, disabled }: {
   </div>;
 }
 
-function SettingsForm({ saved, busy, error, onSave }: SettingsActions & { readonly saved: MenstrualSettings }) {
+function SettingsForm({ saved, busy, onSave }: SettingsActions & { readonly saved: MenstrualSettings }) {
   const [draft, setDraft] = useState(() => settingsDraft(saved));
   const { invalidCycle, invalidDuration, patch } = settingsChanges(draft, saved);
   const canSave = Boolean(patch && Object.keys(patch).length);
@@ -75,7 +74,6 @@ function SettingsForm({ saved, busy, error, onSave }: SettingsActions & { readon
         aria-describedby="menstrual-include-estimates-description"
         onCheckedChange={includeEstimates => setDraft(current => ({ ...current, includeEstimates }))} />
     </div>
-    {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
     <div className="flex justify-end border-t border-border pt-3" data-toast-obstacle="true">
       <Button type="submit" size="comfortable" disabled={!canSave} loading={busy}>保存设置</Button>
     </div>

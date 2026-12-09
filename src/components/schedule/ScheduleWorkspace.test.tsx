@@ -9,6 +9,7 @@ import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { SegmentedControlItem } from "@/components/ui/selection-control";
 import { PageHeader, PageHeaderAction } from "@/components/ui/page-header";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useFeedbackToast } from "@/components/ui/toast";
 import { ClockScheduleView, ScheduleKindMenu, SchedulePage } from "./ScheduleView";
 import { ScheduleRows, ScheduleRowActions } from "./ScheduleRows";
 import { ScheduleCancelDialog } from "./ScheduleCancelDialog";
@@ -255,7 +256,14 @@ describe("schedule workspace interaction", () => {
       const rows = find(render(), ScheduleRows); rows.props.onToggle(rows.props.items[0]);
       expect(controller.getState().pending).toBe(item.id); status = "active"; release(json({ ok: true })); await flush();
       expect(controller.getState().items[0].status).toBe("active");
-    } else expect(renderToStaticMarkup(<>{render()}</>)).toContain("内容或时间未通过后端校验");
+    } else {
+      expect(renderToStaticMarkup(<>{render()}</>)).not.toContain("内容或时间未通过后端校验");
+      expect(vi.mocked(useFeedbackToast)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ error: true }),
+        expect.objectContaining({ type: "error", text: expect.stringContaining("内容或时间未通过后端校验") }),
+        "todo:active",
+      );
+    }
     controller.dispose();
   });
 });

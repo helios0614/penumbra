@@ -100,7 +100,7 @@ export function useMusicSettings() {
           if (signal.aborted) return;
           void refreshLogin();
           setError(observed ? "凭据引用已失效。已读回当前配置，请重新查看。" : "凭据引用已失效。请重新读取后再查看。");
-        } else setError("无法查看凭据，请重试。");
+        } else toast.show({ type: "error", text: "无法查看凭据，请重试。", dedupeKey: "music-reveal-error" });
       }
     });
   }

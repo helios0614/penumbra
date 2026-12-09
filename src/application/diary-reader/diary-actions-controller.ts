@@ -26,8 +26,8 @@ export function createDiaryActions(options: {
     options.onSaved(entry);
     const moreEdits = !sameDiaryDraft(editor.draft, submitted);
     publish({
-      editor: moreEdits ? { ...editor, baseline: entry, submitted: null, uncertain: false, conflict: false, busy: null, error: "已确认上次保存，新增修改尚未保存。" } : null,
-      notice: { text: "日记已保存" },
+      editor: moreEdits ? { ...editor, baseline: entry, submitted: null, uncertain: false, conflict: false, busy: null, error: null } : null,
+      notice: moreEdits ? { text: "日记已保存", description: "已确认上次保存，新增修改尚未保存。" } : { text: "日记已保存" },
     });
   }
 
@@ -122,7 +122,12 @@ export function createDiaryActions(options: {
     } catch (error) {
       if (!disposed && !abort.signal.aborted) {
         const uncertain = accepted || diaryWriteUncertain(error);
-        updateFeed({ saving: false, uncertain, error: uncertain ? "切换结果未知，请先核对，勿重复切换。" : "切换失败，保留上次确认的设置。" });
+        if (uncertain) {
+          updateFeed({ saving: false, uncertain: true, error: "切换结果未知，请先核对，勿重复切换。" });
+        } else {
+          updateFeed({ saving: false, uncertain: false, error: null });
+          publish({ notice: { text: "切换失败，保留上次确认的设置。", error: true } });
+        }
       }
       return false;
     } finally { if (feedWrite === abort) feedWrite = null; }

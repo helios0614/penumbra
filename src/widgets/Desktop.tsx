@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { SettingsView } from '@/components/settings/SettingsView';
 import { Skeleton, SkeletonRegion } from '@/components/ui/skeleton';
+import { ToastProvider, useToast } from '@/components/ui/toast';
 import { closeSettingsHistory, isSettingsPath, pushSettingsHistory } from '@/components/settings/settings-navigation';
 import { DesktopApps } from '@/components/desktop/DesktopApps';
 import {
@@ -368,10 +369,18 @@ function WidgetSkeleton() {
  * 桌面主组件
  */
 export function Desktop() {
+  return (
+    <ToastProvider mobileClearance={112}>
+      <DesktopContent />
+    </ToastProvider>
+  );
+}
+
+function DesktopContent() {
   const [localLayout, setLocalLayout] = useState<DesktopLayoutItem[]>([]);
   const { config, status: appearanceStatus, saving: savingAppearance } = useAppearance();
   const layout = useMemo(() => withDesktopStickers(localLayout, config.stickers), [localLayout, config.stickers]);
-  const [appearanceError, setAppearanceError] = useState<string | null>(null);
+  const toast = useToast('desktop-appearance');
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(() => typeof window !== 'undefined' && isSettingsPath(window.location.pathname, 'classic'));
   const [isEditing, setIsEditing] = useState(false);
@@ -484,13 +493,16 @@ export function Desktop() {
     if (!closeSettingsHistory(window, 'classic')) setIsSettingsOpen(false);
   };
 
+  useEffect(() => {
+    if (activeApp || isSettingsOpen) toast.clear();
+  }, [activeApp, isSettingsOpen, toast]);
+
   async function saveDesktopAppearance(action: () => Promise<AppearanceConfig>, fallback: string): Promise<boolean> {
-    setAppearanceError(null);
     try {
       await saveAppearance(action);
       return true;
     } catch (error) {
-      setAppearanceError(appearanceSaveError(error, fallback));
+      toast.show({ type: 'error', text: appearanceSaveError(error, fallback), dedupeKey: 'desktop-appearance-error' });
       return false;
     }
   }
@@ -766,14 +778,6 @@ export function Desktop() {
         </div>
       )}
 
-      {appearanceError && !activeApp && !isSettingsOpen && (
-        <div role="alert" className="mist-solid absolute inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm text-destructive">
-          <span>{appearanceError}</span>
-          <button type="button" aria-label="关闭外观提示" onClick={() => setAppearanceError(null)} className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-background/55">
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
       {!activeApp && !isSettingsOpen && !isPickerOpen && (
         <AppDock
           isEditing={isEditing}

@@ -116,11 +116,11 @@ describe("memory management presentation",()=>{
     source={status:"ready",value:{supported:true,sourceCount:10}};expect(items()[3].props.disabled).toBe(false);
     (items()[3].props.onClick as ()=>void)();expect(action).toHaveBeenCalledWith({kind:"requeue",memory});
   });
-  it("distinguishes no new output, queued, failed-pending and completed without saying pending is running",()=>{
+  it("keeps pending tasks inline without saying pending is running, while completed results and completed tasks move to Toast",()=>{
     const state={...INITIAL_MEMORY_MANAGEMENT_STATE,digestResult:{ok:true,message:"当前没有新增内容需要总结",newMemoriesCount:0,processedMessages:0},tasks:[{task:{id:"t",state:"pending" as const,deletedMemoryId:"m",resultMemoryId:null,sourceCount:10,lastError:null,deduplicated:false},reading:false,error:null}]};
     let html=renderToStaticMarkup(<MemoryManagementFeedback state={state} onRefreshTask={vi.fn()}/>);
-    expect(html).toContain("新增 0 条记忆");expect(html).toContain("来源已加入待总结队列");expect(html).not.toContain("正在执行");
+    expect(html).not.toContain("新增 0 条记忆");expect(html).toContain("来源已加入待总结队列");expect(html).not.toContain("正在执行");
     html=renderToStaticMarkup(<MemoryManagementFeedback state={{...state,tasks:[{...state.tasks[0],task:{...state.tasks[0].task,lastError:"embedding_failure"}}]}} onRefreshTask={vi.fn()}/>);expect(html).toContain("来源总结失败");
-    html=renderToStaticMarkup(<MemoryManagementFeedback state={{...state,tasks:[{...state.tasks[0],task:{...state.tasks[0].task,state:"completed",resultMemoryId:"new"}}]}} onRefreshTask={vi.fn()}/>);expect(html).toContain("来源总结已完成");expect(html).not.toContain("查询状态");
+    html=renderToStaticMarkup(<MemoryManagementFeedback state={{...state,tasks:[{...state.tasks[0],task:{...state.tasks[0].task,state:"completed",resultMemoryId:"new"}}]}} onRefreshTask={vi.fn()}/>);expect(html).toBe("");
   });
 });

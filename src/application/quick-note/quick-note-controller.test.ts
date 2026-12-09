@@ -294,7 +294,11 @@ describe("Quick Note mutations, feedback, and failure recovery", () => {
     await c.mutate("backfill", "target", { date: "2026-10-15", periodLabel: "夜晚", endHour: 5, overwrite: false });
     expect(c.getState().notice).toMatchObject({ tone: "error", reconcile: true });
     expect(c.getState().notice?.toast).toBeUndefined();
-    await c.load(); expect(c.getState().notice).toBeNull(); expect(deps.backfillQuickNote).toHaveBeenCalledOnce(); c.dispose();
+    await c.load(); expect(c.getState().notice).toBeNull(); expect(deps.backfillQuickNote).toHaveBeenCalledOnce();
+    deps.deleteQuickNote.mockRejectedValueOnce(new ApiError("conflict", 409));
+    await c.mutate("delete", note.id);
+    expect(c.getState().notice).toMatchObject({ tone: "error", toast: "error" });
+    c.dispose();
   });
   it("clears completed feedback on content switch and rejects a late old-content result", async () => {
     const { deps, controller: c } = setup(); await c.loadConfig();

@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MainConfiguration } from "@/domain/runtime";
 import type { ModelDraft } from "./useMainModelSelectionDraft";
 import { Button } from "@/components/ui/button";
 import { AppSelect } from "@/components/ui/app-select";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useToast } from "@/components/ui/toast";
 
 export interface ModelSelectionEditor {
   readonly draft: ModelDraft; readonly pending: boolean; readonly notice: string | null;
@@ -29,6 +30,19 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
   readonly diagnostic?: string | null; readonly sourceLabel?: string; readonly explicitSave?: boolean; readonly allowSaveUnchanged?: boolean; readonly onCancel?: () => void;
 }) {
   const { draft } = editor;
+  const toast = useToast(`model-selection:${ownerId ?? "default"}`);
+  const lastToastedNotice = useRef<string | null>(null);
+  const transientNotice = editor.notice && !editor.dirty ? editor.notice.replace(/协议/g, "接口格式") : null;
+  useEffect(() => {
+    if (transientNotice && transientNotice !== lastToastedNotice.current) {
+      toast.show({
+        type: transientNotice.includes("无法") ? "error" : transientNotice.includes("刷新") ? "info" : "success",
+        text: transientNotice,
+        dedupeKey: `model-selection:${ownerId ?? "default"}`,
+      });
+    }
+    lastToastedNotice.current = transientNotice;
+  }, [transientNotice, ownerId, toast]);
   const [advanced, setAdvanced] = useState(false);
   const composing = useRef(false);
   const connections = configuration?.connections ?? [];
@@ -80,7 +94,7 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
     {!advanced && editor.dirty && <p data-confirmed-model className="truncate text-xs text-muted-foreground" title={`${saved?.model ?? "尚未选择"} · ${connectionName}`}>当前：{saved?.model ?? "尚未选择"} · {connectionName}</p>}
     {editor.pending && <p role="status" className="text-xs text-muted-strong">正在切换并确认…</p>}
     {!advanced && editor.dirty && !editor.pending && !editor.notice && <p className="text-xs text-muted-foreground">选择尚未应用，请继续手动调整。</p>}
-    {editor.notice && <p role="status" className={editor.dirty || explicitSave ? "break-words text-xs text-muted-strong" : "sr-only"}>{editor.notice.replace(/协议/g, "接口格式")}</p>}
+    {editor.notice && editor.dirty && <p role="status" className="break-words text-xs text-muted-strong">{editor.notice.replace(/协议/g, "接口格式")}</p>}
     {needsRecovery && <p role="status" className="text-xs text-muted-strong">{recoveryMessage.replace(/协议/g, "接口格式")}</p>}
     {ownerId && <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="text-muted-strong">
       <summary className="w-fit cursor-pointer rounded-sm text-xs">{advanced ? "收起详情" : "手动调整"}</summary>

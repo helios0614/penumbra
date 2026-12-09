@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/app-select";
 import { LoadingStatus } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 
 const hourOptions = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${String(hour).padStart(2, "0")}:00` }));
 const cutoff = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
@@ -33,8 +34,16 @@ export function QuickNoteConfig({ config, loading, onReload, onRead }: {
 function QuickNoteConfigEditor({ onClose, onRead }: { readonly onClose: () => void; readonly onRead?: (config: TriggerConfig) => void }) {
   const [state, setState] = useState(INITIAL_CONFIG_STATE);
   const [controller, setController] = useState<QuickNoteConfigController | null>(null);
+  const toast = useToast("quick-note-config");
+  const prevSaved = useRef(false);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
+  useEffect(() => {
+    if (state.saved && !prevSaved.current) {
+      toast.show({ type: "success", text: "配置已保存，并已重新读取服务端结果。" });
+    }
+    prevSaved.current = state.saved;
+  }, [state.saved, toast]);
   useEffect(() => {
     const active = createQuickNoteConfigController((config) => onReadRef.current?.(config));
     setController(active);
@@ -69,7 +78,6 @@ export function QuickNoteConfigForm({ state, controller, onClose }: {
       <p className="text-xs leading-5 text-muted-foreground">首个时段决定速记业务日的起点，截止小时须依次递增。</p>
     </>}
     {state.error && <p id="quick-note-config-error" role="alert" className="break-words text-xs leading-5 text-destructive-foreground">{state.error}</p>}
-    {state.saved && <p role="status" className="text-xs leading-5 text-success-foreground">配置已保存，并已重新读取服务端结果。</p>}
     <div className="flex flex-wrap items-center justify-end gap-2">
       {!state.draft && !busy && <Button type="button" variant="outline" size="comfortable" onClick={() => void controller?.load()}>重试加载</Button>}
       {state.needsReadback && <Button type="button" variant="outline" size="comfortable" disabled={busy} onClick={() => void controller?.verify()}>{state.phase === "verifying" ? "正在核对…" : "核对保存结果"}</Button>}

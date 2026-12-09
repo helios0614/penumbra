@@ -11,7 +11,7 @@ import {
 import { createMemoryManagementController, INITIAL_MEMORY_MANAGEMENT_STATE, type MemoryAction, type MemoryManagementController, type MemoryManagementState } from "@/application/memory-management";
 import type { MemoryEditInput } from "@/domain/memory";
 import type { CreateMemoryInput } from "@/domain/memory";
-import { useToast } from "@/components/ui/toast";
+import { useFeedbackToast, useToast } from "@/components/ui/toast";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -43,8 +43,39 @@ export function useMemoryList(): UseMemoryListResult {
   const [searchInput, setSearchInputState] = useState("");
   const toast = useToast(JSON.stringify(state.request));
   const createToast = useToast("create");
+  const managementToast = useToast("memory-management");
+  const seenCompletedTasks = useRef(new Set<string>());
   const controllerRef = useRef<MemoryListController | null>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const nonSyncMutationError = state.mutationError && state.mutationError.code !== "sync" ? state.mutationError : null;
+  useFeedbackToast(
+    nonSyncMutationError,
+    nonSyncMutationError ? { type: "error", text: nonSyncMutationError.message, dedupeKey: "memory-mutation-error" } : null,
+    JSON.stringify(state.request),
+  );
+  useFeedbackToast(
+    managementState.digestError,
+    managementState.digestError ? { type: "error", text: managementState.digestError.message, dedupeKey: "memory-digest-error" } : null,
+    "memory-management",
+  );
+  const digestResult = managementState.digestResult;
+  const digestSummary = digestResult
+    ? `新增 ${digestResult.newMemoriesCount} 条记忆 · 处理 ${digestResult.processedMessages} 条增量消息${digestResult.historyCompletedTasks !== undefined ? ` · 完成 ${digestResult.historyCompletedTasks} 项历史任务` : ""}${digestResult.historyPendingTasks !== undefined ? ` · 待总结 ${digestResult.historyPendingTasks} 项` : ""}`
+    : undefined;
+  useFeedbackToast(
+    digestResult,
+    digestResult ? { type: digestResult.ok ? "success" : "error", text: digestResult.message, description: digestSummary, dedupeKey: "memory-digest-result" } : null,
+    "memory-management",
+  );
+  useEffect(() => {
+    for (const { task } of managementState.tasks) {
+      if (task.state === "completed" && !seenCompletedTasks.current.has(task.id)) {
+        seenCompletedTasks.current.add(task.id);
+        managementToast.show({ type: "success", text: `来源总结已完成 · ${task.sourceCount} 条来源消息`, dedupeKey: `memory-task-done:${task.id}` });
+      }
+    }
+  }, [managementState.tasks, managementToast]);
 
   useEffect(() => {
     const controller = createMemoryListController();

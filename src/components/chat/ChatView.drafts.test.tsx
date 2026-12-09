@@ -19,6 +19,10 @@ vi.mock("react", async original => {
   const actual = await original<typeof React>();
   return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect", "useSyncExternalStore"].map(key => [key, vi.fn(actual[key as keyof typeof actual] as never)])) };
 });
+vi.mock("@/components/ui/toast", () => ({
+  useToast: () => ({ show: vi.fn(), clear: vi.fn(), dismiss: vi.fn() }),
+  useFeedbackToast: vi.fn(),
+}));
 vi.mock("@/domain/media/media-client", async original => ({ ...await original<typeof import("@/domain/media/media-client")>(), uploadMedia: vi.fn() }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const file = (name = "first.png") => new File(["synthetic"], name, { type: "image/png" });

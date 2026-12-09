@@ -104,7 +104,7 @@ export function createLocationController(api = client) {
     getState: () => state,
     subscribe(listener: (value: LocationState) => void) { listeners.add(listener); listener(state); return () => { listeners.delete(listener); }; },
     refresh,
-    async refreshDisplay() { await refresh(); if (!state.configError && !state.statusError) publish({ feedback: { text: state.dirty ? "显示已更新，未保存的修改已保留。" : "已重新读取最近上报的数据。", persistent: state.dirty, info: true, error: false } }); },
+    async refreshDisplay() { await refresh(); if (!state.configError && !state.statusError) publish({ feedback: { text: state.dirty ? "显示已更新，未保存的修改已保留。" : "已重新读取最近上报的数据。", info: true, error: false } }); },
     edit<K extends keyof LocationDraft>(key: K, value: LocationDraft[K]) {
       if (state.pending || !state.draft) return;
       publish({ draft: { ...state.draft, [key]: value }, validation: {}, feedback: null });
@@ -151,7 +151,7 @@ export function createLocationController(api = client) {
         if (!current()) return;
         if (copy) {
           try { await copy(secret); }
-          catch { if (current()) feedback("Key 复制失败，请重试。", true, "key"); return; }
+          catch { if (current()) feedback("Key 复制失败，请重试。", true); return; }
           if (current()) feedback("Key 已复制");
         }
         else { publish({ revealedKey: secret }); secretTimer = setTimeout(hideKey, 15_000); }

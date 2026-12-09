@@ -6,11 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { find, hookSession } from "./test-utils/hook-session";
 
+const toastShow = vi.fn();
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof React>();
   return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect"].map((key) => [key, vi.fn(actual[key as keyof typeof actual] as never)])) };
 });
-afterEach(() => vi.restoreAllMocks());
+vi.mock("@/components/ui/toast", () => ({
+  useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }),
+}));
+afterEach(() => { toastShow.mockReset(); vi.restoreAllMocks(); });
 const base = { summary: "回复结果待确认", detail: "安全的错误说明", uncertain: true };
 describe("layered Chat recovery feedback", () => {
   it("starts with one compact accessible entry and keeps technical explanation and actions collapsed", () => {
@@ -36,12 +40,13 @@ describe("layered Chat recovery feedback", () => {
     expect(refresh).toHaveBeenCalledOnce(); finish(); await first;
     expect(JSON.stringify(s.render())).not.toContain("返回编辑"); s.dispose();
   });
-  it("retains ordinary request failure detail and reports refresh errors safely", async () => {
+  it("retains ordinary request failure detail and reports refresh errors safely via Toast", async () => {
     const refresh = vi.fn(async () => { throw new Error("private endpoint"); });
     const s = hookSession(() => ChatExecutionFeedback({ ...base, uncertain: false, onRefresh: refresh }));
     const button = find(s.render(), Button, (p) => React.Children.toArray(p.children).includes("刷新状态"));
     await button.props.onClick?.({} as never);
     const tree = JSON.stringify(find(s.render(), PopoverContent).props.children);
-    expect(tree).toContain(base.detail); expect(tree).toContain("暂时无法刷新"); expect(tree).not.toContain("private endpoint");
+    expect(tree).toContain(base.detail); expect(tree).not.toContain("暂时无法刷新"); expect(tree).not.toContain("private endpoint");
+    expect(toastShow).toHaveBeenCalledWith(expect.objectContaining({ type: "error", text: "暂时无法刷新，请稍后重试。" }));
   });
 });

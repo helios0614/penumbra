@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Play, MessagesSquare } from "lucide-react";
 import type { DiaryFeedController, DiaryFeedState } from "@/application/diary-chat/diary-feed-controller";
 import { Button } from "@/components/ui/button";
+import { useFeedbackToast } from "@/components/ui/toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { diaryDialogViewportRef } from "./DiaryReaderDetails";
 
@@ -15,6 +16,12 @@ export function DiaryFeedAction({ date, indexedEntryId, state, controller, onOpe
   const trigger = useRef<HTMLButtonElement>(null);
   const restore = useRef<{ date: string; target: HTMLButtonElement } | null>(null);
   const notice = state.notices[date], busy = state.busyDate !== null;
+  const toastNotice = notice && notice.kind !== "draft" ? notice : null;
+  useFeedbackToast(
+    toastNotice,
+    toastNotice ? { type: toastNotice.kind === "started" ? "success" : "error", text: toastNotice.text, dedupeKey: `diary-feed:${date}` } : null,
+    `diary-feed:${date}`,
+  );
   useLayoutEffect(() => {
     if (busy || !restore.current) return;
     const saved = restore.current; restore.current = null;
@@ -43,7 +50,7 @@ export function DiaryFeedAction({ date, indexedEntryId, state, controller, onOpe
         <MessagesSquare className="size-3.5" aria-hidden="true" />进入本次日记对话
       </Button>}
     </div>
-    {notice && <p role={notice.kind === "uncertain" || notice.kind === "refused" ? "alert" : "status"} className="mt-2 text-xs leading-5 text-muted-strong">{notice.text}</p>}
+    {notice?.kind === "draft" && <p role="status" className="mt-2 text-xs leading-5 text-muted-strong">{notice.text}</p>}
     <AlertDialog open={Boolean(replacement)} onOpenChange={open => { if (!open) setReplacement(null); }}>
       <AlertDialogContent ref={diaryDialogViewportRef}>
         <AlertDialogHeader><AlertDialogTitle>替换草稿并重新投喂？</AlertDialogTitle><AlertDialogDescription>

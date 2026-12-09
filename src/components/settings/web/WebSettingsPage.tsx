@@ -3,18 +3,13 @@ import { ChevronRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus, Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { ToastProvider } from "@/components/ui/toast";
 import { ResourceStatus } from "../ResourceList";
 import { SettingsCredentialActions } from "../SettingsCredentialActions";
 import { useWebSettings } from "./useWebSettings";
 
 type WebPageProps = { onManageCompression: () => void };
 
-export function WebSettingsPage(props: WebPageProps) {
-  return <ToastProvider mobileClearance={16}><WebSettingsPanel {...props} /></ToastProvider>;
-}
-
-function WebSettingsPanel({ onManageCompression }: WebPageProps) {
+export function WebSettingsPage({ onManageCompression }: WebPageProps) {
   const web = useWebSettings();
   const [dialog, setDialog] = useState(false);
   const accessDescription = useId();

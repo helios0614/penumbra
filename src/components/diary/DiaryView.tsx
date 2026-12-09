@@ -24,7 +24,7 @@ export function DiaryView({ onBack }: { readonly onBack?: () => void }) {
   const feed = useDiaryFeed(controller);
   const loading = state.reader ? state.reader.loading : state.calendarLoading;
   const refreshLabel = state.reader ? "刷新正文" : "刷新日历";
-  useFeedbackToast(state.notice, state.notice ? { type: "success", text: state.notice.text, description: state.notice.description } : null, `${state.month}:${state.reader?.entryId ?? "calendar"}`);
+  useFeedbackToast(state.notice, state.notice ? { type: state.notice.error ? "error" : "success", text: state.notice.text, description: state.notice.description } : null, `${state.month}:${state.reader?.entryId ?? "calendar"}`);
   return <TooltipProvider>
     <main hidden={Boolean(chat.entryId)} style={chat.entryId ? { display: "none" } : undefined} className="mx-auto flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-hidden px-4 pb-4 pt-5 sm:px-0 sm:pb-8 sm:pt-8" aria-labelledby="diary-page-title">
       <PageHeader eyebrow="DIARY" title="日记" titleId="diary-page-title" description="在时间的缝隙里，翻阅被留下来的日常。" actions={<>
