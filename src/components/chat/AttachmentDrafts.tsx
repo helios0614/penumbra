@@ -9,7 +9,7 @@ import "@/components/media/media.css";
 export function AttachmentPicker({ disabled, onFiles }: { disabled: boolean; onFiles: (files: readonly File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return <>
-    <div className="border-b border-border/50 p-1.5">
+    <div className="shrink-0 border-b border-border/50 p-1.5">
       <Button type="button" variant="ghost" className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl px-3 py-2 text-left text-foreground hover:bg-ai/5 focus-visible:bg-ai/5 active:bg-ai/10" disabled={disabled}
         onClick={() => input.current?.click()} aria-label="添加图片或视频" title="添加图片或视频">
         <Paperclip className="size-4 shrink-0 text-muted-strong" aria-hidden="true" />

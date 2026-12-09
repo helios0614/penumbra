@@ -8,8 +8,8 @@ const marker = (layout: DesktopLayout) => layout === "classic" ? "penumbraApp" :
 export const isSettingsPath = (pathname: string, layout: DesktopLayout) => getDesktopAppId(pathname, layout) === "settings";
 const depth = (state: History["state"]) => Number.isSafeInteger(state?.penumbraSettingsDepth) && state.penumbraSettingsDepth >= 0 ? state.penumbraSettingsDepth as number : 0;
 
-export function pushSettingsHistory(host: SettingsNavigationHost, layout: DesktopLayout) {
-  host.history.pushState({ [marker(layout)]: "settings", penumbraSettingsDepth: 0, penumbraSettingsPath: [] }, "", getDesktopAppPath("settings", layout));
+export function pushSettingsHistory(host: SettingsNavigationHost, layout: DesktopLayout, initialPath: readonly string[] = []) {
+  host.history.pushState({ [marker(layout)]: "settings", penumbraSettingsDepth: 0, penumbraSettingsPath: [...initialPath] }, "", getDesktopAppPath("settings", layout));
 }
 
 /** Close the whole Settings stack, rather than returning to another category. */

@@ -92,9 +92,11 @@ export function isDesktopAppId(value: string): value is DesktopAppId {
 export function DesktopAppView({
   appId,
   onBack,
+  onOpenSettings,
 }: {
   appId: DesktopAppId;
   onBack: () => void;
+  onOpenSettings?: (pageId?: string) => void;
 }) {
   const app = DESKTOP_APP_META[appId];
   const Icon = app.icon;
@@ -135,7 +137,7 @@ export function DesktopAppView({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <Suspense fallback={<AppLoading />}>
-          {appId === "chat" && <ChatView onBack={onBack} />}
+          {appId === "chat" && <ChatView onBack={onBack} onOpenSettings={onOpenSettings} />}
           {appId === "memory" && <MemoryView onBack={onBack} />}
           {appId === "quick-notes" && <QuickNoteView onBack={onBack} />}
           {appId === "diary" && <DiaryView onBack={onBack} />}

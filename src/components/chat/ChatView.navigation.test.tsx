@@ -1,11 +1,14 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ArrowLeft, Menu } from "lucide-react";
+import { ArrowLeft, Menu, Settings } from "lucide-react";
 import { ChatView, ChatWorkspaceView } from "./ChatView";
 import type { ChatWorkspaceControllerState } from "@/components/chat-workspace";
 import { ChatShell } from "./ChatShell";
 import { ConversationsList } from "./ConversationsList";
+import { MainModelSelection } from "./MainModelSelection";
+import { Sender } from "./Sender";
 import { Button } from "@/components/ui/button";
+import { TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
 import { elements, find, hookSession } from "./test-utils/hook-session";
 import { ConversationMenu } from "./ConversationActions";
@@ -133,6 +136,37 @@ describe("Chat home and conversation navigation are independent", () => {
     live.active = true; back(); expect(home).toHaveBeenCalledTimes(1);
     live.active = false; live.state = { ...ready(), conversationMutation: "delete" }; back(); expect(home).toHaveBeenCalledTimes(2);
     live.state = ready(); back(); expect(home).toHaveBeenCalledTimes(3);
+    hooks.dispose();
+  });
+  it("exposes header Settings icon and composer API connections shortcut when onOpenSettings is supplied", () => {
+    const openSettings = vi.fn();
+    const base = ready(), conversation = { id: "a", title: "会话", modelKey: "fixture", createdAt: 1, updatedAt: 1, messageCount: 0 };
+    const state = { ...base, workspace: { ...base.workspace, conversations: [conversation], selectedConversationId: "a", selectedConversation: conversation } };
+    const hooks = hookSession(() => ChatWorkspaceView({
+      state,
+      onOpenSettings: openSettings,
+      onRetry: vi.fn(),
+      onSelectConversation: vi.fn(),
+      onRetryConversationSwitch: vi.fn(),
+    }));
+    const shell = find(hooks.render(), ChatShell).props;
+    const controls = elements(shell.header);
+    const searchIndex = controls.findIndex(n => n.type === Button && n.props["aria-label"] === "搜索聊天历史");
+    const settingsIndex = controls.findIndex(n => n.type === TooltipTrigger &&
+      (n.props.render as React.ReactElement<React.ComponentProps<typeof Button>>)?.props["aria-label"] === "打开设置");
+    const settingsTrigger = controls[settingsIndex] as React.ReactElement<React.ComponentProps<typeof TooltipTrigger>>;
+    const menuIndex = controls.findIndex(n => n.type === ChatRequestParametersMenu);
+    expect(searchIndex).toBeGreaterThanOrEqual(0);
+    expect(settingsIndex).toBeGreaterThan(searchIndex);
+    expect(settingsIndex).toBeLessThan(menuIndex);
+    expect(React.isValidElement(settingsTrigger.props.children) && settingsTrigger.props.children.type).toBe(Settings);
+    (settingsTrigger.props.render as React.ReactElement<React.ComponentProps<typeof Button>>).props.onClick?.({} as never);
+    expect(openSettings).toHaveBeenCalledWith();
+
+    const sender = find(shell.composer, Sender);
+    const modelSelection = find(sender.props.tools, MainModelSelection);
+    modelSelection.props.onManageConnections?.();
+    expect(openSettings).toHaveBeenLastCalledWith("connections");
     hooks.dispose();
   });
 });

@@ -482,8 +482,9 @@ function DesktopContent() {
     setActiveApp(null);
   };
 
-  const openSettings = () => {
-    pushSettingsHistory(window, 'classic');
+  const openSettings = (pageId?: string) => {
+    const initialPath = typeof pageId === 'string' && pageId.trim() ? [pageId] : [];
+    pushSettingsHistory(window, 'classic', initialPath);
     setActiveApp(null);
     setIsSettingsOpen(true);
     setIsEditing(false);
@@ -568,7 +569,7 @@ function DesktopContent() {
           )}
         >
           {activeApp ? (
-            <DesktopAppView appId={activeApp} onBack={closeApp} />
+            <DesktopAppView appId={activeApp} onBack={closeApp} onOpenSettings={openSettings} />
           ) : isSettingsOpen ? (
             <SettingsView onBack={closeSettings} />
           ) : (
@@ -626,7 +627,7 @@ function DesktopContent() {
 
                   <DesktopApps
                     onLaunch={openApp}
-                    onSettings={openSettings}
+                    onSettings={() => openSettings()}
                   />
                 </section>
 

@@ -1,6 +1,6 @@
 import type { QuestionReply } from "@/domain/message/question-types";
 import { questionReplyPreview } from "@/domain/message/question-mappers";
-import { ArrowLeft, LoaderCircle, Menu, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Menu, RefreshCw, Search, Settings } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -31,7 +31,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { BubbleList, type ChatReadingHandle, type ChatJump, type ReadingBookmark } from "./BubbleList";
 import { useChatSearch } from "./useChatSearch";
@@ -77,7 +77,7 @@ const CHAT_HEADER_ACTION_CLASS =
 
 type QuestionSubmission = { readonly messageId: string; readonly reply: QuestionReply };
 
-export function ChatView({ onBack }: { readonly onBack?: () => void }) {
+export function ChatView({ onBack, onOpenSettings }: { readonly onBack?: () => void; readonly onOpenSettings?: (pageId?: string) => void }) {
   const recoveryConversation = useRef(pendingChatConversationId());
   const toast = useToast("chat-conversations");
   const workspace = useChatWorkspace({ preferredConversationId: recoveryConversation.current });
@@ -238,6 +238,7 @@ export function ChatView({ onBack }: { readonly onBack?: () => void }) {
       onSelectConversation={selectConversation}
       onRetryConversationSwitch={workspace.retryConversationSwitch}
       onBack={onBack}
+      onOpenSettings={onOpenSettings}
       draftSession={mainChatDraftSession}
       isConversationExecuting={send.isExecutionActive}
       sendState={send.state}
@@ -299,6 +300,7 @@ export interface ChatWorkspaceViewProps {
   readonly onRefreshState?: () => Promise<void>;
   readonly realtimeState?: ChatRealtimeState;
   readonly onBack?: () => void;
+  readonly onOpenSettings?: (pageId?: string) => void;
   readonly onCreateConversation?: () => Promise<void>;
   readonly onRenameConversation?: (id: string, title: string) => Promise<void>;
   readonly onDeleteConversation?: (id: string) => Promise<void>;
@@ -330,6 +332,7 @@ export function ChatWorkspaceView({
   onRefreshState,
   realtimeState = { kind: "idle" },
   onBack,
+  onOpenSettings,
   onCreateConversation,
   onRenameConversation,
   onDeleteConversation,
@@ -581,6 +584,26 @@ export function ChatWorkspaceView({
 
             <HeaderCopy title={selectedConversation?.title ?? "Penumbra"} />
             <Button ref={searchTrigger} variant="ghost" size="icon-lg" className={CHAT_HEADER_ACTION_CLASS} aria-label="搜索聊天历史" title="搜索聊天历史" disabled={!selectedConversation||pendingConversationId!==null} onClick={search.open?closeSearch:showSearch}><Search className="size-4.5" aria-hidden="true"/></Button>
+            {onOpenSettings && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-lg"
+                      className={CHAT_HEADER_ACTION_CLASS}
+                      onClick={() => onOpenSettings()}
+                      aria-label="打开设置"
+                      title="打开设置"
+                    />
+                  }
+                >
+                  <Settings className="size-4.5" aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>设置</TooltipContent>
+              </Tooltip>
+            )}
             <ChatRequestParametersMenu settings={chatSettings} disabled={!!state.conversationMutation || pendingConversationId !== null || !!state.configurationPending || modelSelectionPending} />
             {pendingConversationId && (
               <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" role="status">
@@ -681,6 +704,7 @@ export function ChatWorkspaceView({
             onPendingChange={setModelSelectionPending}
             onSave={onSaveMainSelection}
             onRefresh={onRefreshState}
+            onManageConnections={onOpenSettings ? () => onOpenSettings("connections") : undefined}
           /></>}
         /></AttachmentDrop>}
       >

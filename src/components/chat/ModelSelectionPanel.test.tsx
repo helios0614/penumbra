@@ -5,6 +5,7 @@ import { find, hookSession } from "./test-utils/hook-session";
 import { AppSelect } from "@/components/ui/app-select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ModelDiscoveryPopover } from "@/components/settings/connections/ModelDiscovery";
 const toastShow = vi.fn();
 vi.mock("react", async original => { const actual = await original<typeof React>(); return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect"].map(k => [k, vi.fn(actual[k as keyof typeof actual] as never)])) }; });
 vi.mock("@/components/ui/toast", () => ({ useToast: () => ({ show: toastShow, clear: vi.fn(), dismiss: vi.fn() }) }));
@@ -16,6 +17,7 @@ it("shares Main's picker but stages quick/advanced Diary edits until explicit sa
   find(s.render(), AppSelect).props.onValueChange(JSON.stringify(["a", "preset"])); expect(commit).not.toHaveBeenCalled();
   find(s.render(), "details").props.onToggle?.({ currentTarget: { open: true } } as never);
   find(s.render(), Input).props.onChange?.({ target: { value: "new" } } as never); find(s.render(), Input).props.onBlur?.({} as never);
+  find(s.render(), ModelDiscoveryPopover).props.onSelect("discovered"); expect(change).toHaveBeenLastCalledWith({ model: "discovered" }); expect(commit).not.toHaveBeenCalled();
   find(s.render(), AppSelect, p => p.ariaLabel === "接口格式").props.onValueChange("openai_chat_completions"); expect(commit).not.toHaveBeenCalled();
   find(s.render(), Button, p => p.children === "保存模型").props.onClick?.({} as never); expect(commit).toHaveBeenCalledOnce();
 });

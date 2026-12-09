@@ -47,6 +47,16 @@ describe.each(["/", "/penumbra/"])("Settings history under %s", base => {
     expect(host.history.go).toHaveBeenLastCalledWith(-3);
     expect(host.location.pathname).toBe(getDesktopPath(layout));
   });
+  it.each<DesktopLayout>(["classic", "editorial"])("opens a direct Settings category from Chat and returns to Chat on close (%s)", layout => {
+    vi.stubEnv("BASE_URL", base);
+    const { host } = session(getDesktopAppPath("chat", layout));
+    pushSettingsHistory(host, layout, ["connections"]);
+    expect(host.location.pathname).toBe(getDesktopAppPath("settings", layout));
+    expect(readSettingsPath(host.history.state, ["appearance", "connections"])).toEqual(["connections"]);
+    expect(closeSettingsHistory(host, layout)).toBe(true);
+    expect(host.history.go).toHaveBeenLastCalledWith(-1);
+    expect(host.location.pathname).toBe(getDesktopAppPath("chat", layout));
+  });
   it.each<DesktopLayout>(["classic", "editorial"])("uses the %s desktop fallback for an unowned direct Settings link", layout => {
     vi.stubEnv("BASE_URL", base);
     const { host } = session(getDesktopAppPath("settings", layout));

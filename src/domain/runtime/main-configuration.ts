@@ -8,6 +8,7 @@ export type MainConnection = {
   readonly id: string;
   readonly name: string;
   readonly enabled: boolean;
+  readonly transport?: string;
   readonly protocols: readonly string[];
   readonly defaultModel: string;
   readonly credentialConfigured: boolean;
@@ -57,6 +58,7 @@ export function mapMainConfiguration(value: unknown): MainConfiguration {
           typeof item.credential_configured !== "boolean" ||
           !(item.default_model == null || typeof item.default_model === "string")) throw invalid();
       return { id: item.id, name: item.name, enabled: item.enabled,
+        transport: item.transport,
         protocols: allowedProtocols.filter((protocol) => item.transport === "direct" ||
           (["cloudflare_rest", "cloudflare_anthropic"].includes(item.transport as string) && protocol === "anthropic_messages")),
         defaultModel: item.default_model ?? "",

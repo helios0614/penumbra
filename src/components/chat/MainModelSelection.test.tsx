@@ -11,6 +11,7 @@ import { find, hookSession, elements } from "./test-utils/hook-session";
 import { Button } from "@/components/ui/button";
 import { AppSelect } from "@/components/ui/app-select";
 import { Input } from "@/components/ui/input";
+import { ModelDiscoveryPopover } from "@/components/settings/connections/ModelDiscovery";
 import { ApiError } from "@/lib/api";
 import { createChatWorkspaceController } from "@/components/chat-workspace/chat-workspace-controller";
 import { getChatSenderAvailability } from "@/components/chat-workspace/chat-sender-policy";
@@ -98,6 +99,27 @@ describe("daily Main model selection", () => {
     expect(html.replace(/<[^>]*>/g, "")).not.toContain("connection-a");
     for (const text of ["模型状态", "刷新状态", "接口标识", "当前生效模型", "border-t"]) expect(html).not.toContain(text);
     const s = session(); s.advanced(); expect(find(s.render(), AppSelect, (p) => p.ariaLabel === "接口格式").props.value).toBe(OPENAI);
+    expect(elements(s.render()).some((n) => n.type === Button && n.props.children === "刷新状态")).toBe(false);
+  });
+  it("renders a lightweight inline API connections button in the model header when supplied", () => {
+    const manage = vi.fn();
+    const s = session(vi.fn(), false);
+    s.update({ onManageConnections: manage });
+    const button = find(s.render(), Button, (p) => p["aria-label"] === "管理 API 与连接");
+    button.props.onClick?.({} as never);
+    expect(manage).toHaveBeenCalledOnce();
+    const html = renderToStaticMarkup(<MainModelSelection setup={setup()} disabled={false} onManageConnections={manage} />);
+    expect(html).toContain("API 与连接");
+    expect(html).not.toMatch(/\bborder-t(?:\/|\s|")/);
+  });
+  it("provides model discovery next to the manual model input and applies picked models immediately", async () => {
+    const save = vi.fn(async () => {}), s = session(save);
+    const discovery = find(s.render(), ModelDiscoveryPopover);
+    expect(discovery.props.connection).toMatchObject({ id: "connection-a", enabled: true, credentialConfigured: true, transport: "direct" });
+    expect(discovery.props.value).toBe("literal-not-in-catalog");
+    discovery.props.onSelect("discovered-model");
+    await flush();
+    expect(save).toHaveBeenCalledWith("conv_a", { connectionId: "connection-a", protocol: OPENAI, model: "discovered-model" });
   });
   it("prefills default_model and preserves Protocol even when the connection has no inferred protocol support", async () => {
     const done = deferred(), save = vi.fn(() => done.promise), s = session(save);

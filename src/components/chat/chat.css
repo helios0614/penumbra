@@ -135,13 +135,16 @@
 .chat-composer-menu {
   width: min(340px, var(--available-width, calc(100vw - 24px)));
   max-height: max(0px, min(480px, var(--available-height, 60dvh)));
+  overflow: hidden;
   overscroll-behavior: contain;
   padding: 0;
   gap: 0;
   border-radius: 20px;
 }
-.chat-model-scroll { min-height: 0; border-radius: inherit; }
+.chat-model-scroll { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden; border-radius: inherit; }
 .chat-model-scroll [data-slot="scroll-area-viewport"] {
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: max(0px, min(480px, var(--available-height, 60dvh)));
   overscroll-behavior: contain;
 }

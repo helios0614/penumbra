@@ -69,8 +69,9 @@ export function EditorialDesktop() {
     setActiveApp(null);
   };
 
-  const openSettings = () => {
-    pushSettingsHistory(window, "editorial");
+  const openSettings = (pageId?: string) => {
+    const initialPath = typeof pageId === "string" && pageId.trim() ? [pageId] : [];
+    pushSettingsHistory(window, "editorial", initialPath);
     setActiveApp(null);
     setIsSettingsOpen(true);
   };
@@ -122,7 +123,7 @@ export function EditorialDesktop() {
       >
         {activeApp ? (
           <div className="mx-auto h-full max-w-6xl pb-4">
-            <DesktopAppView appId={activeApp} onBack={closeApp} />
+            <DesktopAppView appId={activeApp} onBack={closeApp} onOpenSettings={openSettings} />
           </div>
         ) : isSettingsOpen ? (
           <SettingsView onBack={closeSettings} />
@@ -130,7 +131,7 @@ export function EditorialDesktop() {
           <div className="editorial-home mx-auto max-w-6xl space-y-8 pb-4">
             <EditorialSignature />
             <div className="grid gap-8">
-              <EditorialQuickApps onLaunch={openApp} onSettings={openSettings} />
+              <EditorialQuickApps onLaunch={openApp} onSettings={() => openSettings()} />
               {/* Temporarily hidden example previews; real Todo and Chat shortcuts remain.
               <div className="space-y-3">
                 <TodayPanel onOpen={() => openApp("todo")} />
@@ -143,7 +144,7 @@ export function EditorialDesktop() {
       </main>
 
       {!activeApp && !isSettingsOpen && (
-        <EditorialDock onHome={goHome} onLaunch={openApp} onSettings={openSettings} />
+        <EditorialDock onHome={goHome} onLaunch={openApp} onSettings={() => openSettings()} />
       )}
     </div>
     </ToastProvider>

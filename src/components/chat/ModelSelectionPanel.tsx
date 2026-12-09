@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import type { MainConfiguration } from "@/domain/runtime";
 import type { ModelDraft } from "./useMainModelSelectionDraft";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { AppSelect } from "@/components/ui/app-select";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/components/ui/toast";
+import { ModelDiscoveryPopover } from "@/components/settings/connections/ModelDiscovery";
 
 export interface ModelSelectionEditor {
   readonly draft: ModelDraft; readonly pending: boolean; readonly notice: string | null;
@@ -23,11 +25,12 @@ const modelLabel = (model: string, connection: string) => <span className="grid 
 
 /** Shared presentation; callers own selection, persistence and draft policy. */
 export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, canRefresh, needsRecovery,
-  recoveryMessage, description, sourceLabel, diagnostic = configuration?.diagnostic ?? null, explicitSave = false, allowSaveUnchanged = false, onCancel }: {
+  recoveryMessage, description, sourceLabel, diagnostic = configuration?.diagnostic ?? null, explicitSave = false, allowSaveUnchanged = false, onCancel, onManageConnections }: {
   readonly configuration: MainConfiguration | null | undefined; readonly ownerId: string | null;
   readonly editor: ModelSelectionEditor; readonly canSave: boolean; readonly canRefresh: boolean;
   readonly needsRecovery: boolean; readonly recoveryMessage: string; readonly description: string;
   readonly diagnostic?: string | null; readonly sourceLabel?: string; readonly explicitSave?: boolean; readonly allowSaveUnchanged?: boolean; readonly onCancel?: () => void;
+  readonly onManageConnections?: () => void;
 }) {
   const { draft } = editor;
   const toast = useToast(`model-selection:${ownerId ?? "default"}`);
@@ -45,7 +48,9 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
   }, [transientNotice, ownerId, toast]);
   const [advanced, setAdvanced] = useState(false);
   const composing = useRef(false);
+  const modelInputId = useId();
   const connections = configuration?.connections ?? [];
+  const selectedConnection = connections.find(({ id }) => id === draft.connectionId);
   const saved = configuration?.selection;
   const savedConnection = connections.find(({ id }) => id === saved?.connectionId);
   const connectionName = savedConnection?.name || "当前连接不可用";
@@ -78,7 +83,14 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
   const controlsLocked = editor.locked || !configuration || !canSave;
 
   return <ScrollArea className="chat-model-scroll"><section className="min-w-0 space-y-3 p-3 text-sm leading-5" aria-label="模型选择">
-    <header><h2 className="font-medium">{ownerId ? editor.dirty && !explicitSave ? "切换模型" : "当前模型" : "新会话默认（只读）"}</h2></header>
+    <header className="flex items-center justify-between gap-2">
+      <h2 className="font-medium">{ownerId ? editor.dirty && !explicitSave ? "切换模型" : "当前模型" : "新会话默认（只读）"}</h2>
+      {onManageConnections && <Button type="button" variant="ghost" size="compact"
+        className="-mr-2 h-7 min-h-7 px-2 text-xs text-muted-strong hover:bg-ai/8 hover:text-foreground"
+        onClick={onManageConnections} aria-label="管理 API 与连接" title="前往 API 与连接">
+        API 与连接<ArrowUpRight className="size-3.5" aria-hidden="true" />
+      </Button>}
+    </header>
     {!advanced && (ownerId ? <AppSelect surface="translucent" controlSize="comfortable" ariaLabel="切换模型"
       className="chat-model-picker text-sm" contentClassName="chat-model-options text-sm"
       options={quickOptions} placeholder="选择模型" value={editor.dirty ? draftKey : savedKey} disabled={controlsLocked}
@@ -103,18 +115,34 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
           <AppSelect surface="translucent" controlSize="comfortable" ariaLabel="连接" className="text-sm" contentClassName="chat-model-options text-sm"
             options={connectionOptions} placeholder="请选择连接" value={draft.connectionId} disabled={controlsLocked} onValueChange={selectConnection} />
         </label>
-        <label className="grid gap-1.5 text-xs">模型名称
-          <Input surface="translucent" controlSize="comfortable" className="text-sm" value={draft.model} disabled={controlsLocked}
-            autoComplete="off" autoCapitalize="none" spellCheck={false}
-            onChange={(event) => { editor.change({ model: event.target.value }); }}
-            onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
-            onBlur={() => { if (!explicitSave && !composing.current) editor.commit(); }}
-            onKeyDown={(event) => {
-              if (!explicitSave && event.key === "Enter" && !composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
-                event.preventDefault(); editor.commit();
-              }
-            }} placeholder="输入模型名称" />
-        </label>
+        <div className="grid gap-1.5">
+          <label htmlFor={modelInputId} className="text-xs">模型名称</label>
+          <div className="flex min-w-0 items-stretch gap-2">
+            <div className="min-w-0 flex-1">
+              <Input id={modelInputId} surface="translucent" controlSize="comfortable" className="text-sm" value={draft.model} disabled={controlsLocked}
+                autoComplete="off" autoCapitalize="none" spellCheck={false}
+                onChange={(event) => { editor.change({ model: event.target.value }); }}
+                onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
+                onBlur={() => { if (!explicitSave && !composing.current) editor.commit(); }}
+                onKeyDown={(event) => {
+                  if (!explicitSave && event.key === "Enter" && !composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                    event.preventDefault(); editor.commit();
+                  }
+                }} placeholder="输入模型名称" />
+            </div>
+            <ModelDiscoveryPopover
+              key={selectedConnection?.id ?? "none"}
+              connection={selectedConnection}
+              value={draft.model}
+              disabled={controlsLocked}
+              onSelect={(model) => {
+                const next = editor.change({ model });
+                if (next && !explicitSave) editor.commit(next);
+              }}
+            />
+          </div>
+        </div>
+        {selectedConnection?.transport && selectedConnection.transport !== "direct" && <p className="text-xs text-muted-foreground">此接入方式暂不支持获取模型，仍可手动输入。</p>}
         {!draft.model.trim() && <p className="text-xs text-muted-foreground">此连接没有默认模型，请填写模型名称。</p>}
         <label className="grid gap-1.5 text-xs">接口格式
           <AppSelect surface="translucent" controlSize="comfortable" ariaLabel="接口格式" className="text-sm" contentClassName="chat-model-options text-sm"
@@ -129,7 +157,7 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
         </div>}
       </div>}
     </details>}
-    {!explicitSave && (advanced || needsRecovery || (editor.dirty && editor.notice)) && <div className="flex flex-wrap gap-2">
+    {!explicitSave && (needsRecovery || (editor.dirty && editor.notice)) && <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" size="compact" disabled={editor.pending || editor.locked || !canRefresh} onClick={() => { void editor.refresh(); }}>刷新状态</Button>
       {editor.dirty && editor.notice && <Button type="button" variant="outline" size="compact"
         disabled={editor.pending || editor.locked || !editor.complete || !canSave} onClick={() => editor.commit()}>重试切换</Button>}

@@ -13,6 +13,7 @@ type Props = {
   readonly onSave?: (conversationId: string, selection: MainSelection) => Promise<void>;
   readonly onRefresh?: () => Promise<void>;
   readonly onPendingChange?: (pending: boolean) => void;
+  readonly onManageConnections?: () => void;
 };
 /** Main retains its existing automatic save and execution policy. */
 export function MainModelSelection(props: Props) {
@@ -26,5 +27,6 @@ export function MainModelSelection(props: Props) {
     : setup.readiness.value.ready ? "请核对模型选择。" : mainDiagnosticMessage(setup.readiness.value.reason);
   return <ModelSelectionPanel configuration={configuration} ownerId={setup.conversationId} editor={editor}
     canSave={!!onSave} canRefresh={!!onRefresh} diagnostic={diagnostic} needsRecovery={needsRecovery} recoveryMessage={modelStatus}
+    onManageConnections={props.onManageConnections}
     description={`切换模型也可能影响${aiName}之后的主动消息与提醒。`} />;
 }

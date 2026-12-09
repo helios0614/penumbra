@@ -10,7 +10,7 @@ import { discoverModels, testConnection } from "@/domain/registry/registry-clien
 import type { Connection, DiscoveredModels } from "@/domain/registry/registry-types";
 import { ConnectionProbe } from "./ConnectionProbe";
 import { PopoverTrigger } from "@/components/ui/popover";
-import { ModelDiscovery, fetchDiscovery } from "./ModelDiscovery";
+import { ModelDiscovery, ModelDiscoveryPopover, fetchDiscovery } from "./ModelDiscovery";
 
 vi.mock("react", async original => {
   const actual = await original<typeof React>();
@@ -110,5 +110,26 @@ describe("Connection system controls and separated operations", () => {
     vi.useFakeTimers();vi.mocked(discoverModels).mockImplementation(()=>new Promise(()=>{}));
     const request=fetchDiscovery(connection,"openai_chat_completions",undefined,new AbortController().signal);
     const assertion=expect(request).rejects.toMatchObject({code:"unknown"});await vi.advanceTimersByTimeAsync(15000);await assertion;vi.useRealTimers();
+  });
+  it("supports searchable model discovery popover for runtime connections and disables unsupported transports", async () => {
+    const onSelect = vi.fn();
+    vi.mocked(discoverModels).mockImplementation(async (_, protocol) =>
+      result(protocol as "anthropic_messages", protocol === "openai_chat_completions" ? ["gpt-4.1", "claude-opus-4-6"] : ["claude-opus-4-6", "claude-sonnet-4-6"]));
+    const target = { id: connection.id, enabled: true, credentialConfigured: true, transport: "direct" };
+    const hooks = hookSession(() => ModelDiscoveryPopover({ connection: target, disabled: false, value: "gpt-4.1", onSelect }));
+    const tree = hooks.render(); hooks.commit();
+    expect((find(tree, PopoverTrigger).props.render as React.ReactElement<{ disabled?: boolean }>).props.disabled).toBe(false);
+    start(tree);
+    await vi.waitFor(() => expect(elements(hooks.render()).filter(n => n.type === Button && n.props.children === "claude-opus-4-6")).toHaveLength(1));
+    find(hooks.render(), Input, p => p["aria-label"] === "筛选已获取的模型").props.onChange!({ target: { value: "sonnet" } } as React.ChangeEvent<HTMLInputElement>);
+    const filteredTree = hooks.render();
+    expect(elements(filteredTree).some(n => n.type === Button && n.props.children === "gpt-4.1")).toBe(false);
+    find(filteredTree, Button, p => p.children === "claude-sonnet-4-6").props.onClick!({} as never);
+    expect(onSelect).toHaveBeenCalledWith("claude-sonnet-4-6");
+    hooks.dispose();
+
+    const blocked = hookSession(() => ModelDiscoveryPopover({ connection: { ...target, transport: "cloudflare_rest" }, disabled: false, onSelect }));
+    expect((find(blocked.render(), PopoverTrigger).props.render as React.ReactElement<{ disabled?: boolean }>).props.disabled).toBe(true);
+    blocked.dispose();
   });
 });
