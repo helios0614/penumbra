@@ -1,0 +1,82 @@
+import type { WebSocketReceiver } from "@/lib/websocket/websocket-types";
+
+type Packet =
+  | { kind: "open" }
+  | { kind: "event"; text: string }
+  | { kind: "closed"; code: number };
+
+type DesktopBridge = {
+  version: 1;
+  subscribe(): Promise<{ ticket: number; initial: Packet | null }>;
+  next(ticket: number): Promise<Packet>;
+  unsubscribe(ticket: number): Promise<void>;
+};
+
+type DesktopWindow = Pick<Window, "location"> & {
+  __PENUMBRA_DESKTOP_REALTIME__?: DesktopBridge;
+};
+
+export function desktopRealtimeFactory(url: string, page: DesktopWindow | undefined = globalThis.window) {
+  const bridge = page?.__PENUMBRA_DESKTOP_REALTIME__;
+  if (bridge?.version !== 1 || page?.location.protocol !== "https:"
+      || url !== `wss://${page.location.host}/ws`) {
+    return undefined;
+  }
+  return (): WebSocketReceiver => new DesktopRealtimeReceiver(bridge);
+}
+
+class DesktopRealtimeReceiver extends EventTarget {
+  private ticket: number | undefined;
+  private closed = false;
+
+  constructor(private readonly bridge: DesktopBridge) {
+    super();
+    void this.receive();
+  }
+
+  close(code = 1000) {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.ticket !== undefined) this.release(this.ticket);
+    this.dispatchEvent(Object.assign(new Event("close"), {
+      code, reason: "", wasClean: code === 1000,
+    }));
+  }
+
+  private release(ticket: number) {
+    void this.bridge.unsubscribe(ticket).catch(() => {});
+  }
+
+  private async receive() {
+    try {
+      const { ticket, initial } = await this.bridge.subscribe();
+      if (this.closed) {
+        this.release(ticket);
+        return;
+      }
+      this.ticket = ticket;
+      if (initial) this.deliver(initial);
+      while (!this.closed) {
+        const packet = await this.bridge.next(ticket);
+        if (!this.closed) this.deliver(packet);
+      }
+    } catch {
+      // A desktop lease that has ended must never start a second browser socket.
+      this.close(1012);
+    }
+  }
+
+  private deliver(packet: Packet) {
+    switch (packet.kind) {
+      case "open":
+        this.dispatchEvent(new Event("open"));
+        break;
+      case "event":
+        this.dispatchEvent(new MessageEvent("message", { data: packet.text }));
+        break;
+      case "closed":
+        this.close(packet.code);
+        break;
+    }
+  }
+}

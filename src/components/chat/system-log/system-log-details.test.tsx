@@ -155,4 +155,25 @@ describe("system log detail UI", () => {
     expect(full).toContain(request.endpoint); expect(full).toContain(request.stage); expect(full).toContain("OPENAI");
   });
 
+  it("separates diagnostic meta from narrative rows, omits redundant text block type, and renders role pills", () => {
+    const details = { "话题": "午休安排", "关键词": "午休时间、一点十五睡", "召回查询": "q".repeat(80), "哨兵需要搜索": true, "上下文消息数": 49 };
+    const diagHtml = renderToStaticMarkup(<SystemLogDiagnostics entry={{ ...entry, details }} />);
+    expect(diagHtml).toContain("system-log-meta-strip");
+    expect(diagHtml).toContain("system-log-kv-rows");
+    expect(diagHtml).toContain("system-log-keyword-chip");
+    expect(diagHtml).toContain("一点十五睡");
+    const msgHtml = renderToStaticMarkup(<WireMessages name="messages" value={[
+      { role: "user", content: [{ type: "text", text: "hi" }] },
+      { role: "model", content: [{ text: "ok", cache_control: { type: "ephemeral", ttl: "5m" } }] },
+      { role: "tool", content: "res" },
+    ]} />);
+    expect(msgHtml).toContain('data-role="user"');
+    expect(msgHtml).toContain('data-role="assistant"');
+    expect(msgHtml).toContain('data-role="tool"');
+    expect(msgHtml).not.toContain('data-wire-field="type"');
+    expect(msgHtml).not.toContain(">text<");
+    expect(msgHtml).toContain("ephemeral");
+    expect(msgHtml).toContain("5m");
+  });
+
 });

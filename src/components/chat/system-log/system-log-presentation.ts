@@ -119,8 +119,8 @@ export function requestParameters(entries: readonly [string, JsonValue][], proto
   group("生成参数", [["model", "Model"]]);
   if (protocol === "anthropic") {
     group("采样与输出", [["temperature", "Temperature"], ["max_tokens", "Max tokens"], ["stream", "Stream"], ["top_p", "Top p"], ["top_k", "Top k"]]);
-    group("Thinking · Anthropic", [["thinking.type", "类型"], ["thinking.budget_tokens", "Budget tokens"], ["output_config.effort", "Effort"], ["thinking.display", "输出模式"]]);
-    group("缓存 · Anthropic", [["cache_control.type", "类型"], ["cache_control.ttl", "TTL"]]);
+    group("Thinking · Anthropic", [["thinking.type", "Type"], ["thinking.budget_tokens", "Budget tokens"], ["output_config.effort", "Effort"], ["thinking.display", "Display"]]);
+    group("缓存 · Anthropic", [["cache_control.type", "Type"], ["cache_control.ttl", "TTL"]]);
   } else if (protocol === "openai") {
     group("采样与输出", [["temperature", "Temperature"], ["max_tokens", "Max tokens"], ["max_completion_tokens", "Max completion tokens"], ["stream", "Stream"], ["top_p", "Top p"]]);
     group("Reasoning · OpenAI", [["reasoning_effort", "Reasoning effort"], ["reasoning.effort", "Effort"], ["reasoning.summary", "Summary"]]);

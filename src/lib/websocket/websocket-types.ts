@@ -13,10 +13,13 @@ export type WebSocketConnection<T> = {
   close(code?: number, reason?: string): void;
 };
 
+export type WebSocketReceiver = Pick<WebSocket, "addEventListener" | "removeEventListener" | "close">;
+
 export type OpenWebSocketConnectionOptions<T> = {
   readonly parseMessage: (data: unknown) => T;
   readonly signal?: AbortSignal;
   readonly openTimeoutMs?: number;
+  readonly createSocket?: (url: string) => WebSocketReceiver;
 };
 
 export type WebSocketTransportErrorCode =

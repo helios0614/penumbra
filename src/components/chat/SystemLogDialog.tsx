@@ -20,24 +20,26 @@ export function SystemLogSummary({ entry }: { entry: SystemLogEntry }) {
   const cache = cacheSummary(usage);
   return <div className="system-log-summary text-xs text-muted-foreground">
       <div className="system-log-identity">
-        <time dateTime={new Date(entry.time).toISOString()} className="tabular-nums">{time(entry.time)}</time>
+        <time dateTime={new Date(entry.time).toISOString()} className="system-log-time tabular-nums">{time(entry.time)}</time>
         <span className="system-log-protocol">{entry.protocol?.toUpperCase() || "协议未提供"}</span>
-        {entry.kind === "send" && <span className="text-primary-ink">发送</span>}
-        {entry.kind === "regenerate" && <span>重新生成</span>}
-        {entry.hasError && <span className="font-medium text-error">错误</span>}
-        {entry.connectionUnknown && <span className="text-warning">连接结果未确认</span>}
+        {entry.kind === "send" && <span className="system-log-kind system-log-kind-send">发送</span>}
+        {entry.kind === "regenerate" && <span className="system-log-kind system-log-kind-regen">重新生成</span>}
+        {entry.hasError && <span className="system-log-status-error">错误</span>}
+        {entry.connectionUnknown && <span className="system-log-status-warning">连接结果未确认</span>}
       </div>
       <div className="system-log-model font-medium text-foreground">{entry.model || "模型未提供"}</div>
       <div className="system-log-metrics tabular-nums">
-        <span>输入 <b>{token(usage?.prompt_tokens)}</b></span><span>输出 <b>{token(usage?.completion_tokens)}</b></span><span className="system-log-total">总计 <b>{token(usage?.total_tokens)}</b></span>
+        <span className="system-log-metric-token">输入 <b>{token(usage?.prompt_tokens)}</b></span>
+        <span className="system-log-metric-token">输出 <b>{token(usage?.completion_tokens)}</b></span>
+        <span className="system-log-total">总计 <b>{token(usage?.total_tokens)}</b></span>
         {cache.read !== undefined && <span className="system-log-cache-read">缓存读 <b>{token(cache.read)}</b></span>}
         {cache.write !== undefined && <span className="system-log-cache-write">缓存写 <b>{token(cache.write)}</b></span>}
-        <span>RAG <b>{token(entry.recallCount)}</b></span>
+        <span className="system-log-metric-rag" data-zero={entry.recallCount === 0 || undefined}>RAG <b>{token(entry.recallCount)}</b></span>
       </div>
     </div>;
 }
 export function SystemLogDetails({ entry }: { entry: SystemLogEntry }) {
-  return <LogViewSwitch label="日志详情视图" views={[
+  return <LogViewSwitch label="日志详情视图" className="system-log-primary-switch" views={[
     { id: "diagnostics", label: "生成诊断", content: <>
       <SystemLogError entry={entry} />
       {!entry.executionId && <p className="system-log-hint">未关联具体执行 · {entry.source === "ws" ? "WebSocket 诊断" : "即时诊断"}</p>}
@@ -54,23 +56,28 @@ function LogEntry({ entry }: { entry: SystemLogEntry }) {
   const hasDetail = !!entry.error || !!entry.details || !!entry.executionId || !!entry.requests.length || entry.requestsRemoved;
   return <article className="system-log-entry" data-log-id={entry.id} data-log-error={entry.hasError || undefined}>
     <SystemLogSummary entry={entry} />
-    {hasDetail && <Disclosure title="详情" className="mt-1" keepMounted><SystemLogDetails entry={entry} /></Disclosure>}
+    {hasDetail && <Disclosure title="详情" className="system-log-entry-disclosure" keepMounted><SystemLogDetails entry={entry} /></Disclosure>}
   </article>;
 }
 export function SystemLogDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const state = useSyncExternalStore(systemLog.subscribe, systemLog.getState, systemLog.getState);
   const frame = useReadonlyDialogFrame(open, onClose, "systemLog");
   const body = useSystemLogReading(open, state);
+  const errorCount = state.entries.filter(entry => entry.hasError).length;
   useEffect(() => { if (open) systemLog.markRead(); }, [open]);
   return <Dialog open={open} onOpenChange={value => { if (!value) onClose(); }}>
     <DialogContent ref={frame} initialFocus={frame} className="mist-paper system-log-dialog" data-system-log-dialog>
       <DialogHeader>
-        <DialogTitle>系统日志 <span className="ml-2 text-xs font-normal text-muted-foreground">{state.entries.length} 条{state.entries.length === 200 ? " · 仅最近 200 条" : ""}</span></DialogTitle>
+        <DialogTitle className="system-log-title-row">
+          <span>系统日志</span>
+          <span className="system-log-count">{state.entries.length} 条{state.entries.length === 200 ? " · 仅最近 200 条" : ""}</span>
+          {errorCount > 0 && <span className="system-log-error-count">{errorCount} 错误</span>}
+        </DialogTitle>
         <DialogDescription className="sr-only">本页即时诊断与模型请求快照。</DialogDescription>
       </DialogHeader>
       <DialogBody ref={body} className="system-log-body">
-        {state.removedRequests > 0 && <p className="mb-3 text-xs text-muted-foreground" role="status">已移除 {state.removedRequests} 次请求快照（最近 20 次 / 4 MiB 页面预算）。</p>}
-        {state.entries.length ? state.entries.map(entry => <LogEntry key={entry.id} entry={entry} />) : <p className="py-8 text-center text-sm text-muted-foreground">暂无日志</p>}
+        {state.removedRequests > 0 && <p className="system-log-budget-note" role="status">已移除 {state.removedRequests} 次请求快照（最近 20 次 / 4 MiB 页面预算）。</p>}
+        {state.entries.length ? state.entries.map(entry => <LogEntry key={entry.id} entry={entry} />) : <p className="py-10 text-center text-sm text-muted-foreground">暂无日志</p>}
       </DialogBody>
       <DialogFooter>
         <Button size="sm" variant="ghost" onClick={() => systemLog.clear()} disabled={!state.entries.length}>清空</Button>

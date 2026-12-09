@@ -1,4 +1,5 @@
 import { observeDebugRealtime } from "@/application/chat-system-log/chat-system-log-client";
+import { desktopRealtimeFactory } from "@/application/realtime/desktop-realtime";
 import { mapRealtimeEvent } from "@/application/realtime/realtime-events";
 import {
   RealtimeDataError,
@@ -16,6 +17,7 @@ export function openRealtimeEvents(
     parseMessage: parseRealtimeMessageData,
     signal: options.signal,
     openTimeoutMs: options.openTimeoutMs,
+    createSocket: desktopRealtimeFactory(runtimeConfig.websocketUrl),
   });
 }
 

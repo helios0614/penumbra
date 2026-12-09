@@ -4,6 +4,7 @@ import {
   type OpenWebSocketConnectionOptions,
   type WebSocketCloseInfo,
   type WebSocketConnection,
+  type WebSocketReceiver,
 } from "@/lib/websocket/websocket-types";
 
 type ConnectionState =
@@ -19,7 +20,7 @@ type QueueWaiter<T> = {
 };
 
 /**
- * Opens exactly one browser WebSocket and resolves only after its open event.
+ * Resolves after the selected transport's open event.
  * Message parsing is injected by the owning protocol layer.
  */
 export function openWebSocketConnection<T>(
@@ -42,9 +43,9 @@ export function openWebSocketConnection<T>(
     return Promise.reject(createAbortError());
   }
 
-  let socket: WebSocket;
+  let socket: WebSocketReceiver;
   try {
-    socket = new WebSocket(url);
+    socket = options.createSocket ? options.createSocket(url) : new WebSocket(url);
   } catch {
     return Promise.reject(
       new WebSocketTransportError(
@@ -61,7 +62,7 @@ class ManagedWebSocketConnection<T> {
   readonly opened: Promise<WebSocketConnection<T>>;
 
   private readonly queue = new AsyncEventQueue<T>();
-  private readonly socket: WebSocket;
+  private readonly socket: WebSocketReceiver;
   private readonly parseMessage: (data: unknown) => T;
   private readonly signal: AbortSignal | undefined;
   private readonly connection: WebSocketConnection<T>;
@@ -74,7 +75,7 @@ class ManagedWebSocketConnection<T> {
   private eventsClaimed = false;
 
   constructor(
-    socket: WebSocket,
+    socket: WebSocketReceiver,
     options: OpenWebSocketConnectionOptions<T>,
     timeoutMs: number,
   ) {
