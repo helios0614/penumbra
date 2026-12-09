@@ -15,14 +15,14 @@ export function ModelLiteral({ value }: { value: string }) {
   // Wrap only at identifier separators; a single oversized token may ellipsize.
   // Full literal remains in the DOM and native tooltip, without inserted spaces.
   const tokens = value.match(/[^/_-]+[/_-]?|[/_-]/g) ?? [value];
-  return <p data-model-literal title={value} className="min-w-0 text-sm leading-6 text-foreground">{tokens.map((token, index) =>
+  return <p data-model-literal title={value} className="min-w-0 max-w-full text-[13px] font-medium leading-5 text-foreground">{tokens.map((token, index) =>
     <span key={index}><span className="inline-block max-w-full truncate align-bottom">{token}</span><wbr /></span>)}
   </p>;
 }
 
 export function FeatureSelectionSummary({ selection, connectionName }: { selection: FeatureSelection; connectionName: string }) {
-  return <div className="min-w-0 space-y-0.5">
-    <p className="text-xs leading-5 text-muted-strong [overflow-wrap:anywhere]">{connectionName} · {protocolName(selection.protocol) || "协议为空"}</p>
+  return <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5 sm:gap-y-0.5">
     <ModelLiteral value={selection.model || "模型为空"} />
+    <p className="min-w-0 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{connectionName} · {protocolName(selection.protocol) || "协议为空"}</p>
   </div>;
 }

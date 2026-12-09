@@ -138,7 +138,7 @@ function ConnectionRow({ connection, expanded, onExpand, onAction, onRefresh, ac
       {reveal.state.data !== null && <p aria-label="临时 Key 明文" className="select-text break-all rounded-xl border border-border/60 bg-background/25 px-3 py-2 font-mono text-xs">{reveal.state.data}</p>}
       <ResourceActions aria-label={`${connection.name}的操作`}>
         {actions.filter(({ kind }) => kind === "test" || kind === "delete").map(({ kind, label, icon: Icon, action, disabled }) => <ResourceAction key={kind} ref={element => { actionRefs[`${connection.id}:${kind}`] = element; }}
-          icon={Icon} label={label} danger={kind === "delete"} aria-label={`${label}：${connection.name}`} disabled={disabled} onClick={action} />)}
+          icon={Icon} label={label} danger={kind === "delete"} className={kind === "delete" ? "ml-auto" : undefined} aria-label={`${label}：${connection.name}`} disabled={disabled} onClick={action} />)}
       </ResourceActions>
   </ResourceRow>;
 }

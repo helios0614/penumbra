@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Pencil, Trash2 } from "lucide-react";
-import { ResourceAction, ResourceRow } from "./ResourceList";
+import { FeatureSelectionSummary } from "./features/FeatureBindingSummary";
+import { ResourceAction, ResourceField, ResourceRow } from "./ResourceList";
 
 describe("Settings resource list and editor style contracts", () => {
   it("renders feedback even while collapsed and gives two-line rows extra vertical padding", () => {
@@ -40,11 +41,37 @@ describe("Settings resource list and editor style contracts", () => {
   });
 
   it("keeps danger actions readable on hover without clipping horizontal padding", () => {
-    const html = renderToStaticMarkup(<ResourceAction icon={Trash2} label="删除" danger />);
-    expect(html).toContain("-mx-2");
+    const html = renderToStaticMarkup(<ResourceAction icon={Trash2} label="删除" danger className="ml-auto" />);
+    expect(html).toContain("ml-auto");
+    expect(html).toContain("min-h-7");
     expect(html).toContain("px-2");
     expect(html).toContain("text-destructive-foreground");
     expect(html).toContain("hover:text-destructive-foreground");
+  });
+
+  it("left-aligns expanded detail fields with inline-wrapping credential actions and responsive feature summaries", () => {
+    const fieldHtml = renderToStaticMarkup(
+      <dl>
+        <ResourceField label="凭据" actions={<ResourceAction icon={Pencil} iconOnly compactIcon label="查看" />}>
+          已配置 · ••••1234
+        </ResourceField>
+      </dl>,
+    );
+    expect(fieldHtml).toContain("text-left");
+    expect(fieldHtml).not.toContain("text-right");
+    expect(fieldHtml).toContain("flex-wrap items-center");
+    expect(fieldHtml).toContain("-my-1");
+
+    const summaryHtml = renderToStaticMarkup(
+      <FeatureSelectionSummary
+        selection={{ connection_id: "a", protocol: "anthropic_messages", model: "claude-opus-4-6-thinking" }}
+        connectionName="55"
+      />,
+    );
+    expect(summaryHtml).toContain("flex-col");
+    expect(summaryHtml).toContain("sm:flex-row");
+    expect(summaryHtml).toContain("max-w-full");
+    expect(summaryHtml.indexOf("claude-opus-4-6-thinking")).toBeLessThan(summaryHtml.indexOf("55 · Anthropic"));
   });
 
   it("avoids undefined warning-ink tokens and aligns form AppSelect typography across the three settings areas", () => {

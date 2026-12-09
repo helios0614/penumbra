@@ -81,7 +81,7 @@ function ServerRow({ server, expanded, expand, busy, count, dialogOpen, refresh,
     description={<><ResourceStatus active={server.enabled} stateLabel={server.enabled ? "已启用" : "已停用"} label={server.enabled ? "服务器已启用" : "服务器已停用"} /> · 凭据{server.credential.configured ? "已配置" : "未配置"}</>}
     controls={<Switch aria-label={`启用服务器 ${server.displayName}`} checked={server.enabled} disabled={busy || (server.credential.configured && !server.credential.secret_ref)} onCheckedChange={toggle} />}>
       <dl className="space-y-1.5">
-        <ResourceField label="验证状态"><span data-mcp-verification className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"><span className={status === "上次验证成功" ? "text-success-foreground" : status === "上次验证失败" ? "text-destructive-foreground" : "text-muted-foreground"}>{status}</span>{server.lastConnected > 0 && <span className="text-muted-foreground">{new Date(server.lastConnected * 1000).toLocaleString()}</span>}</span></ResourceField>
+        <ResourceField label="验证状态"><span data-mcp-verification className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1"><span className={status === "上次验证成功" ? "text-success-foreground" : status === "上次验证失败" ? "text-destructive-foreground" : "text-muted-foreground"}>{status}</span>{server.lastConnected > 0 && <span className="text-muted-foreground">{new Date(server.lastConnected * 1000).toLocaleString()}</span>}</span></ResourceField>
         <ResourceField label="公开 URL">{server.url || (server.url_diagnostic ? "地址已安全隐藏，请手动修正" : "未提供公开地址")}</ResourceField>
         <ResourceField label="凭据模式">{credentialModeLabel(server.credentialMode)}</ResourceField>
         {count && <ResourceField label="工具">已启用 {count.filter(tool => tool.enabled).length} / 共 {count.length} 项工具</ResourceField>}
@@ -92,7 +92,7 @@ function ServerRow({ server, expanded, expand, busy, count, dialogOpen, refresh,
         <ResourceAction icon={Pencil} label="编辑" disabled={busy} onClick={() => open({ kind: "edit", server })} />
         <ResourceAction icon={FlaskConical} label="测试连接" disabled={busy || !!server.url_diagnostic} onClick={() => open({ kind: "test", input: { id: server.name, body: {} } })} />
         <ResourceAction icon={Wrench} label="管理工具" disabled={busy} onClick={() => open({ kind: "tools", id: server.name })} />
-        <ResourceAction icon={Trash2} label="删除" danger disabled={busy} onClick={() => open({ kind: "delete", server })} />
+        <ResourceAction icon={Trash2} label="删除" danger className="ml-auto" disabled={busy} onClick={() => open({ kind: "delete", server })} />
       </ResourceActions>
   </ResourceRow>;
 }

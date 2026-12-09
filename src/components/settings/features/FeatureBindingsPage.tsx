@@ -45,22 +45,22 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
         {read.state.error && snapshot && <p className="text-xs text-warning-foreground">当前显示上次读取结果，请重新读取后编辑。</p>}
         {notice && <p role="status" className="text-xs text-muted-strong">{notice}</p>}
       </header>
-      <PageScrollArea label="功能分配列表" topLabel="回到功能分配顶部" contentClassName="space-y-5 px-4 py-4 sm:px-5">
+      <PageScrollArea label="功能分配列表" topLabel="回到功能分配顶部" contentClassName="space-y-4 px-4 py-3.5 sm:px-5">
         {!snapshot && read.state.status === "loading" && <p role="status" className="py-2 text-xs text-muted-foreground">正在读取功能分配…</p>}
         {snapshot && FEATURE_GROUPS.map(group => <section key={group.name} aria-label={group.name}>
-          <h4 className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-foreground"><span aria-hidden="true" className="h-3.5 w-0.5 rounded-full bg-primary/70" />{group.name}</h4>
-          <div className="divide-y divide-border/60">{group.usages.map(usage => {
+          <h4 className="mb-1 flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground"><span aria-hidden="true" className="h-3 w-0.5 rounded-full bg-primary/70" />{group.name}</h4>
+          <div className="divide-y divide-border/50">{group.usages.map(usage => {
             const item = snapshot.features.find(value => value.usage === usage)!;
             const selection = item.selection;
             const connection = snapshot.registry.connections.find(value => value.id === selection?.connection_id);
             return <article key={usage} data-feature-usage={usage} ref={usage === focusUsage ? focusRow : undefined}
               tabIndex={usage === focusUsage ? -1 : undefined} aria-label={usage === focusUsage ? FEATURE_NAMES[usage] : undefined}
-              className="min-w-0 space-y-1.5 py-3.5 focus:outline-2 focus:-outline-offset-2 focus:outline-ring">
+              className="min-w-0 space-y-1 py-2.5 first:pt-1.5 focus:outline-2 focus:-outline-offset-2 focus:outline-ring">
               <div data-feature-heading className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
                 <h5 className="min-w-0 text-sm font-semibold">{FEATURE_NAMES[usage]}</h5>
                 {item.follow_main ? <span className="inline-flex items-center gap-1.5 text-xs leading-5 text-muted-foreground"><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary/50" />跟随主聊天</span> : <FeatureStatus feature={item} />}
                 <Tooltip>
-                  <TooltipTrigger render={<Button ref={element => { actions.current[usage] = element; }} variant="ghost" size="icon-lg" className="size-10 shrink-0" aria-label={`编辑：${FEATURE_NAMES[usage]}`} title="编辑"
+                  <TooltipTrigger render={<Button ref={element => { actions.current[usage] = element; }} variant="ghost" size="icon-lg" className="shrink-0" aria-label={`编辑：${FEATURE_NAMES[usage]}`} title="编辑"
                     disabled={read.state.status !== "success"} onClick={() => { setNotice(""); setEditing(usage); }}><Pencil className="size-4" aria-hidden="true" /></Button>} />
                   <TooltipContent>编辑</TooltipContent>
                 </Tooltip>

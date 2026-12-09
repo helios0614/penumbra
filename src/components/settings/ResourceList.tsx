@@ -22,13 +22,13 @@ export function ResourceRow({ title, expanded, onToggle, toggleLabel, status, de
     </div>
     {feedback && <div data-resource-feedback className="px-4 pb-2.5 sm:px-5">{feedback}</div>}
     {expanded && <div id={detailsId} data-resource-details role="region" aria-label={detailsLabel}
-      className="space-y-2.5 border-t border-border/60 px-4 py-3 text-xs animate-in fade-in-0 duration-150 motion-reduce:animate-none sm:px-5">{children}</div>}
+      className="space-y-2 px-4 pb-2 pt-1 text-xs animate-in fade-in-0 duration-150 motion-reduce:animate-none sm:pl-[2.625rem] sm:pr-5">{children}</div>}
   </article>;
 }
 
 export function ResourceField({ label, children, actions }: { label: string; children: ReactNode; actions?: ReactNode }) {
-  return <div data-resource-field={label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 leading-relaxed">
-    <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{actions ? <><span data-resource-field-value>{children}</span><div data-resource-field-actions className="mt-0.5 flex justify-end">{actions}</div></> : children}</dd>
+  return <div data-resource-field={label} className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-baseline gap-x-3 leading-relaxed sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+    <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 text-left text-foreground [overflow-wrap:anywhere]">{actions ? <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span data-resource-field-value className="min-w-0">{children}</span><div data-resource-field-actions className="-my-1 inline-flex shrink-0 items-center">{actions}</div></div> : children}</dd>
   </div>;
 }
 
@@ -43,8 +43,8 @@ export function ResourceAction({ icon: Icon, label, danger = false, iconOnly = f
 }) {
   return <Button {...props} variant="ghost" size={iconOnly ? "icon-lg" : "compact"} aria-label={props["aria-label"] ?? label} title={iconOnly ? label : props.title}
     className={cn(
-      "min-h-9 gap-1.5 text-xs",
-      iconOnly ? (compactIcon ? "size-7 min-h-7 px-0" : "size-11 px-0") : "-mx-2 px-2",
+      "gap-1.5 text-xs",
+      iconOnly ? (compactIcon ? "size-7 min-h-7 px-0" : "size-11 min-h-11 px-0") : "-mx-2 min-h-7 px-2 py-0.5",
       danger && "text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-foreground",
       className,
     )}>
@@ -53,5 +53,5 @@ export function ResourceAction({ icon: Icon, label, danger = false, iconOnly = f
 }
 
 export function ResourceActions({ separated = true, className, ...props }: ComponentProps<"div"> & { separated?: boolean }) {
-  return <div {...props} role="group" className={cn("flex flex-wrap items-center gap-x-4 gap-y-1", separated && "border-t border-border/60 pt-2.5", className)} />;
+  return <div {...props} role="group" className={cn("flex flex-wrap items-center gap-x-4 gap-y-1", separated && "border-t border-border/50 pt-1.5", className)} />;
 }

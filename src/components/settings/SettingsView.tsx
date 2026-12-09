@@ -20,7 +20,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
       render: ({ active }) => active ? <Suspense fallback={<p role="status" className="text-xs">正在读取连接…</p>}>
         <ConnectionsList />
       </Suspense> : null },
-    { id: "features", title: "模型与任务分配", description: "九项功能的模型分配与生效范围", icon: Workflow, layout: "fill",
+    { id: "features", title: "模型与任务分配", description: "各项功能的模型分配与生效范围", icon: Workflow, layout: "fill",
       render: ({ active, navigate, previousPageId }) => active ? <Suspense fallback={<p role="status" className="text-xs">正在读取功能分配…</p>}><FeatureBindingsPage onManageConnections={() => navigate("connections")} focusUsage={previousPageId === "web" ? "web_compression" : undefined} /></Suspense> : null },
     { id: "mcp", title: "MCP 服务", description: "服务器、凭据、工具与高级设置", icon: Plug, layout: "fill",
       render: ({ active }) => active ? <Suspense fallback={<p role="status" className="text-xs">正在读取 MCP…</p>}><MCPPage /></Suspense> : null },

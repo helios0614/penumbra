@@ -72,7 +72,7 @@ async function run(browser, origin, layout, width, dark, wallpaper = false) {
     assert(await credential.locator('button').evaluateAll(nodes => nodes.every(el => el.innerText.trim() === '' && !!el.getAttribute('aria-label') && !!el.title && el.getBoundingClientRect().width === 28 && el.querySelector('svg').getBoundingClientRect().width === 14)));
     assert(await credential.locator('[role="group"]').evaluate(el => getComputedStyle(el).columnGap === '6px'));
     assert((await credential.locator('button').first().getAttribute('aria-label')).startsWith('查看'));
-    assert(await credential.evaluate(el => { const value = el.querySelector('[data-resource-field-value]'), actions = el.querySelector('[data-resource-field-actions]'); return actions.getBoundingClientRect().top >= value.getBoundingClientRect().bottom + 1.9 && Math.abs(actions.getBoundingClientRect().right - el.querySelector('[role="group"]').getBoundingClientRect().right) < 1; }), 'credential icons occupy a separate, right-aligned line below the mask');
+    assert(await credential.evaluate(el => { const value = el.querySelector('[data-resource-field-value]').getBoundingClientRect(), actions = el.querySelector('[data-resource-field-actions]').getBoundingClientRect(); const inline = actions.left >= value.right - 1 && Math.abs((actions.top + actions.bottom) / 2 - (value.top + value.bottom) / 2) <= 10; const wrapped = actions.top >= value.bottom - 1 && Math.abs(actions.left - value.left) <= 2; return inline || wrapped; }), 'credential icons stay inline next to the mask or wrap cleanly below it on narrow screens');
   };
   const checkForm = async dialog => {
     await page.waitForTimeout(150);
