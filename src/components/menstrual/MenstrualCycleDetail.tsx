@@ -5,7 +5,7 @@ import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterChip } from "@/components/ui/selection-control";
 import { cn } from "@/lib/utils";
-import type { Period } from "@/domain/menstrual/menstrual-client";
+import type { MenstrualSettings, Period } from "@/domain/menstrual/menstrual-client";
 import { Loading, ReadError } from "./MenstrualReadFeedback";
 import {
   buildCompleteCycles,
@@ -16,6 +16,7 @@ import {
   formatCycleDateRange,
   groupCyclesByYear,
   partitionCycleYears,
+  periodBarWidthPercent,
   type CycleYearFilter,
 } from "./menstrual-cycle-history";
 import type { MenstrualRead } from "./useMenstrualReads";
@@ -24,26 +25,35 @@ const number = new Intl.NumberFormat("zh-CN");
 
 export function MenstrualCycleDetail({
   periods,
+  settings,
   onRetry,
 }: {
   readonly periods: MenstrualRead<readonly Period[]> | undefined;
+  readonly settings?: MenstrualRead<MenstrualSettings> | undefined;
   readonly onRetry: () => void;
 }) {
+  const includeEstimatedEnd = Boolean(settings?.data?.include_predicted_end_dates_in_statistics);
   return <PageScrollArea label="周期变化页面内容" topLabel="回到周期变化顶部" className="mt-3 sm:mt-4">
     <div className="mist-glass-strong mist-paper divide-y divide-border rounded-[24px] px-4 sm:px-5">
       {!periods && <div className="py-4"><Loading>正在加载周期变化</Loading></div>}
       {periods?.error && <div className="py-4">
         <ReadError title="周期变化加载失败" message={periods.error} retry={onRetry} label="重试周期变化" />
       </div>}
-      {periods?.data && <CycleDetailContent periods={periods.data} />}
+      {periods?.data && <CycleDetailContent periods={periods.data} includeEstimatedEnd={includeEstimatedEnd} />}
     </div>
   </PageScrollArea>;
 }
 
-function CycleDetailContent({ periods }: { readonly periods: readonly Period[] }) {
+function CycleDetailContent({
+  periods,
+  includeEstimatedEnd,
+}: {
+  readonly periods: readonly Period[];
+  readonly includeEstimatedEnd: boolean;
+}) {
   const [selectedYear, setSelectedYear] = useState<CycleYearFilter>("all");
   const [moreOpen, setMoreOpen] = useState(false);
-  const allCycles = buildCompleteCycles(periods);
+  const allCycles = buildCompleteCycles(periods, { includeEstimatedEnd });
 
   if (allCycles.length === 0) {
     return <section className="space-y-1.5 py-6" aria-label="周期变化空状态">
@@ -194,24 +204,40 @@ function CycleDetailContent({ periods }: { readonly periods: readonly Period[] }
           >
             {group.cycles.map(cycle => {
               const widthPercent = cycleBarWidthPercent(cycle.cycleDays, scaleMax);
+              const periodWidthPercent = periodBarWidthPercent(cycle.periodDays, cycle.cycleDays, scaleMax);
               const rangeLabel = formatCycleDateRange(cycle.startDate, cycle.nextStartDate);
               return (
                 <li
                   key={cycle.key}
                   data-cycle-key={cycle.key}
                   data-cycle-days={cycle.cycleDays}
+                  data-period-days={cycle.periodDays ?? undefined}
                   className="col-span-2 grid grid-cols-subgrid items-center gap-y-1.5 py-3"
                 >
                   <p className="col-span-2 text-xs font-medium text-muted-strong sm:text-[13px]">
                     {rangeLabel}
                   </p>
-                  <div className="h-3 min-w-0 overflow-hidden rounded-full bg-primary/12" aria-hidden="true">
+                  <div className="min-w-0">
                     <div
                       data-cycle-bar="true"
-                      className="h-full min-w-1 rounded-full bg-primary/85 transition-[width] duration-200 motion-reduce:transition-none"
-                      // Proportional width against the full dataset's max cycle days.
+                      className="h-5 min-w-2 overflow-hidden rounded-full bg-primary/14 transition-[width] duration-200 motion-reduce:transition-none dark:bg-primary/18"
+                      // Shared 1.2x full-dataset median daily scale (capped at 100%) so long outliers do not compress typical cycles.
                       style={{ width: `${widthPercent}%` }}
-                    />
+                    >
+                      {cycle.periodDays !== null && (
+                        <div
+                          data-period-bar="true"
+                          data-period-source={cycle.periodDaysSource ?? undefined}
+                          className="flex h-full min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-none tabular-nums text-primary-foreground transition-[width] duration-200 motion-reduce:transition-none"
+                          // Same 1.2x median daily scale as the outer cycle bar.
+                          style={{ width: `${periodWidthPercent}%` }}
+                        >
+                          <span className="sr-only">经期 </span>
+                          {number.format(cycle.periodDays)}
+                          <span className="sr-only"> 天</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <p className="min-w-14 text-right text-sm font-semibold tabular-nums text-foreground">
                     {number.format(cycle.cycleDays)}{" "}

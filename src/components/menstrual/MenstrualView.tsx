@@ -27,6 +27,7 @@ import { useMenstrualReads } from "./useMenstrualReads";
 
 export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const [page, setPage] = useState<MenstrualPage>("calendar");
+  const [settingsMounted, setSettingsMounted] = useState(false);
   const [settingsRequested, setSettingsRequested] = useState(false);
   const [today] = useState(() => dateKey(new Date()));
   const [month, setMonth] = useState(() => startOfMonth(calendarDate(today)));
@@ -96,8 +97,14 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   function navigate(target: MenstrualPage) {
     if (write.current || draft || editingDay || target === page) return;
     if (target === "statistics" && reads.overview) reads.retryOverview();
-    if (target === "cycles" && reads.periods && !reads.periodsRefreshing) reads.retryPeriods();
-    if (target === "settings") setSettingsRequested(true);
+    if (target === "cycles") {
+      if (reads.periods && !reads.periodsRefreshing) reads.retryPeriods();
+      setSettingsRequested(true);
+    }
+    if (target === "settings") {
+      setSettingsMounted(true);
+      setSettingsRequested(true);
+    }
     setWriteError(null);
     setPage(target);
   }
@@ -288,8 +295,8 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
         </>}
       </PageScrollArea>
       {!reads.expired && page === "statistics" && <MenstrualStatistics overview={reads.overview} onRetry={reads.retryOverview} onOpenCycleDetail={() => navigate("cycles")} />}
-      {!reads.expired && page === "cycles" && <MenstrualCycleDetail periods={reads.periods} onRetry={reads.retryPeriods} />}
-      {!reads.expired && settingsRequested && <MenstrualSettingsView hidden={page !== "settings"} settings={reads.settings}
+      {!reads.expired && page === "cycles" && <MenstrualCycleDetail periods={reads.periods} settings={reads.settings} onRetry={reads.retryPeriods} />}
+      {!reads.expired && settingsMounted && <MenstrualSettingsView hidden={page !== "settings"} settings={reads.settings}
         busy={busy} onRetry={reads.retrySettings} onSave={saveSettings} />}
       {!reads.expired && editingDay && <MenstrualDailySheet target={editingDay} today={today} busy={busy}
         error={writeError} trigger={dailyTrigger} onClose={closeDaily} onSave={saveDaily} />}

@@ -1,13 +1,14 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MenstrualOverview, Period } from "@/domain/menstrual/menstrual-client";
+import type { MenstrualOverview, MenstrualSettings, Period } from "@/domain/menstrual/menstrual-client";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FilterChip } from "@/components/ui/selection-control";
 import { elements, find, hookSession } from "@/components/chat/test-utils/hook-session";
 import { MenstrualCycleDetail } from "./MenstrualCycleDetail";
 import { MenstrualPageHeader } from "./MenstrualPageHeader";
+import { MenstrualSettingsView } from "./MenstrualSettingsView";
 import { MenstrualStatistics, PredictionSummary } from "./MenstrualStatistics";
 import { MenstrualView } from "./MenstrualView";
 
@@ -50,6 +51,13 @@ function period(
     updated_at: "",
   };
 }
+
+const sampleSettings: MenstrualSettings = {
+  reference_cycle_length_days: null,
+  reference_period_duration_days: null,
+  include_predicted_end_dates_in_statistics: false,
+  updated_at: null,
+};
 
 const sampleOverview: MenstrualOverview = {
   as_of: "2026-11-18",
@@ -203,30 +211,54 @@ describe("MenstrualCycleDetail rendering and interactions", () => {
     expect(empty1).not.toContain("data-cycle-bar");
   });
 
-  it("renders reverse-chronological proportional bars, keeps long gaps, excludes latest open start, and avoids non-goal features", () => {
+  it("renders 1.2x median scale bars with period front segments, caps long gaps, and honors the estimated-end setting", () => {
     const periods = [
-      period("p1", "2025-11-07"),
-      period("p2", "2025-12-08"),
-      period("p3", "2026-01-12"),
+      period("p1", "2025-11-07", "2025-11-12"),
+      period("p2", "2025-12-08", null, "2025-12-14"),
+      period("p3", "2026-01-12", "2026-01-19"),
       period("p4", "2026-07-01"),
-      period("p5", "2026-11-04"),
+      period("p5", "2026-11-04", "2026-11-09"),
     ];
-    const html = renderToStaticMarkup(<MenstrualCycleDetail periods={{ data: periods }} onRetry={vi.fn()} />);
-    expect(html).toContain("2026 年");
-    expect(html).toContain("2025 年");
-    expect(html).toContain("7月1日 → 11月4日");
-    expect(html).toContain("1月12日 → 7月1日");
-    expect(html).toContain("12月8日 → 2026年1月12日");
-    expect(html).toContain("11月7日 → 12月8日");
-    expect(html.indexOf("7月1日 → 11月4日")).toBeLessThan(html.indexOf("1月12日 → 7月1日"));
-    expect(html.indexOf("1月12日 → 7月1日")).toBeLessThan(html.indexOf("12月8日 → 2026年1月12日"));
-    expect(html.indexOf("12月8日 → 2026年1月12日")).toBeLessThan(html.indexOf("11月7日 → 12月8日"));
-    expect(html).not.toContain("11月4日 →");
-    expect(html).not.toMatch(/提前|推迟|正常范围|当前周期|bg-pink|#[0-9a-f]{3,6}/i);
-    // Longest gap is 2026-01-12 -> 2026-07-01 = 170 days; 2025-11-07 -> 2025-12-08 = 31 days.
-    expect(html).toContain('data-cycle-days="170"');
-    expect(html).toContain('style="width:100%"');
-    expect(html).toContain(`style="width:${(31 / 170) * 100}%"`);
+    // Cycles: 31, 35, 170, 126 -> sorted [31, 35, 126, 170], median = 80.5, scaleMax = 80.5 * 1.2 = 96.6.
+    const scaleMax = 80.5 * 1.2;
+    const actualOnlyHtml = renderToStaticMarkup(
+      <MenstrualCycleDetail periods={{ data: periods }} settings={{ data: sampleSettings }} onRetry={vi.fn()} />,
+    );
+    expect(actualOnlyHtml).toContain("2026 年");
+    expect(actualOnlyHtml).toContain("2025 年");
+    expect(actualOnlyHtml).toContain("7月1日 → 11月4日");
+    expect(actualOnlyHtml).toContain("1月12日 → 7月1日");
+    expect(actualOnlyHtml).toContain("12月8日 → 2026年1月12日");
+    expect(actualOnlyHtml).toContain("11月7日 → 12月8日");
+    expect(actualOnlyHtml.indexOf("7月1日 → 11月4日")).toBeLessThan(actualOnlyHtml.indexOf("1月12日 → 7月1日"));
+    expect(actualOnlyHtml.indexOf("1月12日 → 7月1日")).toBeLessThan(actualOnlyHtml.indexOf("12月8日 → 2026年1月12日"));
+    expect(actualOnlyHtml.indexOf("12月8日 → 2026年1月12日")).toBeLessThan(actualOnlyHtml.indexOf("11月7日 → 12月8日"));
+    expect(actualOnlyHtml).not.toContain("11月4日 →");
+    expect(actualOnlyHtml).not.toMatch(/提前|推迟|正常范围|当前周期|bg-pink|#[0-9a-f]{3,6}/i);
+    // 170-day gap caps at 100% of 1.2x median scale; 31-day cycle is 31 / scaleMax.
+    expect(actualOnlyHtml).toContain('data-cycle-days="170"');
+    expect(actualOnlyHtml).toContain('style="width:100%"');
+    expect(actualOnlyHtml).toContain(`style="width:${(31 / scaleMax) * 100}%"`);
+    // Actual period durations render inner dark pills (8d for 1/12->1/19, 6d for 11/7->11/12); estimated 12/8 is hidden.
+    expect(actualOnlyHtml.match(/data-period-bar="true"/g)).toHaveLength(2);
+    expect(actualOnlyHtml).toContain('data-period-days="8"');
+    expect(actualOnlyHtml).toContain('data-period-days="6"');
+    expect(actualOnlyHtml).toContain(`style="width:${(8 / scaleMax) * 100}%"`);
+    expect(actualOnlyHtml).toContain(`style="width:${(6 / 31) * 100}%"`);
+    expect(actualOnlyHtml).not.toContain('data-period-source="estimated"');
+
+    // Enabling include_predicted_end_dates_in_statistics falls back to estimated_end_date (12/8->12/14 = 7d).
+    const withEstimatedHtml = renderToStaticMarkup(
+      <MenstrualCycleDetail
+        periods={{ data: periods }}
+        settings={{ data: { ...sampleSettings, include_predicted_end_dates_in_statistics: true } }}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(withEstimatedHtml.match(/data-period-bar="true"/g)).toHaveLength(3);
+    expect(withEstimatedHtml).toContain('data-period-days="7"');
+    expect(withEstimatedHtml).toContain('data-period-source="estimated"');
+    expect(withEstimatedHtml).toContain(`style="width:${(7 / 35) * 100}%"`);
   });
 
   it("filters by year using a shared scale and recovers gracefully when a selected year becomes empty", () => {
@@ -252,7 +284,7 @@ describe("MenstrualCycleDetail rendering and interactions", () => {
       ]);
       expect(elements(initial).some(node => node.type === Popover)).toBe(false);
 
-      // Select 2025: scale must remain 96 (from 2026-01-12 -> 2026-04-18), NOT re-normalized to 35!
+      // Select 2025: shared scale remains 1.2x full-dataset median (35 * 1.2 = 42), NOT re-normalized to 2025 only.
       const chip2025 = chips.find(chip => React.Children.toArray(chip.props.children as React.ReactNode).join("") === "2025 年")!;
       (chip2025.props.onClick as () => void)();
       const filtered = hooks.render();
@@ -262,8 +294,8 @@ describe("MenstrualCycleDetail rendering and interactions", () => {
         "2025-11-07_2025-12-08",
       ]);
       const bars = elements(filtered).filter(node => node.props["data-cycle-bar"] === "true");
-      expect((bars[0].props.style as { width: string }).width).toBe(`${(35 / 96) * 100}%`);
-      expect((bars[1].props.style as { width: string }).width).toBe(`${(31 / 96) * 100}%`);
+      expect((bars[0].props.style as { width: string }).width).toBe(`${(35 / (35 * 1.2)) * 100}%`);
+      expect((bars[1].props.style as { width: string }).width).toBe(`${(31 / (35 * 1.2)) * 100}%`);
 
       // Simulate backend refresh removing 2025 records while 2025 is still selected.
       currentPeriods = [period("p3", "2026-01-12"), period("p4", "2026-04-18")];
@@ -357,10 +389,10 @@ describe("MenstrualCycleDetail rendering and interactions", () => {
         "2024-03-02_2025-11-07",
         "2024-02-01_2024-03-02",
       ]);
-      // Shared scale uses max cycle days across all years (2024-03-02 -> 2025-11-07 = 615 days).
+      // Shared 1.2x median scale across all years: sorted [30, 31, 31, 35, 92, 96, 615], median = 35, scaleMax = 42.
       const bars = elements(selected2024).filter(node => node.props["data-cycle-bar"] === "true");
       expect((bars[0].props.style as { width: string }).width).toBe("100%");
-      expect((bars[1].props.style as { width: string }).width).toBe(`${(30 / 615) * 100}%`);
+      expect((bars[1].props.style as { width: string }).width).toBe(`${(30 / (35 * 1.2)) * 100}%`);
 
       // Switching back to 全部 resets the More trigger to unselected "更多".
       const allChip = elements(selected2024).filter(node => node.type === FilterChip)[0];
@@ -405,6 +437,9 @@ describe("MenstrualView cycle detail navigation, refresh, and auth", () => {
       }
       if (url.endsWith("/api/menstrual/periods")) return Response.json(periodList);
       if (url.includes("/api/menstrual/overview")) return Response.json(sampleOverview);
+      if (url.endsWith("/api/menstrual/settings")) {
+        return Response.json({ ...sampleSettings, include_predicted_end_dates_in_statistics: true });
+      }
       if (url.includes("/days")) return Response.json([]);
       return new Response(null, { status: 404 });
     });
@@ -449,7 +484,10 @@ describe("MenstrualView cycle detail navigation, refresh, and auth", () => {
         hooks.commit();
         const detail = find(tree, MenstrualCycleDetail);
         expect(detail.props.periods?.data?.map(item => item.start_date)).toEqual(["2026-07-01", "2026-07-31", "2026-11-04"]);
+        expect(detail.props.settings?.data?.include_predicted_end_dates_in_statistics).toBe(true);
       });
+      // Fetching settings for cycle detail must not prematurely mount the settings view.
+      expect(elements(tree).some(node => node.type === MenstrualSettingsView)).toBe(false);
 
       const headerCycles = find(tree, MenstrualPageHeader);
       expect(headerCycles.props.page).toBe("cycles");

@@ -120,9 +120,14 @@ async function exercise(browser, origin, width, directory) {
     await assertNoHorizontalOverflow();
     await screenshot('cycles-all-light');
 
-    // Check proportional bar widths match cycle days
+    // Check 1.2x median scale bar widths (median=35, cap=42): 96 and 170 both cap at full width, 35 > 31 > 30
     const barWidthsAll = await page.locator('[data-cycle-bar="true"]').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().width));
-    assert(barWidthsAll[2] > barWidthsAll[0] && barWidthsAll[0] > barWidthsAll[3] && barWidthsAll[3] > barWidthsAll[4]);
+    assert(Math.abs(barWidthsAll[2] - barWidthsAll[0]) < 1.5, 'cycles above 1.2x median cap at the same full width');
+    assert(barWidthsAll[0] > barWidthsAll[3] && barWidthsAll[3] > barWidthsAll[4] && barWidthsAll[4] > barWidthsAll[1]);
+    // Both 2025 periods are 6 days long and must render equal-width period bars inside 35d and 31d cycles
+    const periodWidthsAll = await page.locator('[data-period-bar="true"]').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().width));
+    assert.equal(periodWidthsAll.length, 2);
+    assert(Math.abs(periodWidthsAll[0] - periodWidthsAll[1]) < 1.5, 'equal period durations share identical daily pixel width');
 
     // Filter to 2025 -> cross-year cycle 12/8 -> 2026/1/12 belongs to 2025, scale remains consistent
     await button('2025 年').click();

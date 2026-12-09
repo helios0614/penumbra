@@ -1,11 +1,19 @@
 import type { Period } from "@/domain/menstrual/menstrual-client";
 
+export type PeriodDurationSource = "actual" | "estimated";
+
 export interface CompleteCycle {
   readonly key: string;
   readonly startDate: string;
   readonly nextStartDate: string;
   readonly cycleDays: number;
+  readonly periodDays: number | null;
+  readonly periodDaysSource: PeriodDurationSource | null;
   readonly year: number;
+}
+
+export interface BuildCompleteCyclesOptions {
+  readonly includeEstimatedEnd?: boolean;
 }
 
 export type CycleYearFilter = "all" | number;
@@ -16,6 +24,7 @@ export interface CycleYearGroup {
 }
 
 export const DEFAULT_VISIBLE_CYCLE_YEARS = 2;
+export const CYCLE_BAR_SCALE_MEDIAN_MULTIPLIER = 1.2;
 
 export interface CycleYearTabs {
   readonly visibleYears: readonly number[];
@@ -55,32 +64,59 @@ export function calendarDayDiff(startDate: string, nextStartDate: string): numbe
   return next - start;
 }
 
+function inclusivePeriodDays(startDate: string, endDate: string | null | undefined): number | null {
+  if (!endDate || parseDateParts(endDate) === null) return null;
+  const diff = calendarDayDiff(startDate, endDate);
+  return diff >= 0 ? diff + 1 : null;
+}
+
 /**
  * Derive complete cycles from consecutive period start dates in reverse chronological order.
- * Only start dates participate; end dates, daily records, and elapsed time since the latest start are excluded.
+ * Period duration uses actual_end_date, falling back to estimated_end_date only when enabled by settings.
  */
-export function buildCompleteCycles(periods: readonly Pick<Period, "start_date">[]): readonly CompleteCycle[] {
-  const validStarts = periods
-    .map(period => period.start_date)
-    .filter(date => parseDateParts(date) !== null)
-    .sort((a, b) => a.localeCompare(b));
+export function buildCompleteCycles(
+  periods: readonly Pick<Period, "start_date" | "actual_end_date" | "estimated_end_date">[],
+  options: BuildCompleteCyclesOptions = {},
+): readonly CompleteCycle[] {
+  const includeEstimatedEnd = Boolean(options.includeEstimatedEnd);
+  const validPeriods = periods
+    .filter(period => parseDateParts(period.start_date) !== null)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
 
-  const uniqueStarts: string[] = [];
-  for (const date of validStarts) {
-    if (uniqueStarts[uniqueStarts.length - 1] !== date) uniqueStarts.push(date);
+  const uniquePeriods: Pick<Period, "start_date" | "actual_end_date" | "estimated_end_date">[] = [];
+  for (const period of validPeriods) {
+    if (uniquePeriods[uniquePeriods.length - 1]?.start_date !== period.start_date) {
+      uniquePeriods.push(period);
+    }
   }
 
   const cycles: CompleteCycle[] = [];
-  for (let i = 0; i < uniqueStarts.length - 1; i++) {
-    const startDate = uniqueStarts[i];
-    const nextStartDate = uniqueStarts[i + 1];
+  for (let i = 0; i < uniquePeriods.length - 1; i++) {
+    const current = uniquePeriods[i];
+    const next = uniquePeriods[i + 1];
+    const startDate = current.start_date;
+    const nextStartDate = next.start_date;
     const cycleDays = calendarDayDiff(startDate, nextStartDate);
     if (cycleDays <= 0) continue;
+
+    const actualDays = inclusivePeriodDays(startDate, current.actual_end_date);
+    const estimatedDays = actualDays === null && includeEstimatedEnd
+      ? inclusivePeriodDays(startDate, current.estimated_end_date)
+      : null;
+    const periodDays = actualDays ?? estimatedDays;
+    const periodDaysSource: PeriodDurationSource | null = actualDays !== null
+      ? "actual"
+      : estimatedDays !== null
+        ? "estimated"
+        : null;
+
     cycles.push({
       key: `${startDate}_${nextStartDate}`,
       startDate,
       nextStartDate,
       cycleDays,
+      periodDays,
+      periodDaysSource,
       year: Number(startDate.slice(0, 4)),
     });
   }
@@ -123,16 +159,34 @@ export function groupCyclesByYear(cycles: readonly CompleteCycle[]): readonly Cy
 }
 
 export function cycleScaleMaxDays(cycles: readonly CompleteCycle[]): number {
-  let max = 0;
-  for (const cycle of cycles) {
-    if (cycle.cycleDays > max) max = cycle.cycleDays;
-  }
-  return max;
+  const days = cycles
+    .map(cycle => cycle.cycleDays)
+    .filter(value => value > 0)
+    .sort((a, b) => a - b);
+  if (days.length === 0) return 0;
+  const mid = Math.floor(days.length / 2);
+  const median = days.length % 2 === 1 ? days[mid] : (days[mid - 1] + days[mid]) / 2;
+  return median * CYCLE_BAR_SCALE_MEDIAN_MULTIPLIER;
 }
 
 export function cycleBarWidthPercent(cycleDays: number, scaleMaxDays: number): number {
   if (cycleDays <= 0 || scaleMaxDays <= 0) return 0;
   return Math.min(100, (cycleDays / scaleMaxDays) * 100);
+}
+
+/**
+ * Period bar width relative to its outer cycle bar, keeping the exact same daily pixel width
+ * as the outer bar across short, normal, and capped cycles without overflowing.
+ */
+export function periodBarWidthPercent(
+  periodDays: number | null,
+  cycleDays: number,
+  scaleMaxDays: number,
+): number {
+  if (!periodDays || periodDays <= 0 || cycleDays <= 0 || scaleMaxDays <= 0) return 0;
+  const renderedCycleDays = Math.min(cycleDays, scaleMaxDays);
+  const renderedPeriodDays = Math.min(periodDays, renderedCycleDays);
+  return (renderedPeriodDays / renderedCycleDays) * 100;
 }
 
 export function formatCycleDateRange(startDate: string, nextStartDate: string): string {
