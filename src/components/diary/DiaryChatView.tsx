@@ -21,6 +21,8 @@ import { useDiaryExtraction } from "./useDiaryExtraction";
 import { DiaryExtractionPreview } from "./DiaryExtractionPreview";
 import "./diary-chat.css";
 
+const diaryEntryStatusLabel = (status: string) => ({ done: "已归档", writing: "编写中" }[status] ?? "进行中");
+
 export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryId: string; readonly onBack: () => void; readonly onArchived?: (entry: ArchivedDiary) => void }) {
   const { state, controller, connection } = useDiaryChat(entryId);
   const { aiName } = useDisplayNames(!!state.entry);
@@ -90,13 +92,13 @@ export function DiaryChatView({ entryId, onBack, onArchived }: { readonly entryI
     header={<header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-3 sm:px-4">
     <Button type="button" variant="ghost" className="min-h-11 shrink-0 gap-1 px-2" onClick={onBack} aria-label="返回日历"><ArrowLeft className="size-4" aria-hidden="true" /><span className="text-xs">日历</span></Button>
     <div className="min-w-0 flex-1">
-      <h1 ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Diary Chat</h1>
-      <p className="text-xs leading-5 text-muted-strong">{state.entry ? <><time dateTime={state.entry.date}>{diaryDateLabel(state.entry.date)}</time><span className="ml-2" aria-label="日记状态">{state.entry.status}</span></> : "日记对话"}</p>
+      <h1 ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">日记对话</h1>
+      <p className="text-xs leading-5 text-muted-strong">{state.entry ? <><time dateTime={state.entry.date}>{diaryDateLabel(state.entry.date)}</time><span className="ml-2" aria-label="日记状态">{diaryEntryStatusLabel(state.entry.status)}</span></> : "日记对话"}</p>
     </div>
     <Button type="button" variant="ghost" className="size-11 shrink-0" aria-label="刷新对话" disabled={!controller || state.loading || !!state.mutation} onClick={() => void controller?.refresh()}><RefreshCw className={state.loading ? "size-4 animate-spin motion-reduce:animate-none" : "size-4"} aria-hidden="true" /></Button>
   </header>} notices={<>
-    {state.loading && <LoadingStatus size="xs" className="shrink-0 px-4 py-2" label={state.messages === null ? "正在读取对话…" : "正在刷新对话…"} />}
-    {state.error && <div role="alert" className="shrink-0 px-4 py-2 text-sm leading-6"><p>{state.error.message}</p><Button type="button" variant="ghost" size="sm" disabled={state.loading} onClick={() => void controller?.refresh()}>重试读取</Button></div>}
+    {state.loading && <LoadingStatus size="xs" className="shrink-0 px-4 py-2" label={state.messages === null ? "正在加载对话…" : "正在刷新对话…"} />}
+    {state.error && <div role="alert" className="shrink-0 px-4 py-2 text-sm leading-6"><p>{state.error.message}</p><Button type="button" variant="ghost" size="sm" disabled={state.loading} onClick={() => void controller?.refresh()}>重试</Button></div>}
     {state.sendError && <p role="alert" className="shrink-0 px-4 py-2 text-xs leading-5 text-muted-strong">{state.sendError}</p>}
     {(connection === "reconnecting" || connection === "blocked") && <p role="status" className="shrink-0 px-4 py-1 text-xs text-muted-strong">实时连接不可用，可手动刷新。</p>}
   </>}>

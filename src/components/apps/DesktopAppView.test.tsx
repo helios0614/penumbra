@@ -90,7 +90,7 @@ describe("desktop memory route and navigation", () => {
       expect(isDesktopShortcutVisible(id)).toBe(false);
       expect(widgetRegistry[id]).toBeDefined();
       for (const html of [classic, editorial]) expect(html).not.toContain(`aria-label="打开${DESKTOP_APP_META[id].name}"`);
-      expect(renderToStaticMarkup(<DesktopAppView appId={id} onBack={vi.fn()} />)).toContain("页面还在搭建中");
+      expect(renderToStaticMarkup(<DesktopAppView appId={id} onBack={vi.fn()} />)).toContain("完整页面即将推出");
     }
     for (const id of ["chat", "calendar", "todo", "diary", "clock", "memory", "quick-notes", "activity", "location"] as const) {
       expect(isDesktopShortcutVisible(id)).toBe(true);

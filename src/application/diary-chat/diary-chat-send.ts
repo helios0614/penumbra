@@ -16,7 +16,7 @@ export interface DiarySendState {
   readonly submissionKey: string | null;
 }
 export const initialDiarySendState: DiarySendState = { overlays: [], sending: false, sendError: null, submissionKey: null };
-const uncertain = "本次回复结果待核对，请刷新历史。不要直接重发，以免重复保存用户消息。";
+const uncertain = "本次回复结果尚未确认，请先刷新记录，避免重复发送。";
 
 /** Only this mounted Entry's local request, not the backend auto-feed lifecycle. */
 export function createDiaryChatSend(ports: {
@@ -78,7 +78,7 @@ export function createDiaryChatSend(ports: {
         raw += value.content;
         if (!session.assistantSaved) update(session.assistant, diaryStreamText(raw), "streaming");
       } else if (value.type === "error") {
-        failed = true; ports.publish({ sendError: targetId ? "重新生成遇到错误，正在读取历史核对。请勿直接重复提交；已执行的命令不会回滚。" : `回复生成遇到错误，已保存的消息会保留。${uncertain}` });
+        failed = true; ports.publish({ sendError: targetId ? "重新生成遇到错误，正在刷新记录核对，请勿重复提交。" : `回复生成遇到错误，已保存的消息会保留。${uncertain}` });
       } else {
         if (targetId && (!started || !value.message) || value.message && (value.message.entryId !== entryId || started && value.message.id !== session.assistant)) throw new Error("Diary receipt identity mismatch");
         done = true;
@@ -98,14 +98,14 @@ export function createDiaryChatSend(ports: {
         if (!owns()) return false;
         event(value);
       }
-      if ((!done || !started) && owns()) { failed = true; ports.publish({ sendError: targetId ? "连接结束但未收到完整身份及保存回执，正在读取历史核对。请勿直接重复提交；已执行的命令不会回滚。" : `连接结束但未收到完整身份及保存回执。${uncertain}` }); }
+      if ((!done || !started) && owns()) { failed = true; ports.publish({ sendError: targetId ? "连接意外中断，正在刷新记录核对，请勿重复提交。" : `连接意外中断。${uncertain}` }); }
     } catch (error) {
       if (!owns()) return false;
       const detail = error instanceof ApiError && error.status === 422 && error.code === "HTTP_ERROR" && error.data && typeof error.data === "object" && "detail" in error.data ? error.data.detail : null;
       const missingBaseUrl = detail && typeof detail === "object" && "code" in detail && detail.code === "missing_base_url";
       // This configuration preflight precedes Diary's message writes and generation.
       if (missingBaseUrl && !started) { remove(session.user); remove(session.assistant); }
-      failed = true; ports.publish({ sendError: missingBaseUrl ? "当前模型配置缺少 API 地址，请检查模型设置。" : targetId ? "重新生成结果待核对，正在读取历史。请勿直接重复提交；已保存的替换和已执行的命令不会回滚。" : `发送未能确认。${uncertain}` });
+      failed = true; ports.publish({ sendError: missingBaseUrl ? "当前模型配置缺少 API 地址，请检查模型设置。" : targetId ? "重新生成结果尚未确认，正在刷新记录，请勿重复提交。" : `发送未能确认。${uncertain}` });
     } finally {
       if (owns()) {
         abort = null; active = null;

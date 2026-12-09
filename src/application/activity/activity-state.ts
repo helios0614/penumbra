@@ -28,11 +28,11 @@ export const INITIAL_ACTIVITY_STATE: ActivityState = {
 };
 export function activityFailure(error: unknown): string {
   if (error instanceof ApiError) {
-    if ([401, 403].includes(error.status)) return "当前会话无权访问，请检查登录状态后重新读取。";
-    if (error.status === 409) return "配置已被其他页面修改，已重新读取；请核对后再操作。";
+    if ([401, 403].includes(error.status)) return "当前会话无权访问，请检查登录状态后刷新。";
+    if (error.status === 409) return "配置已被其他页面修改，已刷新；请核对后再操作。";
     if (error.status === 422 || error.status === 400) return "配置未通过校验：网络名称须为 1–32 个 UTF-8 字节、无控制字符，且不能重复，最多 128 个标记。";
   }
-  return "请求失败，请检查连接后重新读取。";
+  return "请求失败，请检查连接后重试。";
 }
 export function activityReadFailure(error: unknown): ActivityReadFailure {
   return { kind: error instanceof ApiError && error.status === 401 ? "auth" : error instanceof ApiError && error.code === "NETWORK_ERROR" ? "network" : "other",

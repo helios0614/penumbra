@@ -247,14 +247,14 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
       <PageScrollArea label="经期日历页面内容" topLabel="回到经期日历顶部" hidden={page !== "calendar" && !reads.expired}
         className="mt-3 sm:mt-4" contentClassName="space-y-3 sm:space-y-4">
         {reads.expired ? <section className="mist-glass rounded-[24px] px-4 py-3">
-          <ReadError title="登录状态不可用" message="请登录后重新读取。" retry={reads.retrySession} label="重新读取" />
+          <ReadError title="登录状态不可用" message="请登录后重试。" retry={reads.retrySession} label="重试" />
         </section> : <>
           <section className="mist-glass rounded-[24px] px-4 py-2.5 sm:px-5 sm:py-3" aria-labelledby="menstrual-forecast-title">
             {next ? <PredictionSummary titleId="menstrual-forecast-title" next={next} today={today} /> : <div className="space-y-1">
               <h2 id="menstrual-forecast-title" className="text-xs font-medium text-muted-strong">下次经期预计</h2>
-              {!reads.overview && <Loading>正在读取预测</Loading>}
+              {!reads.overview && <Loading>正在加载预测</Loading>}
             </div>}
-            {reads.overview?.error && <div className={next ? "mt-2" : "mt-1"}><ReadError title="预测读取失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" /></div>}
+            {reads.overview?.error && <div className={next ? "mt-2" : "mt-1"}><ReadError title="预测加载失败" message={reads.overview.error} retry={reads.retryOverview} label="重试预测" /></div>}
           </section>
           <section className="mist-glass-strong mist-paper rounded-[24px] px-3 py-3 sm:px-5" aria-label="月历与日期详情">
             <MenstrualCalendar gridRef={calendarGrid} today={today} month={month} selected={selected} nextRange={nextRange} draft={draft} busy={busy}
@@ -278,10 +278,10 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
             </div>}
             <div className="px-1">
               <div className="empty:hidden mt-2 space-y-1.5">
-                {(!reads.periods || reads.periodsRefreshing) && <Loading>正在读取经期记录</Loading>}
-                {reads.periods?.error && <ReadError title="经期读取失败" message={reads.periods.error} retry={reads.retryPeriods} label="重试经期记录" />}
-                {failure && <ReadError title="部分每日记录读取失败" message={failure} retry={reads.retryDays} label="重试每日明细" />}
-                {pending && <Loading>正在读取每日明细</Loading>}
+                {(!reads.periods || reads.periodsRefreshing) && <Loading>正在加载经期记录</Loading>}
+                {reads.periods?.error && <ReadError title="经期记录加载失败" message={reads.periods.error} retry={reads.retryPeriods} label="重试经期记录" />}
+                {failure && <ReadError title="部分每日记录加载失败" message={failure} retry={reads.retryDays} label="重试每日明细" />}
+                {pending && <Loading>正在加载每日明细</Loading>}
               </div>
             </div>
           </section>

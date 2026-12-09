@@ -18,14 +18,14 @@ describe("Quick Note inline configuration form", () => {
     expect(html).not.toMatch(/添加时段|删除时段|type="number"/);
   });
   it("exposes loading, retry, draft errors and GET-only verification", () => {
-    expect(render(INITIAL_CONFIG_STATE)).toContain("正在读取服务端配置");
+    expect(render(INITIAL_CONFIG_STATE)).toContain("正在加载配置");
     const failed = render({ ...INITIAL_CONFIG_STATE, phase: "ready", error: "读取失败" });
     expect(failed).toContain("重试加载"); expect(failed).not.toContain('data-slot="input"');
     const uncertain = render({ ...state, error: "草稿已保留", needsReadback: true });
     expect(uncertain).toContain('role="alert"'); expect(uncertain).toContain("核对保存结果");
     expect(uncertain.match(/<input\b[^>]*>/g)?.filter((input) => input.includes('data-slot="input"') && input.includes("disabled"))).toHaveLength(3);
     expect(render({ ...state, phase: "saving" })).toContain("保存中…");
-    expect(render({ ...state, phase: "verifying" })).toContain("正在读回…");
+    expect(render({ ...state, phase: "verifying" })).toContain("核对中…");
     const savedHtml = render({ ...state, saved: true });
     expect(savedHtml).toContain(">完成<");
     expect(savedHtml).not.toContain("配置已保存，并已重新读取服务端结果");

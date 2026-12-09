@@ -70,14 +70,14 @@ describe("Quick Note configuration editing", () => {
   it("keeps a rejected draft editable with a comprehensible validation error", async () => {
     const { controller, put } = setup(); await controller.load(); edit(controller);
     put.mockRejectedValueOnce(new ApiError("invalid", 400)); await controller.save();
-    expect(controller.getState()).toMatchObject({ needsReadback: false, phase: "ready", error: expect.stringContaining("服务端校验") });
+    expect(controller.getState()).toMatchObject({ needsReadback: false, phase: "ready", error: expect.stringContaining("校验未通过") });
     expect(controller.getState().draft?.[0].hour).toBe("6");
     controller.change(0, { label: "新名称" }); expect(controller.getState().error).toBeNull();
   });
   it("keeps the draft after successful PUT/readback failure and retries GET without another PUT", async () => {
     const { controller, get, put, onRead } = setup(); await controller.load(); edit(controller);
     get.mockRejectedValueOnce(new ApiError("offline", 0)); await controller.save();
-    expect(controller.getState()).toMatchObject({ needsReadback: true, saved: false, error: expect.stringContaining("重新读取失败") });
+    expect(controller.getState()).toMatchObject({ needsReadback: true, saved: false, error: expect.stringContaining("刷新配置失败") });
     expect(controller.getState().draft?.[0].hour).toBe("6");
     await controller.save(); expect(put).toHaveBeenCalledOnce();
     get.mockResolvedValueOnce(saved); await controller.verify();

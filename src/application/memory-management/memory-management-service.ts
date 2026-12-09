@@ -17,22 +17,19 @@ export function taskFailure(code: string) {
 export function memoryEditError(error: unknown): MemoryManagementError {
   const safe = memoryManagementError(error);
   if (!(error instanceof ApiError) || [401, 403, 404, 409, 422].includes(error.status)) return safe;
-  const reason = error.status > 0 ? `HTTP ${error.status}` : ({ TIMEOUT: "请求超时", NETWORK_ERROR: "网络连接失败", ABORTED: "请求已取消", INVALID_RESPONSE: "响应格式异常", HTTP_ERROR: "请求失败" }[error.code]);
-  const detail = (error.data as { detail?: unknown } | null)?.detail;
-  const message = typeof detail === "string" && detail.trim() ? `：${detail.trim()}` : "";
-  return { ...safe, message: `保存结果无法确认（${reason}）${message}。输入已保留，请重新读取列表核对。` };
+  return { ...safe, message: "保存结果暂时无法确认，输入已保留，请刷新列表后确认。" };
 }
 export function memoryManagementError(error: unknown): MemoryManagementError {
-  if (error instanceof MemoryBusinessError) return { code: error.code, uncertain: false, message: error.code === "operation_busy" ? "请等待当前操作完成。" : error.code === "memory_not_found" ? "这条记忆已不存在，请重新读取列表。" : "重新总结未完成，原有显示已保留，请核对列表后重试。" };
+  if (error instanceof MemoryBusinessError) return { code: error.code, uncertain: false, message: error.code === "operation_busy" ? "请等待当前操作完成。" : error.code === "memory_not_found" ? "这条记忆已不存在，请刷新列表。" : "重新总结未完成，原有显示已保留，请核对列表后重试。" };
   if (error instanceof ApiError) {
-    if (error.status === 401 || error.status === 403) return { code: "authentication", uncertain: false, message: "当前会话无法管理记忆，请检查登录状态。" };
+    if (error.status === 401 || error.status === 403) return { code: "authentication", uncertain: false, message: "请登录后管理记忆。" };
     const detail = (error.data as { detail?: { code?: unknown } } | null)?.detail;
     const code = typeof detail?.code === "string" ? detail.code : "";
     if (MEMORY_SOURCE_REASONS[code]) return { code, uncertain: false, message: sourceReason(code) };
     if (error.status === 409) return { code: code || "conflict", uncertain: false, message: "来源或记忆状态已变化，请重新检查后再操作。" };
-    if (error.status === 404) return { code: "not-found", uncertain: false, message: "记忆或任务可能已不存在，请重新读取核对。" };
+    if (error.status === 404) return { code: "not-found", uncertain: false, message: "记忆或任务可能已不存在，请刷新核对。" };
     if (error.status === 422) return { code: "validation", uncertain: false, message: "填写内容未能通过校验，请检查后重试。" };
-    return { code: code || error.code, uncertain: true, message: "操作结果暂时无法确认。请先重新读取列表或查询任务；不要重复提交总结请求。" };
+    return { code: code || error.code, uncertain: true, message: "操作结果暂时无法确认。请先刷新列表或查询任务；不要重复提交总结请求。" };
   }
-  return { code: error instanceof MemoryContractError ? "contract" : "unknown", uncertain: true, message: "操作结果暂时无法确认，当前输入已保留，请先重新读取列表核对。" };
+  return { code: error instanceof MemoryContractError ? "contract" : "unknown", uncertain: true, message: "操作结果暂时无法确认，当前输入已保留，请先刷新列表核对。" };
 }

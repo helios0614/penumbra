@@ -31,7 +31,7 @@ describe("chat workspace readiness degradation", () => {
         workspace: { history: { messages: [expect.objectContaining({ content: "history-conv_a" })] } },
       }));
       expect(getChatSenderAvailability(controller.getState(), INITIAL_CHAT_SEND_STATE)).toMatchObject({
-        enabled: false, statusMessage: "正在读取模型配置…",
+        enabled: false, statusMessage: "正在加载模型配置…",
       });
       resolveSetup(json(mainConfigurationWire("conversation-model")));
       await loading;

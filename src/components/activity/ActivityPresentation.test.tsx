@@ -75,7 +75,7 @@ describe("Activity feature presentation", () => {
   it("shows read/config failures and keeps recovery low-risk and explicit", () => {
     const state = { ...loaded, visibility: { data: null, loading: false, error: "failed" }, wifi: { data: null, loading: false, error: "配置读取失败" } };
     const html = renderPhone(state);
-    expect(html).toContain("重新读取权限"); expect(html).toContain("重新读取标记"); expect(html).toContain('disabled=""');
+    expect(html).toContain("重试权限"); expect(html).toContain("重试标记"); expect(html).toContain('disabled=""');
   });
   it("uses event counts, only three device filters and backend date semantics", () => {
     const html = renderToStaticMarkup(<TooltipProvider><ActivityControls state={loaded} controller={null} /></TooltipProvider>);
@@ -90,7 +90,7 @@ describe("Activity feature presentation", () => {
     const loading = renderToStaticMarkup(<ActivityTimeline state={{ ...INITIAL_ACTIVITY_STATE, logs: { data: null, loading: true, error: null } }} controller={null} />);
     expect(loading).toContain("正在读取活动记录");
     expect(renderToStaticMarkup(<ActivityTimeline state={{ ...loaded, device: "phone", logs: { data: [], loading: false, error: null } }} controller={null} />)).toContain("暂无手机活动记录");
-    expect(renderToStaticMarkup(<ActivityTimeline state={{ ...loaded, logs: { data: null, loading: false, error: "读取失败" } }} controller={null} />)).toContain("重新读取活动");
+    expect(renderToStaticMarkup(<ActivityTimeline state={{ ...loaded, logs: { data: null, loading: false, error: "读取失败" } }} controller={null} />)).toContain("重试活动");
     const html = renderToStaticMarkup(<ActivityTimeline state={loaded} controller={null} />);
     expect(html).toContain("屏幕关闭"); expect(html).toContain("打开了 Chrome"); expect(html).toContain("&lt;script&gt;原始标题&lt;/script&gt;"); expect(html).not.toContain("<script>");
     expect(html).not.toContain("连续使用"); expect(html).not.toContain('aria-label="更多事件操作"');

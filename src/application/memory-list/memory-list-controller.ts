@@ -299,7 +299,7 @@ export function createMemoryListController(
       } catch (error) {
         if (!disposed && !controller.signal.aborted && !isAbortError(error)) {
           recoverEmptyAfterWrite = true;
-          pendingSyncError = { code: "sync", message: "操作后的记忆列表暂时无法同步，请重新读取列表核对。" };
+          pendingSyncError = { code: "sync", message: "操作后的记忆列表暂时无法同步，请刷新列表核对。" };
           await execute(state.request, "reconcile");
         }
         throw error;

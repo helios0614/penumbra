@@ -14,15 +14,15 @@ export interface TestResult { success: boolean; count: number; error: string | n
 export class MCPError extends Error {
   constructor(readonly code: string, readonly status = 0) {
     super(({
-      stale_secret_ref: "凭据引用已过期。已请求重新读取，请核对后再次确认操作。",
-      ambiguous_url: "地址存在歧义，无法清除凭据。请先编辑并手动修正地址。",
-      topology_changed: "工具拓扑已变化。请核对重新读取的服务器和工具，再手动操作。",
-      contract: "服务器响应格式不符合 MCP 契约。", validation: "请检查必填字段、凭据模式和输入范围。",
-      readback: "操作已保存，但安全读回失败。请刷新核对，勿重复提交。",
+      stale_secret_ref: "凭据引用已过期，正在刷新，请确认后再试。",
+      ambiguous_url: "地址存在歧义，无法清除凭据，请先编辑并修正地址。",
+      topology_changed: "工具列表已变化，请刷新后再操作。",
+      contract: "返回结果异常，请稍后重试。", validation: "请检查必填项、凭据模式和输入范围。",
+      readback: "操作已保存，但刷新列表失败，请稍后刷新查看。",
     } as Record<string, string>)[code] ?? ({
-      400: "当前状态不允许此操作。工具加载要求服务器已启用。", 401: "Session 已失效，请重新登录。",
-      403: "当前 Session 没有配置权限。", 404: "服务器或工具不存在，请刷新。", 409: "配置已变化，请刷新核对后再次操作。",
-      422: "参数或凭据模式无效，请检查地址与凭据。", 503: "工具列表恢复失败，请稍后手动重试。",
+      400: "当前状态不允许此操作，加载工具前请先启用服务器。", 401: "登录已失效，请重新登录。",
+      403: "当前账号没有配置权限。", 404: "服务器或工具不存在，请刷新。", 409: "配置已变化，请刷新后再操作。",
+      422: "参数或凭据模式无效，请检查地址与凭据。", 503: "工具列表加载失败，请稍后重试。",
     } as Record<number, string>)[status] ?? "请求失败，请检查网络或稍后手动重试。");
     this.name = "MCPError";
   }

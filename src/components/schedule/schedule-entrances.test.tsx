@@ -49,8 +49,8 @@ describe("existing flat app entrances", () => {
     expect(child.type).toBe(pathname.startsWith("/editorial") ? EditorialDesktop : Desktop);
   });
   it("marks demonstration widgets and removes the hardcoded daily schedule count", () => {
-    expect(renderToStaticMarkup(<TodoWidget />)).toContain("示例清单 · 未同步");
-    expect(renderToStaticMarkup(<TodayPanel onOpen={vi.fn()} />)).toContain("示例清单 · 未同步");
-    const calendar = renderToStaticMarkup(<CalendarWidget />); expect(calendar).toContain("未同步记挂"); expect(calendar).not.toContain("今日日程");
+    expect(renderToStaticMarkup(<TodoWidget />)).toContain("本地示例");
+    expect(renderToStaticMarkup(<TodayPanel onOpen={vi.fn()} />)).toContain("本地示例清单");
+    const calendar = renderToStaticMarkup(<CalendarWidget />); expect(calendar).toContain("仅展示日期"); expect(calendar).not.toContain("今日日程");
   });
 });

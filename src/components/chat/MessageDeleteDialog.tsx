@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { Message } from "@/domain/message";
+import { MessageDeleteError } from "@/domain/message/message-delete";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -17,7 +18,7 @@ export function MessageDeleteDialog({ message, unavailableReason, onDelete, onCl
     busyRef.current = true; setBusy(true); setError(null);
     try { await onDelete(message); onClose(); }
     catch (error) {
-      setError(`删除未确认：${error instanceof Error ? error.message : "请求失败"}。请刷新核对后重试。`);
+      setError(error instanceof MessageDeleteError ? error.message : "删除暂未确认，请刷新检查后重试。");
     } finally { busyRef.current = false; setBusy(false); }
   };
   const title = message.rawRole === "system" ? "删除系统通知" : "删除消息";

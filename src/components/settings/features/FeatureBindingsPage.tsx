@@ -44,7 +44,7 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
         <p className="text-xs text-muted-foreground">为后续会话与任务分配模型，具体生效范围见编辑窗口。</p>
         {snapshot && (snapshot.registry.migration_required || snapshot.registry.diagnosticCount > 0 || snapshot.registry.deferredCount > 0) && <RegistryVersion value={snapshot.registry} writeSubject="功能分配" />}
         <ConnectionError error={read.state.error} onRetry={() => { void refresh(); }} />
-        {read.state.error && snapshot && <p className="text-xs text-warning-foreground">当前显示上次读取结果，请重新读取后编辑。</p>}
+        {read.state.error && snapshot && <p className="text-xs text-warning-foreground">当前显示的是上次加载的结果，请刷新后再编辑。</p>}
       </header>
       <PageScrollArea label="功能分配列表" topLabel="回到功能分配顶部" contentClassName="space-y-4 px-4 py-3.5 sm:px-5">
         {!snapshot && read.state.status === "loading" && <SkeletonRegion label="正在读取功能分配…" className="space-y-4">
@@ -86,8 +86,7 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
                   <TooltipContent>编辑</TooltipContent>
                 </Tooltip>
               </div>
-              {!item.follow_main && selection && <FeatureSelectionSummary selection={selection} connectionName={connection?.name ?? `连接 ID：${selection.connection_id || "空值"}`} />}
-              {!item.follow_main && item.diagnostic && <p className="break-all text-xs text-muted-foreground">{usage} · {item.diagnostic}</p>}
+              {!item.follow_main && selection && <FeatureSelectionSummary selection={selection} connectionName={connection?.name ?? "未知连接"} />}
             </article>;
           })}</div>
         </section>)}
@@ -95,7 +94,7 @@ export function FeatureBindingsPage({ onManageConnections, focusUsage }: { onMan
     </section>
     {feature && snapshot && <FeatureBindingDialog key={feature.usage} initial={snapshot} usage={feature.usage}
       finalFocus={() => actions.current[feature.usage]} onObserved={setSnapshot}
-      onSaved={cleared => { setEditing(null); toast.show({ type: "success", text: cleared ? "当前分配已清除并读回。" : "功能分配已保存并读回。" }); }}
+      onSaved={cleared => { setEditing(null); toast.show({ type: "success", text: cleared ? "当前分配已清除" : "功能分配已保存" }); }}
       onClose={() => { setEditing(null); void refresh(); }} onManageConnections={onManageConnections} />}
   </TooltipProvider>;
 }

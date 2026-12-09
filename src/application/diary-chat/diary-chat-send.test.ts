@@ -74,7 +74,7 @@ describe("Diary same-Entry send and persistence reconciliation", () => {
     const { c, deps, wire, visible } = await setup(); const task = c.send("hello"); deps.getMessages.mockRejectedValueOnce(new Error("offline"));
     wire.push(start); wire.push({ type: "chunk", content: "partial" }); wire.end(); expect(await task).toBe(false); await settle();
     expect(visible().map(m => [m.id, m.executionStatus])).toEqual([["user-real", undefined], ["ai-real", "unconfirmed"]]);
-    expect(c.getState().sendError).toContain("不要直接重发"); expect(deps.sendMessage).toHaveBeenCalledOnce(); c.dispose();
+    expect(c.getState().sendError).toContain("避免重复发送"); expect(deps.sendMessage).toHaveBeenCalledOnce(); c.dispose();
   });
   it("done.message=null removes only the unsaved placeholder, retaining blank persisted messages", async () => {
     const { c, deps, wire, visible } = await setup(); const task = c.send("hello");

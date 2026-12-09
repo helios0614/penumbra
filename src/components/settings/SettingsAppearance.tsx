@@ -64,11 +64,11 @@ export function SettingsAppearance() {
     <div className="space-y-4">
       {status === "error" && (
         <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
-          <span>无法读取服务端外观配置。</span>
+          <span>无法加载外观配置。</span>
           <Button type="button" variant="outline" onClick={() => void loadAppearance()}>重试</Button>
         </div>
       )}
-      {status === "loading" && <LoadingStatus label="正在读取外观配置…" />}
+      {status === "loading" && <LoadingStatus label="正在加载外观配置…" />}
       {saving && <LoadingStatus label="正在保存外观配置…" />}
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <legend className="sr-only">外观设置</legend>

@@ -18,8 +18,8 @@ export const INITIAL_CONFIG_STATE: QuickNoteConfigState = {
 function failure(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401 || error.status === 403) return "当前会话无权编辑配置，请检查登录状态。";
-    if (error.status === 400 || error.status === 422) return "配置未通过服务端校验，请检查截止小时与名称。";
-    if (error.status === 409) return "服务端拒绝保存，请先重新读取配置核对。";
+    if (error.status === 400 || error.status === 422) return "配置校验未通过，请检查截止小时与名称。";
+    if (error.status === 409) return "保存冲突，请先刷新配置核对。";
     return "请求失败，请检查连接后重试。";
   }
   return error instanceof Error ? error.message : "配置请求失败，请重试。";
@@ -48,7 +48,7 @@ export function createQuickNoteConfigController(onRead: (config: TriggerConfig) 
       const rows = triggerConfigRows(config);
       const matches = state.draft && JSON.stringify(rows) === JSON.stringify(state.draft);
       publish({ config, draft: verify && !matches ? state.draft : rows, needsReadback: false, saved: Boolean(verify && matches),
-        error: verify && !matches ? "已读取服务端配置，尚未确认草稿已保存；草稿仍保留，请核对后再保存。" : null });
+        error: verify && !matches ? "已刷新最新配置，尚未确认草稿已保存；草稿仍保留，请核对后再保存。" : null });
       onRead(config);
     } catch (error) {
       publish({ error: `${verify ? "无法核对保存结果，草稿已保留。" : "无法加载时段配置。"}${failure(error)}` });
@@ -80,8 +80,8 @@ export function createQuickNoteConfigController(onRead: (config: TriggerConfig) 
       // Network/5xx failures may happen after persistence. Recover with GET, never an automatic PUT.
       const uncertain = written || !(error instanceof ApiError) || error.status === 0 || error.status >= 500 || error.status === 409;
       publish({ needsReadback: uncertain, error: written
-        ? `保存请求已成功，但重新读取失败，草稿已保留。${failure(error)}`
-        : `${uncertain ? "保存结果暂时无法确认，请先核对服务端配置。" : "保存失败。"}草稿已保留。${failure(error)}` });
+        ? `保存已提交，但刷新配置失败，草稿已保留。${failure(error)}`
+        : `${uncertain ? "保存结果暂时无法确认，请先核对当前配置。" : "保存失败。"}草稿已保留。${failure(error)}` });
     } finally {
       abort = null;
       publish({ phase: "ready" });

@@ -48,7 +48,7 @@ export function ReadonlyEvent({ message, target = false, showTime = true }: {
     </p>}
     {!!metadata.length && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{metadata.map(text => preview(text, 60)).join(" · ")}</p>}
     {(view.callResult || !!view.warnings.length || !!view.notices.length) && <div className="mt-1 space-y-0.5 text-xs leading-5 text-muted-strong">
-      {view.callResult && <p>调用层状态不代表业务操作已完成。</p>}
+      {view.callResult && <p>调用已完成，具体结果以实际记录为准。</p>}
       {view.warnings.map((text, i) => <p key={i}>{text}</p>)}
       {view.notices.map(row => <p key={row.key} className="whitespace-pre-wrap">{/^display\.field:/.test(row.key) && `${row.label}：`}{row.text}</p>)}
     </div>}

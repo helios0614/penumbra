@@ -33,14 +33,14 @@ export function ConnectionDeleteDialog({ connection, onClose, onDeleted, finalFo
     <AlertDialogContent finalFocus={finalFocus}>
       <AlertDialogHeader>
         <AlertDialogTitle>删除连接</AlertDialogTitle>
-        <AlertDialogDescription>确认删除「{connection.name}」？不级联删除，不自动切换连接。</AlertDialogDescription>
+        <AlertDialogDescription>确认删除「{connection.name}」？删除后不会自动切换到其他连接。</AlertDialogDescription>
         <div className="mt-3 space-y-3">
           {refs.state.status === "loading" && <LoadingStatus size="xs" label="正在核对引用…" />}
           <ConnectionError error={refs.state.error} onRetry={refresh} />
           {refs.state.data && <ConnectionReferenceFacts value={refs.state.data} />}
           {refs.state.data && !canDeleteConnection(refs.state.data) && <p className="rounded-xl bg-warning/10 px-3 py-2 text-xs text-warning-foreground">有引用或无法解析的引用，不能删除。</p>}
           <ConnectionError error={write.state.error} />
-          {write.state.error && <p className="text-xs text-muted-strong">不会自动重发删除。请关闭并刷新列表核对结果。</p>}
+          {write.state.error && <p className="text-xs text-muted-strong">请关闭并刷新列表确认删除结果。</p>}
         </div>
       </AlertDialogHeader>
       <AlertDialogFooter><AlertDialogCancel disabled={deleting} onClick={onClose}>取消</AlertDialogCancel>

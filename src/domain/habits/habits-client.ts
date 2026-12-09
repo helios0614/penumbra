@@ -182,9 +182,9 @@ function mapCommonHabitError(error: ApiError): string | null {
   if (code === "completion_habit_has_numeric_fields") return "完成型习惯不支持设置数值目标或单位。";
   if (code === "invalid_date" || code === "invalid_date_range") return "日期格式或日期范围无效，请重新选择。";
   if (code === "invalid_request") return "输入内容不符合格式要求，请检查后再提交。";
-  if (code === "time_zone_unavailable") return "速记业务日时区配置不可用，请联系维护或稍后重试。";
+  if (code === "time_zone_unavailable") return "日期时区配置暂不可用，请稍后重试。";
   if (code === "invalid_trigger_config") {
-    return habitErrorDetailMessage(error) ?? "速记业务日期配置暂不可用，请稍后重试。";
+    return habitErrorDetailMessage(error) ?? "日期配置暂不可用，请稍后重试。";
   }
   if (error.status === 503) return habitErrorDetailMessage(error);
   return null;
@@ -197,7 +197,7 @@ export function habitReadError(error: unknown): string {
     if (error.code === "NETWORK_ERROR") return "网络连接失败，请检查网络后重试。";
     if (error.code === "TIMEOUT") return "请求超时，请稍后重试。";
   }
-  return "暂时无法读取打卡数据，请稍后重试。";
+  return "暂时无法加载打卡数据，请稍后重试。";
 }
 
 export function isHabitWriteUnconfirmed(error: unknown): boolean {

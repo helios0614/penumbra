@@ -69,7 +69,7 @@ export function MemoryListEmpty({ filtered }: { readonly filtered: boolean }) {
       <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
         {filtered
           ? "可以换一个关键词，或放宽当前筛选条件。"
-          : "当记忆被写入后，它们会安静地出现在这里。"}
+          : "当记忆被记录下来后，它们会安静地出现在这里。"}
       </p>
     </div>
   );
@@ -101,7 +101,7 @@ export function MemoryMutationError({
           className="mx-auto gap-2 sm:mx-0"
         >
           <RefreshCw className="size-4" aria-hidden="true" />
-          重新读取列表
+          刷新列表
         </Button>
       )}
     </div>

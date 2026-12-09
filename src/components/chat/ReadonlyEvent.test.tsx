@@ -38,7 +38,7 @@ it("shows all target event text without a preview clamp and opens secondary publ
 it("keeps failure, partial status, errors and truncation visible outside folded detail", () => {
   const html = renderToStaticMarkup(<ReadonlyEvent message={mapMessage(readonlyToolWire())} />);
   const visible = html.split("<details")[0]!;
-  for (const text of ["部分完成", "调用 1 · 失败", "截断标记", "服务暂时不可用", "不代表业务操作已完成"]) expect(visible).toContain(text);
+  for (const text of ["部分完成", "调用 1 · 失败", "截断标记", "服务暂时不可用", "具体结果以实际记录为准"]) expect(visible).toContain(text);
   for (const text of ["PRIVATE_ARGS", "PRIVATE_RAW_COMMAND", "复制", "重新生成", "发送", "<button", "<audio", "<img"]) expect(html).not.toContain(text);
 });
 

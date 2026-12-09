@@ -33,7 +33,7 @@ export function useSettingsReadback<T>(
       if (!signal.aborted) {
         // A failed readback leaves the current value unknown.
         if (reading) setValue(null);
-        const label = reading ? (write ? "保存后的读取失败" : "读取失败") : "保存失败";
+        const label = reading ? (write ? "刷新配置失败" : "加载失败") : "保存失败";
         const message = `${label} · ${advancedSettingsError(cause)}`;
         if (!reading && onWriteErrorRef.current) onWriteErrorRef.current(message);
         else setError(message);

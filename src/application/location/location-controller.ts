@@ -76,7 +76,7 @@ export function createLocationController(api = client) {
   const canWrite = () => Boolean(state.config && state.draft && !state.configError && !state.configLoading && !state.pending);
   const savedConfig = async (resetFields: readonly (keyof LocationDraft)[] = [], section?: LocationSaveSection) => {
     const verified = await read("config", true, resetFields);
-    if (!verified) feedback("操作已提交，但配置尚未重新读取成功；请刷新显示确认，当前草稿已保留。", true, section);
+    if (!verified) feedback("操作已提交，但配置尚未同步完成，请刷新页面确认，当前草稿已保留。", true, section);
     await read("status", true);
     return verified;
   };
@@ -104,7 +104,7 @@ export function createLocationController(api = client) {
     getState: () => state,
     subscribe(listener: (value: LocationState) => void) { listeners.add(listener); listener(state); return () => { listeners.delete(listener); }; },
     refresh,
-    async refreshDisplay() { await refresh(); if (!state.configError && !state.statusError) publish({ feedback: { text: state.dirty ? "显示已更新，未保存的修改已保留。" : "已重新读取最近上报的数据。", info: true, error: false } }); },
+    async refreshDisplay() { await refresh(); if (!state.configError && !state.statusError) publish({ feedback: { text: state.dirty ? "显示已更新，未保存的修改已保留。" : "已刷新最近上报的数据。", info: true, error: false } }); },
     edit<K extends keyof LocationDraft>(key: K, value: LocationDraft[K]) {
       if (state.pending || !state.draft) return;
       publish({ draft: { ...state.draft, [key]: value }, validation: {}, feedback: null });

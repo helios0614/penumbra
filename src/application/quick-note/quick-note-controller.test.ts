@@ -157,7 +157,7 @@ describe("Quick Note loading, pagination, and request lifetimes", () => {
     const before = deps.listQuickNotes.mock.calls.length;
     await c.load();
     expect(deps.listQuickNotes.mock.calls.length - before).toBe(2);
-    expect(c.getState()).toMatchObject({ status: "error", error: expect.stringContaining("完整读取"), data: { items: [note, next] } });
+    expect(c.getState()).toMatchObject({ status: "error", error: expect.stringContaining("完整加载"), data: { items: [note, next] } });
     c.dispose();
   });
   it("coalesces repeated loads and ignores repeated selection of the current date", async () => {
@@ -243,7 +243,7 @@ describe("Quick Note edit lifecycle and conflicts", () => {
     const updated = { ...note, output: "后台重跑正文" };
     deps.readQuickNote.mockResolvedValue(updated);
     await c.saveEditor();
-    expect(c.getState().editor).toMatchObject({ draft: "草稿", conflict: updated, error: expect.stringContaining("变化") });
+    expect(c.getState().editor).toMatchObject({ draft: "草稿", conflict: updated, error: expect.stringContaining("已有较新内容") });
     expect(deps.saveQuickNote).not.toHaveBeenCalled();
     c.acceptConflict();
     await c.saveEditor();
@@ -350,7 +350,8 @@ describe("Quick Note mutations, feedback, and failure recovery", () => {
     await c.loadConfig();
     deps.rerunQuickNote.mockRejectedValueOnce(new ApiError("private error", 502));
     await c.mutate("step2", note.id);
-    expect(c.getState().notice).toMatchObject({ tone: "error", text: expect.stringContaining("502") });
+    expect(c.getState().notice).toMatchObject({ tone: "error", text: expect.stringContaining("主模型生成未完成") });
+    expect(c.getState().notice?.text).not.toContain("502");
     expect(c.getState().data?.items[0].output).toBe(note.output);
     expect(c.getState().notice?.text).not.toContain("private error");
     c.dispose();
@@ -372,7 +373,7 @@ describe("Quick Note mutations, feedback, and failure recovery", () => {
     await c.loadConfig();
     deps.listQuickNotes.mockRejectedValueOnce(new ApiError("offline", 0));
     await c.mutate("backfill", "target", { date: "2026-10-15", periodLabel: "夜晚", endHour: 5, overwrite: false });
-    expect(c.getState().notice?.text).toContain("重新读取失败");
+    expect(c.getState().notice?.text).toContain("列表刷新失败");
     await c.load();
     expect(deps.backfillQuickNote).toHaveBeenCalledOnce();
     c.dispose();

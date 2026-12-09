@@ -22,11 +22,11 @@ describe("single persisted message deletion", () => {
   });
   it.each([null, {}, { ok: false }])("rejects malformed acknowledgment %j", async ack => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(ack)));
-    await expect(deleteMessage(mapMessage(messageWire()))).rejects.toThrow("未确认成功");
+    await expect(deleteMessage(mapMessage(messageWire()))).rejects.toThrow("删除暂未确认");
   });
   it("rejects false success when message remains", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(response({ ok: true })).mockResolvedValueOnce(response(messageWire())));
-    await expect(deleteMessage(mapMessage(messageWire()))).rejects.toThrow("仍能读到");
+    await expect(deleteMessage(mapMessage(messageWire()))).rejects.toThrow("仍存在");
   });
   it("does not mistake a forbidden readback for absence", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(response({ ok: true })).mockResolvedValueOnce(response({ detail: "session expired" }, 403)));
@@ -41,7 +41,7 @@ describe("single persisted message deletion", () => {
   });
   it.each(["tool", "cam_trigger"])("does not mutate hidden or unsupported %s", async role => {
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
-    await expect(deleteMessage(mapMessage(messageWire({ role })))).rejects.toThrow("持久化身份");
+    await expect(deleteMessage(mapMessage(messageWire({ role })))).rejects.toThrow("不可删除");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

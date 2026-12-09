@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog } from "@/components/ui/dialog";
 import { elements, find, hookSession } from "./test-utils/hook-session";
 import { mapMessage } from "@/domain/message";
+import { MessageDeleteError } from "@/domain/message/message-delete";
 import { messageWire } from "@/test-fixtures/main-chat-wire";
 import { presentChatMessage } from "@/components/chat-workspace/presentation/chat-message-presenter";
 
@@ -35,7 +36,7 @@ describe("single-message confirmation", () => {
     finish(); await Promise.resolve(); await Promise.resolve(); expect(s.close).toHaveBeenCalledOnce();
   });
   it("keeps confirmation open with actual error and permits retry", async () => {
-    const s = session(); s.remove.mockRejectedValueOnce(new Error("synthetic delete denied"));
+    const s = session(); s.remove.mockRejectedValueOnce(new MessageDeleteError("synthetic delete denied"));
     s.submit(); await Promise.resolve(); await Promise.resolve();
     expect(s.close).not.toHaveBeenCalled();
     expect(elements(s.render()).find(el => el.props.role === "alert")?.props.children).toContain("synthetic delete denied");

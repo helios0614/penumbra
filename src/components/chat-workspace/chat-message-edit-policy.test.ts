@@ -28,7 +28,7 @@ describe("saved message editing safety", () => {
   });
   it("protects only this live send's accepted User", () => {
     const state = { kind: "streaming", conversationId: "conv_a", optimisticUser: { persistedMessageId: "current-user" } } as ChatSendState;
-    expect(messageEditWorkspaceReason(ready, state, "current-user")).toContain("当前请求");
+    expect(messageEditWorkspaceReason(ready, state, "current-user")).toContain("等待当前回复");
     expect(messageEditWorkspaceReason(ready, state, "other-user")).toBeNull();
   });
 

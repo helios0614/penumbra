@@ -56,7 +56,7 @@ export function HabitAISettingsView({ onBack, settings }: {
       <PageScrollArea label="打卡设置页面内容" topLabel="回到打卡设置顶部" className="mt-3 sm:mt-4">
         {readError ? <section className={cn(surface, "space-y-3 py-4")}>
           <p className="text-sm text-muted-strong" role="alert">{readError}</p>
-          <Button size="comfortable" variant="soft-primary" onClick={retry}>重新读取设置</Button>
+          <Button size="comfortable" variant="soft-primary" onClick={retry}>重试</Button>
         </section> : saved ? <div className="space-y-4 pb-2">
           <section className={surface} aria-label="AI 能力接入">{renderSetting("enabled")}</section>
           <div className={cn(surface, "pt-3 sm:pt-4")}>
@@ -73,7 +73,7 @@ export function HabitAISettingsView({ onBack, settings }: {
             </section>
           </div>
         </div> : <p className={cn(surface, "flex items-center gap-2 py-4 text-sm text-muted-foreground")} role="status">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />正在读取打卡设置
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />正在加载打卡设置
         </p>}
       </PageScrollArea>
     </main>

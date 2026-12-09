@@ -92,16 +92,15 @@ export function FeatureBindingDialog({ initial, usage, onObserved, onSaved, onCl
         {followMain !== undefined && <div className={!followMain ? "flex items-center justify-between gap-4 border-b border-border/60 pb-4" : "flex items-center justify-between gap-4"}>
           <div className="space-y-1">
             <p className="text-xs font-medium text-foreground">跟随主聊天当前模型</p>
-            <p className="text-xs leading-5 text-muted-foreground">新建日记投喂时，自动使用主聊天当前的 Connection、Protocol 和 Model。开关切换后即时生效。</p>
+            <p className="text-xs leading-5 text-muted-foreground">新建日记投喂时，自动使用主聊天当前的连接、协议和模型。开关切换后即时生效。</p>
           </div>
           <Switch aria-label="跟随主聊天当前模型" checked={followMain} busy={busy}
             disabled={review || confirmClear} onCheckedChange={enabled => { void changeFollowMain(enabled); }} />
         </div>}
         {!followMain && <>
           {feature.diagnostic && <div role="alert" aria-label="绑定诊断" className="space-y-1 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning-foreground">
-            <p>{featureStatus(feature)}。请核对连接、协议和模型名称后修复分配。</p>
-            <p className="[overflow-wrap:anywhere]">{usage} · 诊断：{feature.diagnostic}</p>
-            {feature.selection && !snapshot.registry.connections.some(item => item.id === feature.selection!.connection_id) && <p className="[overflow-wrap:anywhere]">连接不存在：{feature.selection.connection_id}</p>}
+            <p>{featureStatus(feature)}。请检查连接、协议和模型名称后重新保存。</p>
+            {feature.selection && !snapshot.registry.connections.some(item => item.id === feature.selection!.connection_id) && <p className="[overflow-wrap:anywhere]">所选连接已不存在</p>}
           </div>}
           <div className="grid gap-2"><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-muted-strong">连接</span>
             <Button variant="ghost" size="compact" className="-mx-2 h-7 min-h-7 px-2 text-xs text-primary-ink hover:bg-primary/10 hover:text-primary-ink" onClick={onManageConnections} disabled={busy}>管理连接<ArrowUpRight aria-hidden="true" className="size-3.5" /></Button></div>
@@ -132,20 +131,20 @@ export function FeatureBindingDialog({ initial, usage, onObserved, onSaved, onCl
         </>}
         <ConnectionError error={task.state.error} />
         {notice && <p role="status" className="text-xs leading-5 text-muted-strong">{notice}</p>}
-        {review && <div className="space-y-2 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning-foreground" aria-label="写入结果核对">
-          <p>写入后须核对当前后端状态，不会自动重发。草稿不会替换读回结果。</p>
-          {checked && !busy && <div aria-label="读回的已保存分配" className="min-w-0 space-y-1 text-foreground">
-            <p className="font-medium">读回的已保存分配</p>
-            {followMain ? <p>当前跟随主聊天模型。</p> : feature.selection ? <FeatureSelectionSummary selection={feature.selection} connectionName={snapshot.registry.connections.find(item => item.id === feature.selection!.connection_id)?.name ?? feature.selection.connection_id} /> : <p>未返回已保存的分配。</p>}
+        {review && <div className="space-y-2 rounded-xl bg-warning/10 p-3 text-xs leading-5 text-warning-foreground" aria-label="操作结果核对">
+          <p>操作结果暂未确认，不会自动重试。当前未保存的修改已保留。</p>
+          {checked && !busy && <div aria-label="当前已保存的分配" className="min-w-0 space-y-1 text-foreground">
+            <p className="font-medium">当前已保存的分配</p>
+            {followMain ? <p>当前跟随主聊天模型。</p> : feature.selection ? <FeatureSelectionSummary selection={feature.selection} connectionName={snapshot.registry.connections.find(item => item.id === feature.selection!.connection_id)?.name ?? "未知连接"} /> : <p>当前未配置模型分配。</p>}
           </div>}
-          {!busy && <div className="flex flex-wrap gap-2"><Button variant="outline" size="compact" onClick={() => { void reread(); }}>重新读取当前状态</Button>
-            <Button variant="outline" size="compact" disabled={!checked} onClick={() => { setReview(false); setConfirmClear(false); setNotice(""); task.reset(); }}>已核对，继续编辑</Button></div>}
+          {!busy && <div className="flex flex-wrap gap-2"><Button variant="outline" size="compact" onClick={() => { void reread(); }}>刷新当前状态</Button>
+            <Button variant="outline" size="compact" disabled={!checked} onClick={() => { setReview(false); setConfirmClear(false); setNotice(""); task.reset(); }}>已确认，继续编辑</Button></div>}
         </div>}
         {!followMain && <>
-          {snapshot.registry.migration_required && <p className="text-xs text-muted-foreground">明确保存或清除时，后端可能同时持久化 Registry v2。</p>}
+          {snapshot.registry.migration_required && <p className="text-xs text-muted-foreground">保存或清除后，配置将自动升级为新格式。</p>}
           {!confirmClear ? <div className="border-t border-border/60 pt-2"><Button variant="ghost" size="compact" className="-mx-2 px-2 text-xs text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-foreground" disabled={busy || review || (!feature.selection && !feature.diagnostic)} onClick={() => setConfirmClear(true)}>清除当前分配</Button></div>
             : <div role="group" aria-label="清除分配确认" className="space-y-2.5 rounded-xl border border-destructive/20 bg-destructive/8 p-3 text-xs leading-5">
-              <p className="text-destructive-foreground">清除后此功能可能无法执行，不会自动切换到其他 Connection，也不会恢复历史兼容绑定。这不代表停用整个功能。</p>
+              <p className="text-destructive-foreground">清除后此功能将暂时无法使用，不会自动切换到其他连接。</p>
               <div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" size="compact" disabled={busy || review} onClick={() => setConfirmClear(false)}>取消清除</Button>
                 <Button variant="destructive" size="compact" loading={busy} disabled={busy || review} onClick={() => { void write(true); }}>确认清除</Button></div>
             </div>}

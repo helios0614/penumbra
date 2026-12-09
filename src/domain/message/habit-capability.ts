@@ -145,7 +145,7 @@ const errorLabels: Readonly<Record<string, string>> = {
   invalid_value: "调整后的数值无效，累计值须大于或等于 0",
   habit_ai_not_admitted: "当前对话未获打卡能力授权",
   habit_ai_disabled: "该打卡能力已关闭",
-  habit_source_not_committed: "当前回复不具备写入资格",
+  habit_source_not_committed: "当前回复暂无法记录打卡",
   habit_generation_incomplete: "回复未完整生成，未执行打卡",
   habit_date_before_start: "业务日期早于习惯开始日",
   future_habit_date: "无法打卡未来日期",

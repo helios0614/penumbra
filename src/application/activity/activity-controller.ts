@@ -96,7 +96,7 @@ export function createActivityController(client = defaultClient, clock = () => p
       acknowledged = true;
       if (!disposed && generation === feedbackGeneration) publish({ notice: { error: false, text, source } });
     } catch (error) {
-      if (!disposed && generation === feedbackGeneration) publish({ notice: { error: true, text: `${activityFailure(error)} 操作结果需核对，请先重新读取；不会自动重复提交。`, source } });
+      if (!disposed && generation === feedbackGeneration) publish({ notice: { error: true, text: `${activityFailure(error)} 请先刷新确认当前状态后再试。`, source } });
     } finally {
       if (!disposed) await reconcile();
       mutations.delete(abort);
@@ -112,7 +112,7 @@ export function createActivityController(client = defaultClient, clock = () => p
     setVisibility(visible: boolean) {
       if (state.pending || disposed) return Promise.resolve(false);
       cancel("visibility");
-      return mutate("visibility", async (signal) => { await client.setDeviceAiVisible(visible, { signal }); return visible ? "已允许 AI 查看手机状态" : "已关闭 AI 手机状态读取"; }, () => loadVisibility(true));
+      return mutate("visibility", async (signal) => { await client.setDeviceAiVisible(visible, { signal }); return visible ? "已允许 AI 查看手机状态" : "已关闭 AI 查看手机状态"; }, () => loadVisibility(true));
     },
     saveMapping(ssid: string, scene: device.WifiMapping["scene"] | null, source: "wifi" | "wifi-dialog" = "wifi") {
       const config = state.wifi.data;
@@ -131,7 +131,7 @@ export function createActivityController(client = defaultClient, clock = () => p
         const deleted = await client.clearActivityLogs({ signal });
         cancel("logs"); cancel("summary");
         publish({ logs: { data: null, loading: true, error: null }, summary: { data: null, loading: false, error: null } });
-        return `已清空 ${deleted} 个活动日志文件`;
+        return `已清空 ${deleted} 份活动日志`;
       }, () => Promise.all([loadLogs(true), loadDates(true), loadSummary(true)]));
     },
     dispose() {

@@ -49,7 +49,7 @@ export function DiaryEditor({ editor, controller, editorRef, onCancel }: {
         </fieldset>
         <div><label htmlFor="diary-edit-importance" className="mb-2 block text-sm font-medium">重要度（0–1）</label>
           <Input id="diary-edit-importance" surface="translucent" type="number" min={0} max={1} step="any" value={editor.draft.importance ?? ""} disabled={busy} onChange={(event) => change({ importance: event.target.value === "" ? null : Number(event.target.value) })} />
-          {editor.baseline.importance === null && <p className="mt-1 text-xs leading-5 text-muted-foreground">原重要度不可用，留空将保留服务端原值。</p>}
+          {editor.baseline.importance === null && <p className="mt-1 text-xs leading-5 text-muted-foreground">原重要度不可用，留空将保留原值。</p>}
         </div>
       </form>
     </PageScrollArea>

@@ -84,7 +84,7 @@ export function getMemoryDateRange(
 export function toSafeMemoryListError(error: unknown): SafeMemoryListError {
   if (error instanceof ApiError) {
     if (error.status === 401 || error.status === 403) {
-      return { code: "authentication", message: "当前会话无法读取记忆库。" };
+      return { code: "authentication", message: "请登录后查看记忆库。" };
     }
     if (error.code === "TIMEOUT") {
       return { code: "timeout", message: "加载等待时间过长，请稍后重试。" };
@@ -106,7 +106,7 @@ export function toSafeMemoryMutationError(
     if (error.status === 401 || error.status === 403) {
       return {
         code: "authentication",
-        message: "当前会话无法更新这条记忆的待继续标记。",
+        message: "请登录后再更新待继续标记。",
       };
     }
     if (error.status === 404) {
@@ -158,7 +158,7 @@ export function toSafeMemoryCreateError(error: unknown): SafeMemoryCreateError {
     if (error.status === 401 || error.status === 403) {
       return {
         code: "authentication",
-        message: "当前会话无法保存记忆。",
+        message: "请登录后保存记忆。",
       };
     }
     if (
@@ -187,7 +187,7 @@ export function toSafeMemoryCreateError(error: unknown): SafeMemoryCreateError {
   if (error instanceof MemoryContractError) {
     return {
       code: "contract",
-      message: "保存响应暂时无法读取，请稍后再试。",
+      message: "保存结果暂时无法确认，请稍后再试。",
     };
   }
   return {

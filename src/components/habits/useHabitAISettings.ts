@@ -50,10 +50,10 @@ export function useHabitAISettings(active: boolean) {
           try {
             setSaved(await getHabitAISettings());
             setReadError(null);
-            toast.show({ type: "info", text: "未收到保存确认，已重新读取设置。", dedupeKey: `habit-ai:${field}` });
+            toast.show({ type: "info", text: "未收到保存确认，已刷新设置。", dedupeKey: `habit-ai:${field}` });
           } catch {
             setSaved(null);
-            setReadError("保存结果未确认，请重新读取设置。");
+            setReadError("保存结果未确认，请刷新重试。");
           }
         } else {
           toast.show({ type: "error", text: habitWriteError(error), dedupeKey: `habit-ai:${field}` });

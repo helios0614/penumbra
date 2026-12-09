@@ -20,7 +20,7 @@ export async function saveTriggerConfig(input: TriggerConfigInput, options?: Api
 export async function listQuickNotes(query: QuickNoteQuery, options?: ApiRequestOptions) {
   if (!Number.isInteger(query.page) || query.page < 1 || !Number.isInteger(query.pageSize) || query.pageSize < 1 || query.pageSize > 200 || !Number.isFinite(query.periodFrom) || !Number.isFinite(query.periodTo) || query.periodTo <= query.periodFrom) throw new QuickNoteContractError("速记日期查询无效");
   const result = parseQuickNotePage(await apiGet<unknown>(endpoint, { ...options, query: { page: query.page, page_size: query.pageSize, period_from: query.periodFrom, period_to: query.periodTo } }));
-  if (result.page !== query.page || result.pageSize !== query.pageSize) throw new QuickNoteContractError("速记分页响应不匹配");
+  if (result.page !== query.page || result.pageSize !== query.pageSize) throw new QuickNoteContractError("速记分页数据异常");
   return result;
 }
 

@@ -2,6 +2,7 @@ import type { ActivityController } from "@/application/activity/activity-control
 import { activityReadGroup } from "@/application/activity/activity-feedback";
 import type { ActivityState } from "@/application/activity/activity-state";
 import { Button } from "@/components/ui/button";
+import { activityFailureReason } from "./ActivityFeedback";
 
 /** Read-only, infrequent status belongs in More; shared failures live in page diagnostics. */
 export function ActivityLinkageDetails({ state, controller }: { readonly state: ActivityState; readonly controller: ActivityController | null }) {
@@ -15,7 +16,7 @@ export function ActivityLinkageDetails({ state, controller }: { readonly state: 
       {!read.loading && !read.error && read.data !== null && <p>此处仅查看状态，如需调整，请前往原有的活动联动设置。</p>}
       {read.error && !read.loading && <>
         <p role="status">暂时无法确认是否开启。</p>
-        <details className="text-muted-foreground"><summary className="cursor-pointer py-1">排查信息</summary><p className="break-words">{read.error} {read.failure?.code} {read.failure?.status || ""} {read.failure?.message}</p></details>
+        <details className="text-muted-foreground"><summary className="cursor-pointer py-1">排查信息</summary><p className="break-words">AI 活动参考：{activityFailureReason(read.failure)}</p></details>
       </>}
       <Button variant="ghost" className="h-11 px-2 text-xs" disabled={read.loading} onClick={() => void controller?.loadLegacy()}>重新确认</Button>
     </div>

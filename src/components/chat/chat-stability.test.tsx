@@ -32,7 +32,7 @@ it("keeps two persisted paragraphs and the safe actual failure after history rer
   for (let i = 0; i < 2; i++) {
     const rendered = html(history, { kind: "idle" });
     expect(rendered).toContain("第一段。"); expect(rendered).toContain("第二段。");
-    expect(rendered).toContain("Anthropic API，HTTP 524"); expect(rendered).toContain("bad_response_status_code");
+    expect(rendered).toContain("模型服务请求失败（Anthropic API）"); expect(rendered).not.toContain("HTTP 524"); expect(rendered).toContain("bad_response_status_code");
     expect(rendered).toContain("Proxy Read Timeout"); expect(rendered).toContain("req-synthetic");
   }
 });
@@ -54,22 +54,22 @@ it("keeps same-chunk partial body, real error and canonical target through faile
   }) });
   await controller.send({ conversationId: "conv_a", content: "合成问题" }); await settled(controller);
   expect(html(history, controller.getState())).toContain("第二段。");
-  expect(html(history, controller.getState())).toContain("HTTP 524");
+  expect(html(history, controller.getState())).toContain("模型服务请求失败（Anthropic API）");
   expect(controller.getState()).toMatchObject({ kind: "error", confirmedFailure: true });
   await controller.regenerate({ conversationId: "conv_a", targetMessageId: "failed-id", targetCreatedAt: history[0].createdAt }); await settled(controller);
   expect(controller.getState().kind).toBe("idle"); expect(generation).toBe(2);
   expect(history[0].id).toBe("failed-id"); expect(html(history, controller.getState())).toContain("恢复成功");
-  expect(html(history, controller.getState())).not.toContain("HTTP 524"); controller.dispose();
+  expect(html(history, controller.getState())).not.toContain("模型服务请求失败"); controller.dispose();
 });
 
-it("shows actual HTTP 524 inside an unconfirmed assistant and keeps regenerate locked", async () => {
+it("shows safe failure inside an unconfirmed assistant without raw HTTP codes and keeps regenerate locked", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("<html>Cookie=synthetic-secret</html>", { status: 524 }));
   stubChatFetch(fetch);
   const controller = createChatSendController({ readExecution: pendingExecutionReader, createUuid: () => "http", reconcileHistory: async () => ({ persistedMessageIds: [], regenerateTarget: null }) });
   await controller.send({ conversationId: "conv_a", content: "问题" }); await settled(controller);
   expect(controller.getState().kind).toBe("finalization-uncertain");
-  expect(html([], controller.getState())).toContain("HTTP 524");
-  expect(html([], controller.getState())).not.toContain("synthetic-secret");
+  expect(html([], controller.getState())).toContain("生成结果尚未确认");
+  expect(html([], controller.getState())).not.toMatch(/HTTP 524|synthetic-secret/);
   expect(await controller.regenerate({ conversationId: "conv_a", targetMessageId: "x", targetCreatedAt: 1 })).toBe(false);
   expect(fetch).toHaveBeenCalledOnce(); controller.dispose();
 });
@@ -104,7 +104,7 @@ it("does not turn cancellation or an HTTP code inside raw error descriptions int
   const canceled = toSafeChatExecutionError(new ApiError("HTTP 524", 0, null, "ABORTED"));
   expect(canceled.message).not.toContain("524"); expect(canceled.message).toContain("后台可能仍在执行");
   const http = toSafeChatExecutionError(new ApiError("Proxy HTTP 524", 502, { detail: "HTTP 524 Cookie=secret" }));
-  expect(http.message).toContain("HTTP 502"); expect(http.message).not.toMatch(/524|Cookie|secret/);
+  expect(http.message).toContain("生成结果尚未确认"); expect(http.message).not.toMatch(/HTTP 502|524|Cookie|secret/);
 });
 
 it("uses new HTTP content ahead of stale send overlays or a previous canonical attempt error", () => {

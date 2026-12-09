@@ -24,7 +24,7 @@ export function assistantFailureCode(text: string): "provider_request_failed" | 
 export function formatAssistantFailure(text: string): string {
   const provider = text.match(/^\[(硅基流动|Gemini|中转站|自定义 API|Anthropic API|模型服务)\s*错误\s+(\d{3})\]\s*provider_request_failed/);
   const marker = provider?.[0] ?? text.match(/^\[请求出错:\s*[a-z0-9_]+\]/)?.[0] ?? text.match(/^\[错误\]/)?.[0];
-  const heading = provider ? `模型服务请求失败（${provider[1]}，HTTP ${provider[2]}）` : "当前回复生成失败。";
+  const heading = provider ? `模型服务请求失败（${provider[1]}）` : "当前回复生成失败。";
   const tail = marker ? text.slice(marker.length).trim() : "";
   const details = tail.split(/\r?\n/).filter(line => line.trim() && safeDiagnosticLine(line)).join("\n").slice(0, 1536);
   return details ? `${heading}\n${details}` : heading;

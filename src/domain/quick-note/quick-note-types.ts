@@ -65,7 +65,7 @@ export interface SummarySection {
 }
 
 export class QuickNoteContractError extends Error {
-  constructor(message = "速记接口返回格式异常") {
+  constructor(message = "速记数据格式异常") {
     super(message);
     this.name = "QuickNoteContractError";
   }

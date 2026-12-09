@@ -33,7 +33,7 @@ export function ConnectionsList() {
   const close = () => setModal(null);
   const finalFocus = () => modal ? actionRefs.current[`${modal.id}:${modal.kind}`] ?? heading.current : heading.current;
   const changed = () => { void refresh(); };
-  const saved = () => { toast.show({ type: "success", text: "连接已保存并读回。" }); close(); changed(); };
+  const saved = () => { toast.show({ type: "success", text: "连接已保存" }); close(); changed(); };
   const current = value?.connections.find(connection => connection.id === modal?.id);
   return <TooltipProvider>
     <section aria-label="连接管理面板" className="mist-glass flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-[22px] bg-background/70! dark:bg-background/50!">
@@ -75,7 +75,7 @@ export function ConnectionsList() {
     {modal?.kind === "edit" && <ConnectionDetail key={modal.id ?? "new"} id={modal.id} onSaved={saved} onUpdated={changed} onClose={() => { close(); changed(); }} finalFocus={finalFocus} />}
     {modal?.kind === "test" && <ConnectionTestDialog key={modal.id} id={modal.id} onClose={close} finalFocus={finalFocus} />}
     {modal?.kind === "delete" && current && <ConnectionDeleteDialog key={modal.id} connection={current} onClose={() => { close(); changed(); }} finalFocus={finalFocus}
-      onDeleted={() => { toast.show({ type: "success", text: "连接已删除，正在重新读取列表。" }); close(); changed(); }} />}
+      onDeleted={() => { toast.show({ type: "success", text: "连接已删除" }); close(); changed(); }} />}
   </TooltipProvider>;
 }
 
@@ -95,7 +95,7 @@ function ConnectionRow({ connection, expanded, onExpand, onAction, onRefresh, ac
     const activeError = copy.state.error ?? reveal.state.error;
     if (!activeError) return;
     if (staleError(activeError)) {
-      setReview(true); setChecked(false); setCopyNotice("凭据状态已变化，正在重新读取；核对后可再次明确复制。");
+      setReview(true); setChecked(false); setCopyNotice("凭据状态已变化，正在刷新，请确认后再复制。");
       void onRefresh().then(result => { if (result) setChecked(true); });
       return;
     }
@@ -134,8 +134,8 @@ function ConnectionRow({ connection, expanded, onExpand, onAction, onRefresh, ac
       {copyNotice && <p role="status" className="text-xs text-muted-strong">{copyNotice}</p>}
       <ConnectionError error={staleError(copy.state.error) ? copy.state.error : staleError(reveal.state.error) ? reveal.state.error : null} />
       {review && <div className="flex flex-wrap gap-2">
-        {!checked && <Button size="compact" variant="outline" onClick={() => { void onRefresh().then(result => { if (result) setChecked(true); }); }}>重新读取凭据状态</Button>}
-        <Button size="compact" variant="outline" disabled={!checked} onClick={() => { setReview(false); setCopyNotice(""); copy.reset(); reveal.reset(); toast.show({ type: "info", text: "已核对，可再次明确点击复制。" }); }}>已核对，允许重新复制</Button>
+        {!checked && <Button size="compact" variant="outline" onClick={() => { void onRefresh().then(result => { if (result) setChecked(true); }); }}>刷新凭据状态</Button>}
+        <Button size="compact" variant="outline" disabled={!checked} onClick={() => { setReview(false); setCopyNotice(""); copy.reset(); reveal.reset(); toast.show({ type: "info", text: "已确认，可重新复制" }); }}>已确认，允许复制</Button>
       </div>}
     </div> : null}
     controls={<Tooltip><TooltipTrigger render={<ResourceAction ref={element => { actionRefs[`${connection.id}:edit`] = element; }} icon={Pencil} iconOnly label="编辑" aria-label={`编辑：${connection.name}`} onClick={() => onAction("edit")} />} /><TooltipContent>编辑</TooltipContent></Tooltip>}>

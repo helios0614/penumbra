@@ -28,7 +28,7 @@ export function getChatSenderAvailability(
   sendState: ChatSendState,
 ): ChatSenderAvailability {
   if (workspaceState.status === "ready") sendState = scopedChatExecution(sendState, workspaceState.workspace.selectedConversationId);
-  if (sendState.discovering || sendState.discoveryUnknown || sendState.serverExecution && !sendState.serverExecution.terminal) return unavailable("上一条执行尚未终结，请等待或重新核对。");
+  if (sendState.discovering || sendState.discoveryUnknown || sendState.serverExecution && !sendState.serverExecution.terminal) return unavailable("上一条回复尚未完成，请等待或刷新检查。");
   if (sendState.serverExecution?.terminal) sendState = INITIAL_CHAT_SEND_STATE;
   if (sendState.kind === "sending-user") {
     return unavailable("正在发送消息。");
@@ -39,7 +39,7 @@ export function getChatSenderAvailability(
     );
   }
   if (sendState.kind === "finalizing") {
-    return unavailable("正在通过历史记录确认保存状态。");
+    return unavailable("正在确认回复保存状态。");
   }
   if (sendState.kind === "finalization-uncertain") {
     return unavailable(sendState.error.message);
@@ -50,7 +50,7 @@ export function getChatSenderAvailability(
     );
   }
   if (sendState.kind === "regenerate-finalizing") {
-    return unavailable("正在通过历史记录确认重新生成结果。");
+    return unavailable("正在确认重新生成结果。");
   }
   if (sendState.kind === "regenerate-finalization-uncertain") {
     return unavailable(sendState.error.message);
@@ -60,13 +60,13 @@ export function getChatSenderAvailability(
   }
 
   if (workspaceState.status !== "ready") {
-    return unavailable("会话工作区尚未就绪。");
+    return unavailable("会话正在加载中。");
   }
   if (workspaceState.pendingConversationId !== null) {
     return unavailable("正在切换会话。");
   }
-  if (workspaceState.configurationPending === "loading") return unavailable("正在读取模型配置…");
-  if (workspaceState.configurationPending) return unavailable("正在保存并确认模型选择。");
+  if (workspaceState.configurationPending === "loading") return unavailable("正在加载模型配置…");
+  if (workspaceState.configurationPending) return unavailable("正在保存模型选择。");
   if (workspaceState.conversationMutation) return unavailable("正在更新会话。");
 
   const { workspace } = workspaceState;
@@ -116,7 +116,7 @@ export function readinessReasonMessage(reason: ChatSetupStatus): string {
     case "ready":
       return "当前发送服务尚未就绪。";
     default:
-      return `${mainDiagnosticMessage(reason)}（${reason}）`;
+      return mainDiagnosticMessage(reason);
   }
 }
 

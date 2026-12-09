@@ -34,11 +34,11 @@ export function MCPPage() {
     if (lock.current) return;
     lock.current = true;
     const result = await write.run(async signal => { await work(signal); return true; });
-    if (result) { setCounts(new Map()); toast.show({ type: "success", text: "配置已保存；后台初始化结果请手动刷新核对。" }); }
+    if (result) { setCounts(new Map()); toast.show({ type: "success", text: "配置已保存，连接状态可稍后刷新查看。" }); }
     await refresh(); lock.current = false;
   };
   const open = (next: Modal) => { if (next.kind !== "tools") setExpanded(null); setModal(next); };
-  const saved = () => { setModal(null); setCounts(new Map()); toast.show({ type: "success", text: "操作已保存并安全读回；验证结果可手动刷新。" }); };
+  const saved = () => { setModal(null); setCounts(new Map()); toast.show({ type: "success", text: "操作已保存，验证结果可稍后刷新查看。" }); };
   const toolsServer = modal?.kind === "tools" ? value?.servers.find(server => server.name === modal.id) : undefined;
   useEffect(() => {
     if (modal?.kind === "tools" && value && !toolsServer) { setModal(null); toast.show({ type: "info", text: "服务器已不在当前列表中，请刷新核对。" }); }

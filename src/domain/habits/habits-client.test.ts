@@ -110,7 +110,7 @@ describe("habits HTTP client contracts", () => {
     [422, "completion_habit_has_numeric_fields", "完成型习惯不支持设置数值目标或单位。"],
     [422, "invalid_date_range", "日期格式或日期范围无效，请重新选择。"],
     [422, "invalid_request", "输入内容不符合格式要求，请检查后再提交。"],
-    [503, "time_zone_unavailable", "速记业务日时区配置不可用，请联系维护或稍后重试。"],
+    [503, "time_zone_unavailable", "日期时区配置暂不可用，请稍后重试。"],
   ])("maps structured error code (%s / %s) accurately", (status, code, expected) => {
     const err = new ApiError("raw", status, code ? { detail: { code } } : { error: "未登录" });
     expect(habitErrorCode(err)).toBe(code ?? null);

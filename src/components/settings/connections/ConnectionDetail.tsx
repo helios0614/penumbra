@@ -115,11 +115,11 @@ export function ConnectionDetail({ id: initialId, onSaved, onUpdated, onClose, f
       if (current) {
         setNeedsCheck(false);
         if (action === "save") {
-          if (shouldDiscover) { setAutoDiscover(true); setNotice("连接已创建并读回，可选择候选后保存模型建议。"); }
+          if (shouldDiscover) { setAutoDiscover(true); setNotice("连接已创建，可选择候选后保存模型建议。"); }
           else { onSaved(); return; }
         }
-        if (!shouldDiscover) setNotice("操作已保存并读回。已有绑定和模型选择未修改。"); onUpdated();
-      } else setNotice("写入已返回，读回尚未确认。请读取当前状态核对，勿重复提交。");
+        if (!shouldDiscover) setNotice("操作已保存，已有绑定和模型选择未修改。"); onUpdated();
+      } else setNotice("操作结果暂未确认，请先刷新检查，勿重复提交。");
       refreshReferences(); void version.run(signal => registry.listConnections({ signal }));
     } finally { writing.current = false; }
   };
@@ -135,12 +135,12 @@ export function ConnectionDetail({ id: initialId, onSaved, onUpdated, onClose, f
         {read.state.status === "loading" && <LoadingStatus size="xs" label="正在读取连接…" />}
         {notice && <p role="status" className="text-xs leading-relaxed text-muted-strong">{notice}</p>}
         {needsCheck && <section aria-label="核对当前状态" className="space-y-2 rounded-xl bg-warning/10 p-3 text-warning-foreground">
-          <p className="break-all text-xs leading-relaxed">不会自动重放写入，Key 输入已清理。{snapshot && <>当前：{snapshot.name} · {displayBaseUrl(snapshot.base_url)} · {snapshot.transport} · {snapshot.enabled ? "启用" : "停用"} · {snapshot.credential.configured ? "Key 已配置" : "Key 未配置"} · 预填模型 {snapshot.default_model ?? "无"}</>}</p>
+          <p className="break-all text-xs leading-relaxed">操作结果暂未确认，Key 输入已清空。{snapshot && <>当前：{snapshot.name} · {displayBaseUrl(snapshot.base_url)} · {snapshot.transport === "direct" ? "直连" : snapshot.transport === "cloudflare_rest" ? "Cloudflare REST" : "Cloudflare Anthropic"} · {snapshot.enabled ? "启用" : "停用"} · {snapshot.credential.configured ? "Key 已配置" : "Key 未配置"} · 预填模型 {snapshot.default_model ?? "无"}</>}</p>
           {id ? <div className="flex flex-wrap gap-2">
-            <Button size="compact" variant="outline" disabled={busy} onClick={() => { void refresh(true); refreshReferences(); }}>读取核对</Button>
+            <Button size="compact" variant="outline" disabled={busy} onClick={() => { void refresh(true); refreshReferences(); }}>刷新核对</Button>
             <Button size="compact" variant="outline" disabled={!checked || read.state.status !== "success" || busy}
-              onClick={() => { setNeedsCheck(false); write.reset(); reveal.reset(); setNotice("已确认当前状态；可继续编辑并再次明确提交。"); }}>已核对，继续编辑</Button>
-          </div> : <Button size="compact" variant="outline" onClick={onClose}>返回列表核对新增结果</Button>}
+              onClick={() => { setNeedsCheck(false); write.reset(); reveal.reset(); setNotice("已确认当前状态，可继续编辑并保存。"); }}>已确认，继续编辑</Button>
+          </div> : <Button size="compact" variant="outline" onClick={onClose}>返回列表检查</Button>}
         </section>}
         {(!id || snapshot) && <>
           <fieldset disabled={busy} className="grid min-w-0 gap-3.5 sm:grid-cols-2">

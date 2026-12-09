@@ -10,7 +10,7 @@ const positive = (value: unknown): value is number => Number.isInteger(value) &&
 
 export function parseTriggerConfig(value: unknown): TriggerConfig {
   if (!isRecord(value) || value.date_contract_error !== null || !Array.isArray(value.hours) || value.hours.length < 2 || !value.hours.every(hour) || !isRecord(value.labels) || !hour(value.day_boundary_hour) || typeof value.time_zone !== "string") {
-    throw new QuickNoteContractError("时段配置或日期契约不可用，请重新读取配置");
+    throw new QuickNoteContractError("时段配置暂不可用，请刷新重试");
   }
   const hours = [...value.hours];
   if (new Set(hours).size !== hours.length || Math.min(...hours) !== value.day_boundary_hour || Object.keys(value.labels).length !== hours.length) throw new QuickNoteContractError("时段配置与日界不一致");

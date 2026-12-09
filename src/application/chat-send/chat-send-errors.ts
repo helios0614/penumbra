@@ -27,10 +27,10 @@ export function toSafeChatExecutionError(
       mapped.code === "invalid-question-reply") return mapped;
   const upstream = error instanceof ApiError && error.status > 0 ? safeHttpErrorContent(error.data) : null;
   if (error instanceof ApiError && error.status >= 400 && !isDefiniteChatRejection(error, executionKind)) {
-    return { ...mapped, message: `连接返回 HTTP ${error.status}，生成结果尚未确认。请重新核对。${upstream ? `\n${upstream}` : ""}` };
+    return { ...mapped, message: `连接异常，生成结果尚未确认，请刷新检查。${upstream ? `\n${upstream}` : ""}` };
   }
   return upstream && error instanceof ApiError
-    ? { ...mapped, message: `请求失败（HTTP ${error.status}）\n${upstream}` } : mapped;
+    ? { ...mapped, message: `请求失败。\n${upstream}` } : mapped;
 }
 
 function mapChatExecutionError(
@@ -57,7 +57,7 @@ function mapChatExecutionError(
     if (error.status === 401 || error.status === 403) {
       return safeError(
         "authentication",
-        `请求失败（HTTP ${error.status}）。`,
+        "登录已失效或无权访问，请重新登录。",
       );
     }
     if (
@@ -152,7 +152,7 @@ function mapChatExecutionError(
       return safeError("network", "连接读取已取消，后台可能仍在执行，请重新读取状态。");
     }
     if (error.status >= 400 && error.status <= 599) {
-      return safeError("service", `请求失败（HTTP ${error.status}）。`);
+      return safeError("service", "请求失败，请稍后重试。");
     }
     return safeError(
       "service",

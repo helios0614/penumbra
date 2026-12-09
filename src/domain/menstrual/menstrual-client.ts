@@ -192,7 +192,7 @@ export function menstrualReadError(error: unknown): string {
     if (code === "period_not_found") return "这条经期记录可能已变更，请重新打开经期日历。";
     if (code === "main_migration_only") return "服务正在维护，请稍后重试。";
     if (error.code === "NETWORK_ERROR") return "连接失败，请检查网络后重试。";
-    if (error.code === "TIMEOUT") return "读取超时，请重试。";
+    if (error.code === "TIMEOUT") return "加载超时，请重试。";
   }
-  return "暂时无法读取，请重试。";
+  return "暂时无法加载，请重试。";
 }

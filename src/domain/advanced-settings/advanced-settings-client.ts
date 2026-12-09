@@ -16,13 +16,13 @@ export type ChatAdvancedField = "include_heart" | "include_drift" | "enable_hidd
 
 async function read(path: string, signal: AbortSignal) {
   const data = await apiGet<unknown>(path, { signal, cache: "no-store" });
-  if (!settingsRecord(data)) throw new Error("后端返回的配置格式无效。");
+  if (!settingsRecord(data)) throw new Error("配置格式异常。");
   return data;
 }
 
 async function write(path: string, body: Record<string, boolean | number | string>, signal: AbortSignal) {
   const data = await apiRequest<unknown>(path, { method: "PUT", body, signal });
-  if (!settingsRecord(data) || data.ok !== true) throw new Error("后端未确认保存。");
+  if (!settingsRecord(data) || data.ok !== true) throw new Error("未能确认保存结果。");
 }
 
 export async function readCacheSettings(signal: AbortSignal): Promise<CacheSettings> {
@@ -33,7 +33,7 @@ export async function readCacheSettings(signal: AbortSignal): Promise<CacheSetti
       (anthropic_system_cache_ttl !== "5m" && anthropic_system_cache_ttl !== "1h") ||
       typeof cache_keepalive_enabled !== "boolean" ||
       typeof cache_keepalive_threshold_min !== "number" || !Number.isInteger(cache_keepalive_threshold_min)) {
-    throw new Error("后端返回的缓存配置格式无效。");
+    throw new Error("缓存配置格式异常。");
   }
   return { cache_enabled, anthropic_system_cache_ttl, cache_keepalive_enabled, cache_keepalive_threshold_min };
 }
@@ -57,7 +57,7 @@ export async function readChatAdvancedSettings(signal: AbortSignal): Promise<Rec
   const { include_heart, include_drift, enable_hidden_heart, enable_hidden_drift } = await read(settingsPath, signal);
   if (typeof include_heart !== "boolean" || typeof include_drift !== "boolean" ||
       typeof enable_hidden_heart !== "boolean" || typeof enable_hidden_drift !== "boolean") {
-    throw new Error("后端返回的 HEART / DRIFT 配置格式无效。");
+    throw new Error("HEART / DRIFT 配置格式异常。");
   }
   return { include_heart, include_drift, enable_hidden_heart, enable_hidden_drift };
 }

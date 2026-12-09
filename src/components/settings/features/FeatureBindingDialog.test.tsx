@@ -107,7 +107,7 @@ describe("Feature editor behavior with fake Registry", () => {
     await vi.waitFor(() => expect(props.onObserved).toHaveBeenCalled());
     expect(find(hooks.render(), Input).props.value).toBe("manual/after-switch");
     expect(find(hooks.render(), AppSelect, p => p.ariaLabel === "协议").props.value).toBe(triple.protocol);
-    expect(find(hooks.render(), "div", p => p["aria-label"] === "读回的已保存分配")).toBeDefined();
+    expect(find(hooks.render(), "div", p => p["aria-label"] === "当前已保存的分配")).toBeDefined();
     hooks.dispose();
   });
   it("prefills an empty literal only on deliberate Connection change, without choosing a protocol", () => {
@@ -121,7 +121,7 @@ describe("Feature editor behavior with fake Registry", () => {
     const { hooks } = setup(snapshot({ ...triple, protocol: "historical" }), "memory_sentinel");
     const select = find(hooks.render(), AppSelect, p => p.ariaLabel === "协议");
     expect(select.props.value).toBe("historical");
-    expect(select.props.options).toEqual([{ value: "historical", label: "historical（历史值，当前不允许）", disabled: true }, { value: "openai_chat_completions", label: "OpenAI 对话补全", disabled: false }]);
+    expect(select.props.options).toEqual([{ value: "historical", label: "historical（历史值，当前不允许）", disabled: true }, { value: "openai_chat_completions", label: "OpenAI", disabled: false }]);
     expect(find(hooks.render(), Button, p => p.children === "保存分配").props.disabled).toBe(true); hooks.dispose();
   });
   it("prevents duplicate PUT and reports success only after authoritative readback", async () => {
@@ -147,13 +147,13 @@ describe("Feature editor behavior with fake Registry", () => {
     vi.mocked(updateFeatureBinding).mockRejectedValue(new RegistryError(code)); vi.mocked(readFeatureSnapshot).mockRejectedValueOnce(new RegistryError("network")).mockResolvedValue(snapshot());
     const { hooks, props } = setup(); click(hooks.render(), "保存分配");
     await vi.waitFor(() => expect(readFeatureSnapshot).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(find(hooks.render(), Button, p => p.children === "重新读取当前状态")).toBeDefined());
+    await vi.waitFor(() => expect(find(hooks.render(), Button, p => p.children === "刷新当前状态")).toBeDefined());
     expect(find(hooks.render(), Button, p => p.children === "保存分配").props.disabled).toBe(true);
-    expect(find(hooks.render(), Button, p => p.children === "已核对，继续编辑").props.disabled).toBe(true);
-    click(hooks.render(), "重新读取当前状态");
+    expect(find(hooks.render(), Button, p => p.children === "已确认，继续编辑").props.disabled).toBe(true);
+    click(hooks.render(), "刷新当前状态");
     await vi.waitFor(() => expect(props.onObserved).toHaveBeenCalledOnce());
     expect(updateFeatureBinding).toHaveBeenCalledTimes(1); expect(props.onSaved).not.toHaveBeenCalled();
-    click(hooks.render(), "已核对，继续编辑"); expect(find(hooks.render(), Button, p => p.children === "保存分配").props.disabled).toBe(false); hooks.dispose();
+    click(hooks.render(), "已确认，继续编辑"); expect(find(hooks.render(), Button, p => p.children === "保存分配").props.disabled).toBe(false); hooks.dispose();
   });
   it("an unknown write result with matching readback still requires explicit review; concurrent changes are preserved", async () => {
     vi.mocked(updateFeatureBinding).mockRejectedValue(new RegistryError("network")); vi.mocked(readFeatureSnapshot).mockResolvedValue(snapshot());

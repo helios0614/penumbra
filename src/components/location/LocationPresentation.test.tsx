@@ -92,7 +92,7 @@ describe("Location page presentation", () => {
       feedback: { error: true, text: "Key 保存未完成，请重试。", section: "key" as const } };
     expect(locationSummary(state).distance).toBeNull();
     const html = renderToStaticMarkup(<LocationPage state={state} controller={null} connection="blocked" reconnect={vi.fn()} />);
-    expect(html).toContain("配置读取失败"); expect(html).toContain("显示上次记录"); expect(html).toContain("状态与距离待更新");
+    expect(html).toContain("配置加载失败"); expect(html).toContain("显示上次记录"); expect(html).toContain("状态与距离待更新");
     expect(html).toContain("请填写 500–10000 之间的整数");
     expect(html).toContain("Key 保存未完成，请重试。");
     expect(html).toContain("暂未获取到地点，可稍后重试。"); expect(html).not.toContain("附近没有地点");

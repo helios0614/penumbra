@@ -174,7 +174,7 @@ function AppPlaceholder({ appId }: { appId: DesktopAppId }) {
         </span>
         <h2 className="mt-5 text-xl font-semibold text-foreground">{app.name}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          {app.description}。页面还在搭建中，小组件目前作为这个应用的桌面快捷预览。
+          {app.description}。完整页面即将推出，目前可以通过桌面小组件预览。
         </p>
       </div>
     </div>

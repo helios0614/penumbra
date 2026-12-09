@@ -79,8 +79,8 @@ export function MenstrualStatistics({ overview, onRetry, onOpenCycleDetail }: {
 }) {
   return <PageScrollArea label="经期统计页面内容" topLabel="回到经期统计顶部" className="mt-3 sm:mt-4">
     <div className="mist-glass-strong mist-paper divide-y divide-border rounded-[24px] px-4 sm:px-5">
-      {!overview && <div className="py-4"><Loading>正在读取经期统计</Loading></div>}
-      {overview?.error && <div className="py-4"><ReadError title="经期统计读取失败" message={overview.error}
+      {!overview && <div className="py-4"><Loading>正在加载经期统计</Loading></div>}
+      {overview?.error && <div className="py-4"><ReadError title="经期统计加载失败" message={overview.error}
         retry={onRetry} label="重试经期统计" /></div>}
       {overview?.data && <StatisticsContent overview={overview.data} onOpenCycleDetail={onOpenCycleDetail} />}
     </div>
@@ -101,7 +101,7 @@ function StatisticsContent({ overview, onOpenCycleDetail }: {
           ["最短周期", cycle.min_days], ["最长周期", cycle.max_days]]} /> : <EmptySample />}
       <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-strong">
         <SampleCount label="经期记录" count={cycle.period_count} unit="次" />
-        <SampleCount label="完整周期样本" count={cycle.complete_cycle_count} unit="次" />
+        <SampleCount label="完整周期数" count={cycle.complete_cycle_count} unit="次" />
       </dl>
     </section>
 
@@ -110,8 +110,8 @@ function StatisticsContent({ overview, onOpenCycleDetail }: {
       {duration.actual_sample_count + duration.estimated_sample_count > 0 ? <DayMetrics className="grid grid-cols-2 gap-3"
         values={[["持续时间中位数", duration.median_days], ["平均持续时间", duration.mean_days]]} /> : <EmptySample />}
       <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-strong">
-        <SampleCount label="实际结束样本" count={duration.actual_sample_count} unit="条" />
-        <SampleCount label="预计结束样本" count={duration.estimated_sample_count} unit="条" />
+        <SampleCount label="实际结束记录" count={duration.actual_sample_count} unit="条" />
+        <SampleCount label="预计结束记录" count={duration.estimated_sample_count} unit="条" />
       </dl>
     </section>
 

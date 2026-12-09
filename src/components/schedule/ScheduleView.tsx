@@ -65,12 +65,12 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
       ? <ScheduleKindMenu kind={kind} disabled={busy || Boolean(state.issue)} triggerRef={clockKindRef} onChange={(value) => { controller?.changeScope(); onClockKindChange(value); }} />
       : meta.title} titleId={`${kind}-page-title`} description={meta.description(aiName)} actions={<>
       <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label={meta.create} disabled={busy || !controller || Boolean(state.issue)} onClick={() => { controller?.changeScope(); setCreating(true); }} />}><Plus aria-hidden="true" /></TooltipTrigger><TooltipContent>{meta.create}</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label={`刷新${meta.title}`} disabled={busy || state.loading} onClick={() => void controller?.refresh()} />}><RefreshCw aria-hidden="true" /></TooltipTrigger><TooltipContent>重新读取</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label={`刷新${meta.title}`} disabled={busy || state.loading} onClick={() => void controller?.refresh()} />}><RefreshCw aria-hidden="true" /></TooltipTrigger><TooltipContent>刷新</TooltipContent></Tooltip>
       {onBack && <Tooltip><TooltipTrigger render={<PageHeaderAction aria-label="返回桌面" disabled={busy} onClick={onBack} />}><X aria-hidden="true" /></TooltipTrigger><TooltipContent>返回桌面</TooltipContent></Tooltip>}
     </>} />
     {kind !== "reminder" && <div className="mist-glass mt-3 grid shrink-0 grid-cols-2 rounded-2xl px-2 sm:mt-4" aria-label={`${meta.title}视图`} data-schedule-filters="true">{(["active", "history"] as const).map((value) => <SegmentedControlItem key={value} selected={view === value} disabled={busy} aria-label={`${value === "active" ? meta.active : secondaryLabel}${state.loaded ? ` ${value === "active" ? active.length : secondary.length} 项` : ""}`} onClick={() => { controller?.changeScope(); setView(value); }}>{value === "active" ? meta.active : secondaryLabel}</SegmentedControlItem>)}</div>}
     <section className="memory-reading-panel mist-glass-strong relative mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] sm:mt-4" aria-label={`${meta.title}列表`} aria-busy={state.loading} data-schedule-reading-panel="true">
-      <span className="sr-only" aria-live="polite">{listTitle} {state.loaded ? primary.length : "数量尚未读取"}</span>
+      <span className="sr-only" aria-live="polite">{listTitle} {state.loaded ? primary.length : "数量加载中"}</span>
       {state.loaded && <span className={countClass} aria-hidden="true" data-schedule-total="true">{primary.length}</span>}
       <div ref={listScrollRef} role="region" tabIndex={0} aria-label={`${meta.title}页面内容`} data-schedule-list-scroll="true"
         className="scrollbar-none min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-5 focus-visible:outline-2 focus-visible:outline-ring sm:px-6">
@@ -79,9 +79,9 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
           <Button variant="ghost" size="compact" onClick={realtime.reconnect}>恢复连接</Button>
         </div>}
         {!creating && !cancel && <ScheduleIssue state={state} controller={controller} />}
-        {state.error && <div role="alert" className="mist-glass rounded-2xl px-4 py-3 text-xs leading-5 text-muted-strong"><p>{state.error}{state.loaded ? " 以下仍是上次读取的数据。" : ""}</p><Button variant="soft-primary" size="compact" className="mt-2" disabled={busy || state.loading} onClick={() => void controller?.refresh()}>重新读取</Button></div>}
-        {!state.loaded ? (state.error ? <p role="status" className="py-8 text-center text-sm text-muted-strong">尚未读取到列表</p>
-          : <SkeletonRegion label="正在读取…" className="divide-y divide-primary/10">
+        {state.error && <div role="alert" className="mist-glass rounded-2xl px-4 py-3 text-xs leading-5 text-muted-strong"><p>{state.error}{state.loaded ? " 以下仍是上次加载的数据。" : ""}</p><Button variant="soft-primary" size="compact" className="mt-2" disabled={busy || state.loading} onClick={() => void controller?.refresh()}>重试</Button></div>}
+        {!state.loaded ? (state.error ? <p role="status" className="py-8 text-center text-sm text-muted-strong">暂未加载到列表</p>
+          : <SkeletonRegion label="正在加载…" className="divide-y divide-primary/10">
             {[0, 1, 2, 3].map((item) => (
               <div key={item} className="flex items-center justify-between gap-3 py-3.5">
                 <div className="min-w-0 flex-1 space-y-2">
@@ -95,7 +95,7 @@ export function SchedulePage({ kind, state, controller, realtime, onBack, onCloc
           : primary.length ? rows(primary) : <div className="py-8 text-center"><p className="text-sm text-muted-strong">{secondaryView ? kind === "todo" ? "还没有已完成的待办" : kind === "monitor" ? "还没有已触发的查岗" : "还没有已触发的闹钟" : meta.empty}</p>
             {!secondaryView && <Button variant="ghost" className="mt-2 text-xs" disabled={busy || !controller || Boolean(state.issue)} onClick={() => { controller?.changeScope(); setCreating(true); }}>{meta.create}</Button>}</div>}
         {history.length > 0 && <details className="border-t border-primary/10 py-3"><summary className="cursor-pointer rounded-lg text-sm font-medium leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-ring">已取消记挂 <span className="ml-2 text-xs font-normal text-muted-strong">{history.length}</span></summary>{rows(history)}</details>}
-        {state.unsupported > 0 && <p className="px-1 text-xs leading-5 text-muted-strong">有 {state.unsupported} 条记录的类型、状态或字段无法识别，已保留服务端数据，未提供操作。</p>}
+        {state.unsupported > 0 && <p className="px-1 text-xs leading-5 text-muted-strong">有 {state.unsupported} 条记录暂不支持在此页面显示或操作。</p>}
       </div>
     </section>
     <ScheduleCreateDialog open={creating} kind={kind} aiName={aiName} state={state} controller={controller} onClose={() => setCreating(false)} />

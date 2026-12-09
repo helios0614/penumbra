@@ -16,13 +16,13 @@ export const initialScheduleState: ScheduleState = { items: [], unsupported: 0, 
 export function scheduleFailure(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return "登录已失效，请重新登录后再试。";
-    if (error.status === 503) return "服务暂不可用，请稍后重新读取。";
-    if (error.status === 422) return "内容或时间未通过后端校验，请检查输入。";
+    if (error.status === 503) return "服务暂不可用，请稍后重试。";
+    if (error.status === 422) return "内容或时间格式有误，请检查输入。";
     if (error.status === 403) return "当前会话没有操作权限。";
     if (error.code === "TIMEOUT") return "请求超时。";
     if (error.code === "NETWORK_ERROR") return "无法连接服务，请检查网络。";
   }
-  return "操作未完成，请重新读取后核对。";
+  return "操作未完成，请刷新后核对。";
 }
 const uncertain = (error: unknown) => !(error instanceof ApiError && [400, 401, 403, 404, 422].includes(error.status));
 export function canScheduleAction(item: Schedule, action: Action): boolean {
@@ -65,7 +65,7 @@ export function createScheduleController(kind: ManagedScheduleKind, api = { ...c
     const item = snapshot.items.find((row) => row.id === id && row.kind === kind);
     const expected = action === "cancel" ? "cancelled" : action === "done" ? "done" : "active";
     if (!item || item.status !== expected) {
-      publish({ issue: { id, action, text: !item ? "未找到原记录，无法确认操作结果。请重新核对，不会自动重发。" : `记录状态已变化，尚未核对到预期结果；正在执行的${name}无法撤回。` } });
+      publish({ issue: { id, action, text: !item ? "未找到原记录，无法确认操作结果，请刷新核对。" : `记录状态已变化，请刷新核对；正在执行的${name}无法撤回。` } });
       return false;
     }
     publish({ issue: null }); return true;
@@ -104,7 +104,7 @@ export function createScheduleController(kind: ManagedScheduleKind, api = { ...c
         again = true; return true;
       } catch (error) {
         if (disposed) return false;
-        if (uncertain(error)) publish({ issue: { text: `${scheduleFailure(error)} 创建结果未知，请先刷新并核对列表，避免重复创建。系统不会自动重发。` } });
+        if (uncertain(error)) publish({ issue: { text: `${scheduleFailure(error)} 创建结果尚未确认，请先刷新并核对列表，避免重复创建。` } });
         else publish({ feedback: { source: "create", error: true, text: scheduleFailure(error) } });
         return false;
       } finally { finish(); }
@@ -121,10 +121,10 @@ export function createScheduleController(kind: ManagedScheduleKind, api = { ...c
         if (disposed || abort.signal.aborted) return false;
         mutated = true;
         if (!await verify(id, action, abort.signal)) return false;
-        success(action === "done" ? "待办已完成" : action === "restore" ? "待办已恢复" : kind === "monitor" ? "查岗已标记取消" : "已取消", "action", owner); return true;
+        success(action === "done" ? "待办已完成" : action === "restore" ? "待办已恢复" : kind === "monitor" ? "查岗已取消" : "已取消", "action", owner); return true;
       } catch (error) {
         if (disposed) return false;
-        if (mutated || state.issue || uncertain(error)) publish({ issue: { id, action, text: "操作结果尚未核实，请重新读取核对；不会自动重发。" } });
+        if (mutated || state.issue || uncertain(error)) publish({ issue: { id, action, text: "操作结果尚未确认，请刷新核对。" } });
         else publish({ feedback: { source: "action", error: true, text: scheduleFailure(error) } });
         return false;
       } finally { finish(); }
@@ -137,7 +137,7 @@ export function createScheduleController(kind: ManagedScheduleKind, api = { ...c
       const owner = scope;
       publish({ pending: "verify" });
       try { if (await verify(issue.id, issue.action, abort.signal)) success("已核对记录状态", "action", owner); }
-      catch { publish({ issue: { ...issue, text: "仍无法核对操作结果，请稍后重新读取。" } }); }
+      catch { publish({ issue: { ...issue, text: "仍无法确认操作结果，请稍后刷新重试。" } }); }
       finally { finish(); }
     },
     dispose() { disposed = true; scope++; read?.abort.abort(); mutation?.abort(); zoneRead?.abort(); listeners.clear(); },

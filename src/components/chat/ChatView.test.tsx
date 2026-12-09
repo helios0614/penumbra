@@ -16,7 +16,7 @@ describe("ChatWorkspaceView bootstrap states", () => {
     const html = render({ status: "loading" });
 
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain("正在加载会话工作区");
+    expect(html).toContain("正在加载会话");
     expect(html).not.toContain("今天天气真好");
   });
 

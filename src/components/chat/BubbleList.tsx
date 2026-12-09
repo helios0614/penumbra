@@ -283,8 +283,8 @@ function BubbleListInner({
           }}>{olderPending ? "正在加载更早消息…" : olderError ? "重试加载更早消息" : "加载更早消息"}</Button>}
           {olderError && <p role="alert">{olderError}</p>}
           {olderError && onLatest && <Button variant="ghost" size="sm" onClick={onLatest}>回到最新</Button>}
-          {olderStatus === "stalled" && <p>历史游标无法继续，请稍后重读。</p>}
-          {olderStatus === "exhausted" && <p>已加载接口可返回的历史</p>}
+          {olderStatus === "stalled" && <p>暂时无法加载更早的消息，请稍后重试。</p>}
+          {olderStatus === "exhausted" && <p>已加载全部历史消息</p>}
         </div>}
         <ChatAudio scope={timelineKey} createController={audioControllerFactory} identities={messages.flatMap(message => "attachments" in message ? message.attachments.flatMap((a, index) => a.kind === "music" ? [musicIdentity(message.id, index, a)] : []) : [])}>
         <CapabilityExpansionProvider>{dateGroups.map((group) => (

@@ -247,7 +247,7 @@ describe("memory presentation", () => {
     });
 
     expect(html).toContain("记忆已保存，但列表暂时无法刷新。");
-    expect(html).toContain("重新读取列表");
+    expect(html).toContain("刷新列表");
     expect(html.match(/role="alert"/g)).toHaveLength(1);
     expect(html).not.toContain("无法加载记忆");
     expect(html).not.toContain("正在加载记忆");
@@ -271,7 +271,7 @@ describe("memory presentation", () => {
     const html = renderReadingPanel(null, { mutationError: error, isLoading: true });
     const button = html.match(/<button[^>]*>/)?.[0];
     expect(html).toContain(error.message);
-    expect(html).toContain("重新读取列表");
+    expect(html).toContain("刷新列表");
     expect(button).toContain('disabled=""');
     expect(button).toContain('aria-busy="true"');
     expect(button).toContain("min-h-11");

@@ -17,7 +17,7 @@ export function MemoryConfirmDialog({ action, pending, error, source, onSubmit, 
       <AlertDialogHeader>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>
-          {resummarize ? "保留记忆 ID，根据来源重新总结；没有原文时使用现有正文。将覆盖正文、关键词、重要度和待继续状态。" : requeue ? "删除这条记忆记录，并将精确来源加入待总结队列。原始聊天消息不会删除。入队后仍需执行批量总结，不会立即生成新记忆。" : "只删除这条记忆记录，不删除原始聊天消息，不自动重新总结。此操作没有内置恢复。"}
+          {resummarize ? "保留原记录，根据来源重新总结；没有原文时使用现有正文。将覆盖正文、关键词、重要度和待继续状态。" : requeue ? "删除这条记忆记录，并将精确来源加入待总结队列。原始聊天消息不会删除。入队后仍需执行批量总结，不会立即生成新记忆。" : "只删除这条记忆记录，不删除原始聊天消息，不自动重新总结。此操作无法撤销。"}
         </AlertDialogDescription>
         <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-xs leading-6 text-muted-strong">{action.memory.content}</p>
         {requeue && <div className="mt-3 text-xs leading-5" role="status">

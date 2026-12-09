@@ -43,11 +43,11 @@ export async function diagnoseMusicStream(id: number, signal: AbortSignal): Prom
         music_resource_unavailable: "已获取链接，但音频资源暂不可用。请点击重试。",
         music_resource_invalid: "已获取链接，但服务未返回有效音频。请点击重试。",
         music_resource_connection_failed: "已获取链接，但音频连接失败。请点击重试。",
-        music_range_invalid: "音频范围响应不可用，请点击重试。",
-        music_range_unavailable: "音频范围不可用，请点击重试。",
+        music_range_invalid: "音频加载失败，请点击重试。",
+        music_range_unavailable: "音频加载失败，请点击重试。",
       };
       if (typeof code === "string" && messages[code]) return messages[code];
-      if (error.status === 401) return "音频播放失败；AionHome 会话验证失败，请检查本站登录状态。";
+      if (error.status === 401) return "音频播放失败，请检查登录状态后重试。";
       if (error.code === "TIMEOUT") return "音频播放失败；链接检查超时，请点击重试。";
     }
     return "音频播放失败；暂时无法确认链接状态，请点击重试。";

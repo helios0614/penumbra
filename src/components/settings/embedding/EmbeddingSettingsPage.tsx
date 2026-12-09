@@ -48,8 +48,7 @@ export function EmbeddingSettingsPage() {
     <section aria-label="模型名称" className="space-y-2 px-4 py-4 sm:px-5">
       <h3 className="text-sm font-semibold">模型名称 <span className="ml-2 text-xs font-normal text-muted-foreground">只读</span></h3>
       {snapshot ? <p className="break-all font-mono text-xs text-muted-strong">{snapshot.model}</p> : pending === "read" && <Skeleton className="h-3.5 w-44" />}
-      <p className="text-xs leading-relaxed text-muted-foreground">当前模型暂不开放修改。记忆和日记已保存历史向量，更换模型可能导致新旧向量空间不兼容。当前默认维度约定为 1024。</p>
-      <p className="text-xs leading-relaxed text-muted-foreground">开放修改前，需要先设计模型版本、向量重建和回滚机制。</p>
+      <p className="text-xs leading-relaxed text-muted-foreground">当前模型固定，暂不支持修改，以免影响已有记忆与日记的检索。</p>
     </section>
     <section aria-label="API Key" className="space-y-2 px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">

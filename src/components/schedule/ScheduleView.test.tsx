@@ -62,16 +62,16 @@ describe("time pages use real schedule semantics", () => {
     expect(page("alarm", [{ ...row("alarm"), triggerAt: "legacy invalid text" }])).toContain("时间待核对");
   });
   it("separates loading, empty, failure and restored data", () => {
-    expect(page("todo", [], { loaded: false, loading: true })).toContain("正在读取…");
+    expect(page("todo", [], { loaded: false, loading: true })).toContain("正在加载…");
     expect(page("todo")).toContain("暂时没有待办");
     const failed = page("todo", [], { loaded: false, error: "服务不可用" });
-    expect(failed).toContain("尚未读取到列表"); expect(failed).not.toContain("暂时没有待办");
-    const stale = page("todo", [row("todo")], { error: "离线" }); expect(stale).toContain("上次读取的数据"); expect(stale).toContain("事项 sch_1");
-    expect(page("todo", [row("todo")])).not.toContain("上次读取的数据");
+    expect(failed).toContain("暂未加载到列表"); expect(failed).not.toContain("暂时没有待办");
+    const stale = page("todo", [row("todo")], { error: "离线" }); expect(stale).toContain("上次加载的数据"); expect(stale).toContain("事项 sch_1");
+    expect(page("todo", [row("todo")])).not.toContain("上次加载的数据");
   });
   it("keeps an uncertain write visible instead of presenting a transient error toast, and suppresses initial connecting/transient list errors inline", () => {
-    const html = page("todo", [], { issue: { text: "创建结果未知，不会自动重发" } });
-    expect(html).toContain('role="alert"'); expect(html).toContain("创建结果未知"); expect(html).toContain("重新读取核对");
+    const html = page("todo", [], { issue: { text: "创建结果尚未确认" } });
+    expect(html).toContain('role="alert"'); expect(html).toContain("创建结果尚未确认"); expect(html).toContain("刷新核对");
     const listError = page("todo", [], { feedback: { text: "记录已变化，请刷新后再操作。", error: true, source: "action" } });
     expect(listError).not.toContain("记录已变化，请刷新后再操作。");
     const connecting = renderToStaticMarkup(<SchedulePage kind="todo" state={{ ...initialScheduleState, loaded: true }} controller={null} realtime={{ connection: "connecting", reconnect: vi.fn() }} />);
@@ -159,7 +159,7 @@ describe("real control callbacks without browser automation", () => {
     const act = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true), close = vi.fn();
     const tree = ScheduleCancelDialog({ item: row("alarm"), state: initialScheduleState, controller: { act } as unknown as ScheduleController, onClose: close });
     const description = renderToStaticMarkup(<>{find(tree, AlertDialogDescription).props.children}</>);
-    expect(description).toContain("标记为已取消，保留在后端"); expect(description).toContain("无法撤回"); expect(description).not.toContain("永久删除");
+    expect(description).toContain("取消后记录会保留在历史中"); expect(description).toContain("无法撤回"); expect(description).not.toContain("永久删除");
     const confirm = find(tree, AlertDialogAction); await confirm.props.onClick?.({} as never); expect(close).not.toHaveBeenCalled();
     await confirm.props.onClick?.({} as never); expect(act).toHaveBeenLastCalledWith("sch_1", "cancel"); expect(close).toHaveBeenCalledOnce();
     const busy = ScheduleCancelDialog({ item: row("alarm"), state: { ...initialScheduleState, pending: "sch_1" }, controller: null, onClose: close });
@@ -205,6 +205,6 @@ describe("real control callbacks without browser automation", () => {
   it("describes monitor cancellation as a soft mark and retains the claim boundary", () => {
     const tree = ScheduleCancelDialog({ item: row("monitor"), state: initialScheduleState, controller: null, onClose: vi.fn() });
     const description = renderToStaticMarkup(<>{find(tree, AlertDialogDescription).props.children}</>);
-    expect(description).toContain("记录会标记为已取消，保留在后端"); expect(description).toContain("不保证撤回正在进行的截图或回复");
+    expect(description).toContain("取消后记录会保留在历史中"); expect(description).toContain("不保证撤回正在进行的截图或回复");
   });
 });

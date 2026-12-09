@@ -139,7 +139,7 @@ export function MenstrualDateDetail({ date, today, day, next, busy, deleting, ca
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <p className="text-sm font-medium text-muted-strong">{periodPhaseLabel(single.isStart, single.isEnd)}</p>
         {!single.period.actual_end_date && <p className="text-xs text-muted-foreground">
-          结束日未确认{singleEstimate && ` · ${singleEstimate.kind === "dynamic" ? "预计结束" : "已存结束估算"} ${shortDate(singleEstimate.date, date)}`}
+          结束日未确认{singleEstimate && ` · ${singleEstimate.kind === "dynamic" ? "预计结束" : "已保存预计结束"} ${shortDate(singleEstimate.date, date)}`}
         </p>}
       </div>
       {single.daily && <DailySummary daily={single.daily} />}
@@ -160,7 +160,7 @@ export function MenstrualDateDetail({ date, today, day, next, busy, deleting, ca
             </span>
           </div>
           {!period.actual_end_date && <p className="text-xs text-muted-foreground">
-            结束日未确认{estimate && ` · ${estimate.kind === "dynamic" ? "预计结束" : "已存结束估算"} ${shortDate(estimate.date, date)}`}
+            结束日未确认{estimate && ` · ${estimate.kind === "dynamic" ? "预计结束" : "已保存预计结束"} ${shortDate(estimate.date, date)}`}
           </p>}
           {daily && <DailySummary daily={daily} />}
           <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -178,7 +178,7 @@ export function MenstrualDateDetail({ date, today, day, next, busy, deleting, ca
       {elapsed ? "此前" : ""}{day.nextStart === "center" ? "预计开始日" : "在预计开始参考范围内"}
     </p>}
     {estimates.map(estimate => <p key={estimate.period.id} className="text-sm text-primary-ink">
-      {shortDate(estimate.period.start_date, date)}开始的经期 · {estimate.kind === "dynamic" ? "预计结束" : "已存结束估算"} {shortDate(estimate.date, date)}
+      {shortDate(estimate.period.start_date, date)}开始的经期 · {estimate.kind === "dynamic" ? "预计结束" : "已保存预计结束"} {shortDate(estimate.date, date)}
     </p>)}
   </section>;
 }

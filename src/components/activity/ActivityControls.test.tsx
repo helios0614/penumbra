@@ -134,8 +134,8 @@ describe("Unified activity time selection", () => {
       if (dates.data === null || dates.loading || dates.error) expect(html).not.toContain("可能已被清理");
       if (dates.error) {
         const popup = renderToStaticMarkup(<TooltipProvider>{find(s.render(), PopoverContent).props.children as React.ReactNode}</TooltipProvider>);
-        expect(popup).toContain("重新读取日期");
-        click(find(s.render(), PopoverContent), "重新读取日期");
+        expect(popup).toContain("重试日期");
+        click(find(s.render(), PopoverContent), "重试日期");
         expect(s.loadDates).toHaveBeenCalled();
       }
       s.open();

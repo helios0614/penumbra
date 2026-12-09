@@ -183,7 +183,7 @@ export function HabitReceiptCard({
       : receipt.status === "timeout" ? "执行超时"
       : receipt.status === "cancelled" ? "已中断" : "执行失败";
     const statusTone: StatusTone = receipt.unconfirmed ? "warning" : receipt.status === "cancelled" ? "neutral" : "error";
-    const reasonText = receipt.reason ?? (receipt.unconfirmed ? "尚未确认服务端写入结果" : "本次打卡未能完成");
+    const reasonText = receipt.reason ?? (receipt.unconfirmed ? "暂未确认打卡结果" : "本次打卡未能完成");
 
     return (
       <div className="habit-scope" style={scopeStyle}>
@@ -204,9 +204,6 @@ export function HabitReceiptCard({
             {receipt.candidates.map((item, index) => <HabitItemRow key={`${item.name}:${index}`} item={item} />)}
             {receipt.more && <p className="text-[11px] text-muted-foreground">还有其他候选。</p>}
           </div>
-        )}
-        {receipt.errorCode && (
-          <p className="mt-2.5 text-[11px] leading-4 text-muted-foreground">代码：<SearchText text={receipt.errorCode} /></p>
         )}
         <HabitReceiptNotices notices={notices} />
       </div>

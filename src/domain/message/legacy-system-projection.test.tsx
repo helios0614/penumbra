@@ -51,13 +51,13 @@ describe("old history readability matrix against legacy renderMessages", () => {
     }
     const bounded = projectLegacySystemText("长正文".repeat(LEGACY_TEXT_LIMIT))!;
     expect(bounded.fields[0].text.length).toBe(LEGACY_TEXT_LIMIT);
-    expect(bounded.notices.join()).toContain("展示上限");
+    expect(bounded.notices.join()).toContain(`仅展示前 ${LEGACY_TEXT_LIMIT} 个字符`);
     const hidden = matrix.cases.find(test=>test.hidden)!;
     expect(presentChatMessage(mapMessage(hidden.raw))).toBeNull();
   });
   it("fails safely on unprocessable nesting instead of exposing raw credential objects", () => {
     const record = projectLegacySystemText('['.repeat(20000) + '{"cookie":{"raw":"SECRET"}}' + ']'.repeat(20000));
-    expect(record?.notices.join()).toContain("无法安全处理");
+    expect(record?.notices.join()).toContain("暂无法展开显示");
     expect(JSON.stringify(record)).not.toContain("SECRET");
   });
 });

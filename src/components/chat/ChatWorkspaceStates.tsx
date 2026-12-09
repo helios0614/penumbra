@@ -35,7 +35,7 @@ export function ChatWorkspaceLoading({
           <SkeletonLine className="w-36" />
         </div>
         <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-muted-foreground">
-          <LoadingStatus label="正在加载会话工作区" className="text-muted-foreground" />
+          <LoadingStatus label="正在加载会话…" className="text-muted-foreground" />
         </div>
         <div className="border-t border-border p-4">
           <Skeleton className="mist-solid mx-auto h-12 max-w-[720px] rounded-lg" />
@@ -108,11 +108,11 @@ export function ChatWorkspaceEmpty({
     },
     selection: {
       title: "请选择会话",
-      description: "从会话列表中选择一项以查看持久化历史。",
+      description: "从会话列表中选择一项以查看聊天记录。",
     },
     history: {
       title: "暂无可显示的消息",
-      description: "这个会话的当前历史为空，或只包含隐藏的运行时消息。",
+      description: "这个会话目前还没有可展示的消息。",
     },
   }[kind];
 
@@ -164,7 +164,7 @@ function getErrorTitle(code: ChatWorkspaceSafeUiError["code"]): string {
     case "contract":
       return "会话数据暂时不可用";
     case "cursor-stale":
-      return "历史位置需要重新读取";
+      return "历史位置需要刷新";
     case "unknown":
       return "无法加载会话";
   }

@@ -30,5 +30,5 @@ export interface WifiConfig {
   readonly cacheMaxAgeSeconds: number;
 }
 export class DeviceContextContractError extends Error {
-  constructor() { super("手机状态接口返回的数据不符合契约，请重新读取。"); this.name = "DeviceContextContractError"; }
+  constructor() { super("手机状态数据格式异常，请刷新重试。"); this.name = "DeviceContextContractError"; }
 }

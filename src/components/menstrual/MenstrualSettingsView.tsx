@@ -20,8 +20,8 @@ export function MenstrualSettingsView({ settings, hidden, onRetry, ...actions }:
 }) {
   return <PageScrollArea label="经期设置页面内容" topLabel="回到经期设置顶部" hidden={hidden} className="mt-3 sm:mt-4">
     <section className="mist-glass-strong mist-paper rounded-[24px] px-4 py-4 sm:px-5" aria-label="经期设置表单">
-      {!settings && <Loading>正在读取经期设置</Loading>}
-      {settings?.error && <ReadError title="经期设置读取失败" message={settings.error} retry={onRetry} label="重试经期设置" />}
+      {!settings && <Loading>正在加载经期设置</Loading>}
+      {settings?.error && <ReadError title="经期设置加载失败" message={settings.error} retry={onRetry} label="重试经期设置" />}
       {settings?.data && <SettingsForm key={JSON.stringify(settings.data)} saved={settings.data} {...actions} />}
     </section>
   </PageScrollArea>;

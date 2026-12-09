@@ -204,13 +204,13 @@ describe("Phone deadlines and explicit mutations", () => {
     deps.saveWifiConfig.mockRejectedValueOnce(new ApiError("failed", code)); deps.getWifiConfig.mockResolvedValueOnce({ ...config, revision: 9 });
     expect(await controller.saveMapping("合成家庭", "work")).toBe(false);
     expect(deps.saveWifiConfig).toHaveBeenCalledTimes(1); expect(controller.getState().wifi.data?.revision).toBe(9);
-    expect(controller.getState().notice).toMatchObject({ error: true, text: expect.stringContaining("不会自动重复提交") });
+    expect(controller.getState().notice).toMatchObject({ error: true, text: expect.stringContaining("刷新确认") });
   });
   it("explicit clear reports deleted file count, reloads both logs/dates and never repeats POST on failed recovery", async () => {
     const { controller, deps } = setup(); await controller.start();
     deps.getActivityRecords.mockRejectedValueOnce(new Error("read failed")); await controller.clearAll();
     expect(deps.clearActivityLogs).toHaveBeenCalledTimes(1);
-    expect(controller.getState().notice?.text).toBe("已清空 2 个活动日志文件");
+    expect(controller.getState().notice?.text).toBe("已清空 2 份活动日志");
     await controller.loadLogs(); expect(deps.clearActivityLogs).toHaveBeenCalledTimes(1);
     expect(deps.getDeviceStatus).toHaveBeenCalledTimes(1);
   });

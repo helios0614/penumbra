@@ -31,9 +31,9 @@ export function MenstrualCycleDetail({
 }) {
   return <PageScrollArea label="周期变化页面内容" topLabel="回到周期变化顶部" className="mt-3 sm:mt-4">
     <div className="mist-glass-strong mist-paper divide-y divide-border rounded-[24px] px-4 sm:px-5">
-      {!periods && <div className="py-4"><Loading>正在读取周期变化</Loading></div>}
+      {!periods && <div className="py-4"><Loading>正在加载周期变化</Loading></div>}
       {periods?.error && <div className="py-4">
-        <ReadError title="周期变化读取失败" message={periods.error} retry={onRetry} label="重试周期变化" />
+        <ReadError title="周期变化加载失败" message={periods.error} retry={onRetry} label="重试周期变化" />
       </div>}
       {periods?.data && <CycleDetailContent periods={periods.data} />}
     </div>

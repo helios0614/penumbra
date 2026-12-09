@@ -17,5 +17,5 @@ export interface ActivitySummary {
   readonly count: number;
 }
 export class ActivityContractError extends Error {
-  constructor() { super("活动接口返回的数据不符合契约，请重新读取。"); this.name = "ActivityContractError"; }
+  constructor() { super("活动数据格式异常，请刷新重试。"); this.name = "ActivityContractError"; }
 }

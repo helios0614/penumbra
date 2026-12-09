@@ -74,10 +74,9 @@ describe("Feature Binding boundary", () => {
     await expect(updateFeatureBinding("main_chat", { ...triple, model })).rejects.toMatchObject({ code: "validation" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
-  it("localizes protocol labels without changing enum values or unknown historical labels", () => {
-    expect(protocolName("openai_chat_completions")).toBe("OpenAI 对话补全");
-    expect(protocolName("anthropic_messages")).toBe("Anthropic 消息接口");
-    expect(protocolName("minimax_chatcompletion_v2")).toBe("MiniMax 对话接口 v2");
+  it("localizes protocol labels to OpenAI/Anthropic without minimax and keeps unknown historical labels", () => {
+    expect(protocolName("openai_chat_completions")).toBe("OpenAI");
+    expect(protocolName("anthropic_messages")).toBe("Anthropic");
     expect(protocolName("historical_protocol")).toBe("historical_protocol");
   });
   it("uses backend diagnostics rather than the presence of a triple", () => {
@@ -88,9 +87,9 @@ describe("Feature Binding boundary", () => {
     expect(featureStatus(feature)).toContain("当前可用");
     expect(featureStatus({ ...feature, selection: null, diagnostic: "feature_binding_required" })).toBe("未配置");
     expect(featureScope(feature)).toContain("不修改已有会话");
-    expect(featureScope(wire().features.find(item => item.usage === "game_decision")!)).toContain("不修改已有 Session");
-    expect(featureScope({ ...feature, lifecycle: "future_lifecycle" })).toContain("需核对");
-    expect(featureStatus({ ...feature, diagnostic: "constructor" })).toBe("Registry 诊断异常");
+    expect(featureScope(wire().features.find(item => item.usage === "game_decision")!)).toContain("不修改已有游戏会话");
+    expect(featureScope({ ...feature, lifecycle: "future_lifecycle" })).toContain("确认");
+    expect(featureStatus({ ...feature, diagnostic: "constructor" })).toBe("配置异常");
     expect(protocolName("__proto__")).toBe("__proto__");
   });
 });

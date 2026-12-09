@@ -98,8 +98,8 @@ describe("MenstrualStatistics follow-up contract", () => {
     const html = renderToStaticMarkup(
       <MenstrualStatistics overview={{ data: sampleOverview }} onRetry={vi.fn()} onOpenCycleDetail={onOpenCycleDetail} />,
     );
-    expect(html).toContain("实际结束样本");
-    expect(html).toContain("预计结束样本");
+    expect(html).toContain("实际结束记录");
+    expect(html).toContain("预计结束记录");
     expect(html).toContain("5.33");
     expect(html).toContain("30 天");
     expect(html).toContain("96 天");

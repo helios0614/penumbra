@@ -153,7 +153,7 @@ describe("Diary configuration rejection feedback", () => {
   it.each([[422, "other_configuration_error"], [500, "missing_base_url"], [422, null]])("keeps unknown status/code %s/%s on the existing safe error path", async (status, code) => {
     const { c, deps } = await setup();
     deps.regenerateMessage.mockImplementationOnce(async function* () { throw new ApiError("private secret", status as number, { detail: { code } }); });
-    expect(await c.regenerate(original[1])).toBe(false); expect(c.getState().sendError).toContain("待核对");
+    expect(await c.regenerate(original[1])).toBe(false); expect(c.getState().sendError).toContain("尚未确认");
     expect(c.getState().sendError).not.toContain("API 地址"); expect(c.getState().sendError).not.toContain("private"); expect(c.getState().messages).toEqual(original); c.dispose();
   });
 });

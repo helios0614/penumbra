@@ -12,7 +12,7 @@ export interface DiaryUpdate {
   readonly importance?: number;
 }
 export class DiaryWriteRejectedError extends Error {
-  constructor() { super("保存未被服务端接受，输入已保留。"); }
+  constructor() { super("保存失败，输入已保留。"); }
 }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new DiaryContractError();

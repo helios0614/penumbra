@@ -94,7 +94,7 @@ describe("Activity phone permission setting", () => {
     const pending = PhoneStatusPanel({ state: { ...loaded, pending: "visibility" }, controller });
     expect(elements(pending).some((element) => element.props.role === "status" && element.props.children === "保存中…")).toBe(true);
     const failed = PhoneStatusPanel({ state: { ...loaded, visibility: { data: null, loading: false, error: "离线" } }, controller });
-    const retry = elements(failed).find((element) => element.type === Button && element.props.children === "重新读取权限")!;
+    const retry = elements(failed).find((element) => element.type === Button && element.props.children === "重试权限")!;
     (retry.props.onClick as () => void)(); expect(loadVisibility).toHaveBeenCalledOnce();
   });
   it.each([0, 409])("reconciles a failed permission write (%s) with server state without a second mutation", async (status) => {
@@ -124,7 +124,7 @@ describe("Activity phone permission setting", () => {
       await completion;
       expect(switchButton(controller.getState(), wrapped).props.disabled).toBe(true);
       const tree = PhoneStatusPanel({ state: controller.getState(), controller: wrapped });
-      const retry = elements(tree).find((element) => element.type === Button && element.props.children === "重新读取权限")!;
+      const retry = elements(tree).find((element) => element.type === Button && element.props.children === "重试权限")!;
       (retry.props.onClick as () => void)(); await completion;
       expect(switchButton(controller.getState(), wrapped).props).toMatchObject({ "aria-checked": true, disabled: false });
       expect(deps.setDeviceAiVisible).toHaveBeenCalledTimes(1);

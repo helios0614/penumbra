@@ -54,8 +54,8 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
         <span>{connection === "blocked" ? "实时连接需要重新登录后恢复。" : "实时连接正在恢复，可手动刷新显示。"}</span>
         {connection === "blocked" && <Button type="button" variant="ghost" className="h-11 text-xs" onClick={reconnect}>恢复连接</Button>}
       </div>}
-      {state.configLoading && !state.config && <LoadingStatus label="正在读取定位配置…" className="px-1" />}
-      {state.configError && <div role="alert" className="mist-glass rounded-[24px] px-4 py-3 text-sm"><p>配置读取失败，保存暂不可用。{state.configError}</p><Button type="button" variant="ghost" className="mt-1 h-11 text-xs" disabled={busy || state.configLoading} onClick={() => void controller?.refresh()}>重新读取配置</Button></div>}
+      {state.configLoading && !state.config && <LoadingStatus label="正在加载定位配置…" className="px-1" />}
+      {state.configError && <div role="alert" className="mist-glass rounded-[24px] px-4 py-3 text-sm"><p>配置加载失败，保存暂不可用。{state.configError}</p><Button type="button" variant="ghost" className="mt-1 h-11 text-xs" disabled={busy || state.configLoading} onClick={() => void controller?.refresh()}>重新加载配置</Button></div>}
       <LocationOverview state={state} controller={controller} />
       <form noValidate aria-label="定位与静默配置" onSubmit={(event) => { event.preventDefault(); void controller?.save(); }} aria-busy={state.pending === "save"}>
         <LocationQuietHours state={state} controller={controller} />
@@ -68,7 +68,7 @@ export function LocationPage({ state, controller, connection, reconnect, onBack 
     <LocationConfirm open={confirmation === "clear"} title="清除已保存的高德 Key？" description="清除后地址、天气和附近地点的查询将受影响。其他配置及新 Key 草稿会保留。" action="清除 Key" destructive busy={busy}
       onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); void controller?.clearKey(); }} />
     <LocationConfirm open={confirmation === "home"} title="将最近上报的位置设为家？" action="确认设为家" busy={busy}
-      description={<><p className="break-words">{state.status?.address || "最近上报坐标"}</p><p>{state.status?.coordinate ? `${state.status.coordinate.lng}, ${state.status.coordinate.lat} · ${locationTime(state.status.updatedAt)}` : "尚无有效位置"}</p><p className="mt-2">执行时使用服务端最新记录，会替换家庭坐标及对应草稿，其余修改保留。状态与距离在后续上报时重新计算。</p></>}
+      description={<><p className="break-words">{state.status?.address || "最近上报坐标"}</p><p>{state.status?.coordinate ? `${state.status.coordinate.lng}, ${state.status.coordinate.lat} · ${locationTime(state.status.updatedAt)}` : "尚无有效位置"}</p><p className="mt-2">将使用最近一次上报的坐标替换家庭位置及对应草稿，其余修改保留。状态与距离将在下次上报时重新计算。</p></>}
       onCancel={() => setConfirmation(null)} onConfirm={() => { setConfirmation(null); void controller?.setHome(); }} />
     <LocationPoiDialog poi={poi} onClose={() => setPoi(null)} />
   </main></TooltipProvider>;

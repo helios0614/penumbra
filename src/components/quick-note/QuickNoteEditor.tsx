@@ -29,12 +29,12 @@ export function QuickNoteEditor({ editor, busy, controller, finalFocus }: {
       }
     }} disablePointerDismissal={busy}>
       <DialogContent ref={viewportRef} initialFocus={() => document.getElementById("quick-note-editor")} finalFocus={finalFocus} showCloseButton={false} className="quick-note-dialog" data-quick-note-dialog="editor" aria-busy={busy}>
-        <QuickNoteDialogHeader title={`编辑正文 · ${editor?.baseline.periodLabel ?? ""}`} description="保存前会重新核对服务端内容。刷新日志和记录不会替换当前草稿。" busy={busy} />
+        <QuickNoteDialogHeader title={`编辑正文 · ${editor?.baseline.periodLabel ?? ""}`} description="保存前会先核对最新内容。刷新日志和记录不会替换当前草稿。" busy={busy} />
         <div className="quick-note-editor-body">
           {editor && <QuickNoteEditorFields editor={editor} busy={busy} onChange={(value) => controller?.changeDraft(value)} />}
           {editor?.conflict && (
             <section className="quick-note-editor-conflict">
-              <h3 id="quick-note-conflict-title" className="shrink-0 text-sm font-medium">服务端最新正文</h3>
+              <h3 id="quick-note-conflict-title" className="shrink-0 text-sm font-medium">最新正文</h3>
               <div role="region" aria-labelledby="quick-note-conflict-title" tabIndex={0} className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg whitespace-pre-wrap break-words text-sm leading-7 focus-visible:outline-2 focus-visible:outline-ring">{normalizeOutput(editor.conflict.output) || "尚无已保存正文"}</div>
             </section>
           )}
@@ -50,7 +50,7 @@ export function QuickNoteEditor({ editor, busy, controller, finalFocus }: {
         <AlertDialogContent ref={confirmViewportRef} className="quick-note-dialog" data-quick-note-dialog="editor-confirm">
           <AlertDialogHeader>
             <AlertDialogTitle>{confirm === "discard" ? "放弃当前草稿？" : "确认覆盖最新正文？"}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm === "discard" ? "尚未保存的正文修改会被放弃。" : "会再次核对服务端，并用当前草稿替换刚才展示的最新正文。"}</AlertDialogDescription>
+            <AlertDialogDescription>{confirm === "discard" ? "尚未保存的正文修改会被放弃。" : "会再次核对，并用当前草稿替换刚才展示的最新正文。"}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel variant="ghost" className="text-muted-strong">返回编辑</AlertDialogCancel>

@@ -100,7 +100,7 @@ describe("打卡 AI 设置合同", () => {
     const session = hookSession(() => HabitAISettingsView({ onBack: vi.fn(), settings: useHabitAISettings(true) }));
     session.render();
     session.commit();
-    await vi.waitFor(() => expect(find(session.render(), Button).props.children).toBe("重新读取设置"));
+    await vi.waitFor(() => expect(find(session.render(), Button).props.children).toBe("重试"));
     expect(() => sw(session.render(), "enabled")).toThrow();
     find(session.render(), Button).props.onClick?.({} as never);
     session.render();
@@ -108,8 +108,8 @@ describe("打卡 AI 设置合同", () => {
     await vi.waitFor(() => expect(sw(session.render(), "write_records").checked).toBe(false));
     sw(session.render(), "write_records").onCheckedChange(true);
     await vi.waitFor(() => expect(sw(session.render(), "write_records").checked).toBe(true));
-    expect(toastShow).toHaveBeenCalledWith(expect.objectContaining({ type: "info", text: "未收到保存确认，已重新读取设置。" }));
-    expect(JSON.stringify(session.render())).not.toContain("未收到保存确认，已重新读取设置");
+    expect(toastShow).toHaveBeenCalledWith(expect.objectContaining({ type: "info", text: "未收到保存确认，已刷新设置。" }));
+    expect(JSON.stringify(session.render())).not.toContain("未收到保存确认，已刷新设置");
     expect(fetch.mock.calls.map(([, request]) => request.method)).toEqual(["GET", "GET", "PATCH", "GET"]);
     session.dispose();
   });

@@ -109,7 +109,7 @@ export function mapMessageCapabilities(dto: Record<string, unknown>): MessageCap
   const publicDisplay = dto.role === "system" ? mapCapabilityRecord(dto.public_display) : null;
   const tools = dto.role === "assistant" ? mapCapabilityRecord(dto.public_tool_result) ?? legacyTools : null;
   const compatibility: CapabilityRecord = { kind: "operation", capability: "backend-compatibility", title: "系统通知", status: "unknown", fields: [], calls: [],
-    notices: ["旧后端未返回可用的系统文本或执行结果；更新 AionHome 后可重新读取。"] };
+    notices: ["当前服务版本未返回可展示的系统通知内容，升级服务后可刷新查看。"] };
   return {
     conversationId: text(dto.conv_id),
     display: dto.role === "system" ? publicDisplay ?? legacyTools ?? projectLegacySystemText(dto.content) ?? (dto.public_view_version === 1 ? null : compatibility) : null,

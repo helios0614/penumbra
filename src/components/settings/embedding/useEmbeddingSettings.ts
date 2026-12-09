@@ -113,15 +113,15 @@ export function useEmbeddingSettings() {
         return;
       }
       if (!observed) {
-        setError({ scope, text: "已收到保存回执，当前配置读回失败。请重新读取。" });
+        setError({ scope, text: "已保存，但刷新当前配置失败，请重试。" });
         return;
       }
       if (!matchesEmbeddingWrite(change, observed)) {
-        setError({ scope, text: "读回状态与本次操作不一致，请核对当前配置。" });
+        setError({ scope, text: "最新配置与本次修改不一致，请检查当前配置。" });
         return;
       }
       onVerified();
-      const text = change.kind === "address" ? "API 地址配置状态已确认"
+      const text = change.kind === "address" ? "API 地址已保存"
         : change.kind === "replace" ? "Embedding API Key 已保存" : "Embedding API Key 已清除";
       toast.show({ type: "success", text });
     });

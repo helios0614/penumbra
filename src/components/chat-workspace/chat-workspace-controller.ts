@@ -937,7 +937,7 @@ export function createChatWorkspaceController(
 export function toSafeUiError(error: unknown): ChatWorkspaceSafeUiError {
   if (error instanceof ApiError) {
     const data = error.data as {detail?:{code?:unknown}} | null;
-    if (error.status === 409 && data?.detail?.code === "cursor_stale") return {code:"cursor-stale",message:"历史游标已失效。再次点击可重新读取当前位置；也可回到最新。"};
+    if (error.status === 409 && data?.detail?.code === "cursor_stale") return {code:"cursor-stale",message:"历史位置已更新，再次点击可重新加载，也可回到最新。"};
     if (error.status === 401 || error.status === 403) {
       return {
         code: "authentication",

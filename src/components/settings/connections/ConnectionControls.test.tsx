@@ -34,6 +34,10 @@ describe("Connection system controls and separated operations", () => {
   it("keeps a hand-entered test literal when protocol changes and never starts discovery", async () => {
     const hooks = hookSession(() => ConnectionProbe({ connection }));
     let tree = hooks.render(); hooks.commit();
+    expect(find(tree, AppSelect).props.options).toEqual([
+      { value: "openai_chat_completions", label: "OpenAI" },
+      { value: "anthropic_messages", label: "Anthropic" },
+    ]);
     expect(testConnection).not.toHaveBeenCalled(); expect(discoverModels).not.toHaveBeenCalled();
     find(tree, Input).props.onChange!({ target: { value: "manual/keep" } } as React.ChangeEvent<HTMLInputElement>);
     tree = hooks.render(); find(tree, AppSelect).props.onValueChange("openai_chat_completions");

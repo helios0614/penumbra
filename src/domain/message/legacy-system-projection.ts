@@ -29,11 +29,11 @@ export function projectLegacySystemText(value: unknown): CapabilityRecord | null
     text = typeof parsed === "object" && parsed !== null ? JSON.stringify(clean(parsed), null, 2) : redactLegacyText(text);
   } catch {
     return { kind:"operation", capability:"legacy", title:"历史系统记录", status:"unknown", fields:[], calls:[],
-      notices:["旧文本结构过于复杂，无法安全处理；原始持久化内容未修改。"] };
+      notices:["旧消息结构较复杂，暂无法展开显示，原始内容未受影响。"] };
   }
   if (!text.trim()) return null;
-  const notices = ["保留旧版系统文本；不据此推断执行状态或调用身份。"];
-  if (text.length > LEGACY_TEXT_LIMIT) notices.push(`旧文本达到展示上限，仅展示前 ${LEGACY_TEXT_LIMIT} 字符；原持久化内容与 AI 历史未修改。`);
+  const notices = ["旧版系统记录，仅展示原文。"];
+  if (text.length > LEGACY_TEXT_LIMIT) notices.push(`内容较长，仅展示前 ${LEGACY_TEXT_LIMIT} 个字符，原始内容未受影响。`);
   return { kind: "operation", capability: "legacy-text", title: "旧版系统内容", status: "unknown",
     fields: [{ label: "旧版系统原文", text: text.slice(0, LEGACY_TEXT_LIMIT) }], notices, calls: [],
     preview: text.trim().slice(0, 240) + (text.trim().length > 240 ? "…" : ""), previewLines: 2 };

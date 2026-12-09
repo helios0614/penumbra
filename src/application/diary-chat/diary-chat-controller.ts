@@ -64,7 +64,7 @@ export function createDiaryChatController(deps: { getEntry: typeof getDiaryChatE
       if (!owns()) return;
       const missing = source === "entry" && error instanceof DiaryEntryMissingError;
       if (missing) { deleted = true; dirty = false; send.cancel(); cancelMutation(); }
-      publish({ status: missing ? "missing" : "error", error: { source, message: missing ? error.message : `${source === "history" ? "消息历史" : "日记信息"}读取失败。${diaryReadFailure(error)}` },
+      publish({ status: missing ? "missing" : "error", error: { source, message: missing ? error.message : `${source === "history" ? "对话记录" : "日记信息"}加载失败。${diaryReadFailure(error)}` },
         ...(missing ? { entry: null, messages: null, overlays: [], sending: false, mutation: null } : {}) });
     } finally {
       if (owns()) { read = null; publish({ loading: false }); queue(); }
@@ -90,9 +90,9 @@ export function createDiaryChatController(deps: { getEntry: typeof getDiaryChatE
       if (!owns()) throw new DiaryMessageActionError("对话已切换，请在原日记中刷新核对。");
       const messages = await refresh();
       if (!owns()) throw new DiaryMessageActionError("对话已切换，请在原日记中刷新核对。");
-      if (rejected || !messages) throw new DiaryMessageActionError(content === null ? "删除结果尚未确认，请刷新核对，不会自动重复提交。" : "操作结果尚未确认，请刷新核对。编辑内容已保留，不会自动重复提交。");
+      if (rejected || !messages) throw new DiaryMessageActionError(content === null ? "删除结果尚未确认，请刷新核对。" : "操作结果尚未确认，请刷新核对，编辑内容已保留。");
       const saved = messages.find(row => row.entryId === entryId && row.id === original.id);
-      if (content === null ? !!saved : !saved || saved.role !== "user" || saved.content !== content) throw new DiaryMessageActionError(!saved && content !== null ? "消息已不存在，编辑内容已保留。请关闭并刷新核对。" : "历史读回与操作结果不一致，请刷新核对。编辑内容已保留。");
+      if (content === null ? !!saved : !saved || saved.role !== "user" || saved.content !== content) throw new DiaryMessageActionError(!saved && content !== null ? "消息已不存在，编辑内容已保留。请关闭并刷新核对。" : "最新内容与操作结果不一致，请刷新核对，编辑内容已保留。");
     } finally { if (owns()) { mutationAbort = null; publish({ mutation: null }); queue(); } }
   }
   return {

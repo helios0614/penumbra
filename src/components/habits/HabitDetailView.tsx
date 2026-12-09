@@ -237,16 +237,16 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack, writes }
         {state.expired ? (
           <section className="mist-glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-3.5">
             <p role="alert" className="text-sm text-muted-strong">
-              登录状态不可用，请登录后重新读取。
+              登录状态不可用，请登录后重试。
             </p>
             <Button type="button" variant="soft-primary" size="compact" onClick={state.retrySession}>
-              重新读取
+              重试
             </Button>
           </section>
         ) : state.loading && !detail ? (
           <section className="mist-glass flex items-center justify-center gap-2 rounded-[24px] px-4 py-10 text-sm text-muted-strong" role="status">
             <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-            正在读取习惯详情…
+            正在加载习惯详情…
           </section>
         ) : state.error && !detail ? (
           <section className="mist-glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-4">
@@ -263,7 +263,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack, writes }
               <div className="mist-glass flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs text-muted-strong" role="status">
                 <span className="min-w-0 flex-1">{state.refreshError}</span>
                 <Button type="button" variant="soft-primary" size="compact" onClick={() => void state.refreshAll()}>
-                  重新刷新
+                  重试
                 </Button>
               </div>
             )}
@@ -377,7 +377,7 @@ export function HabitDetailView({ habitId, initialBusinessDate, onBack, writes }
             setHabitEditBusy(false);
             if (result.ok) {
               setEditingHabit(false);
-              toast.show({ type: "success", text: "已更新习惯配置", dedupeKey: "habit-edit" });
+              toast.show({ type: "success", text: "已保存习惯设置", dedupeKey: "habit-edit" });
             } else if (result.error) {
               setHabitEditError(result.error);
             }

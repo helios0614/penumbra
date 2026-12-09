@@ -74,14 +74,14 @@ export function createDiaryActions(options: {
       const saved = await deps.getArchivedDiary(editor.baseline.id, editor.baseline.date, { signal: abort.signal });
       if (disposed || abort.signal.aborted) return false;
       if (!sameDiaryDraft(diaryDraft(saved), editor.draft)) {
-        publish({ editor: { ...getState().editor!, busy: null, uncertain: true, error: "读回内容不一致，尚未确认保存。草稿已保留，请先核对结果。" } });
+        publish({ editor: { ...getState().editor!, busy: null, uncertain: true, error: "保存后的内容与预期不一致，草稿已保留，请先核对结果。" } });
         return false;
       }
       accept(saved, editor.draft); return true;
     } catch (error) {
       if (disposed || abort.signal.aborted) return false;
       const uncertain = sent && (accepted || diaryWriteUncertain(error));
-      publish({ editor: { ...getState().editor!, busy: null, uncertain, error: uncertain ? "保存结果未知，草稿已保留。请先核对，勿重复提交。" : sent ? "保存失败，草稿已保留，请稍后重试。" : "暂时无法读取日记，本次未保存。草稿已保留，请重试。" } });
+      publish({ editor: { ...getState().editor!, busy: null, uncertain, error: uncertain ? "保存结果尚未确认，草稿已保留，请先核对后再试。" : sent ? "保存失败，草稿已保留，请稍后重试。" : "暂时无法加载日记，本次未保存。草稿已保留，请重试。" } });
       return false;
     } finally { if (write === abort) write = null; }
   }
@@ -97,7 +97,7 @@ export function createDiaryActions(options: {
       updateFeed({ enabled, loading: false, uncertain, error: uncertain ? "上次切换结果仍未确认，请稍后核对。" : null });
       return true;
     } catch {
-      if (!disposed && !abort.signal.aborted && seq === feedSeq) updateFeed({ loading: false, error: "无法读取自动投喂设置，请重新读取。" });
+      if (!disposed && !abort.signal.aborted && seq === feedSeq) updateFeed({ loading: false, error: "无法加载自动投喂设置，请重试。" });
       return false;
     } finally { if (feedRead === abort) feedRead = null; }
   }

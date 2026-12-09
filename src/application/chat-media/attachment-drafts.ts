@@ -56,7 +56,7 @@ export function createAttachmentDraftStore(overrides: Partial<Dependencies> = {}
       const uploaded = await deps.upload(before.file, abort.signal);
       if (current()) update(entry, { ...entry.item, status: "uploaded", uploaded, error: null });
     } catch {
-      if (current()) update(entry, { ...entry.item, status: "failed", error: "上传未确认，文件已保留。请检查网络和文件后显式重试。" });
+      if (current()) update(entry, { ...entry.item, status: "failed", error: "上传失败，文件已保留，请检查网络后重试。" });
     } finally { if (entry.abort === abort) entry.abort = null; }
   };
   const remove = (owner: string, id: string) => {

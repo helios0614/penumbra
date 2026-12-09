@@ -44,11 +44,11 @@ export function uncertainFailure(error: unknown): boolean {
 export function failureText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401 || error.status === 403) return "当前会话无权访问，请检查登录状态后重试。";
-    if (error.status === 409) return "服务端拒绝本次操作：可能已有任务、完整正文或时段冲突，请重新读取记录和日志。";
+    if (error.status === 409) return "本次操作未能执行：可能已有任务、完整正文或时段冲突，请刷新记录和日志。";
     if (error.status === 404) return "记录已不存在，请刷新列表。";
-    if (error.status === 502) return "主模型生成未完成（502），请查看日志并重新读取已保存正文。";
-    if (error.status === 400 || error.status === 422) return "请求未通过后端校验，请核对日期、时段和辅助摘要。";
+    if (error.status === 502) return "主模型生成未完成，请查看日志并刷新正文。";
+    if (error.status === 400 || error.status === 422) return "请求校验未通过，请核对日期、时段和辅助摘要。";
   }
   if (error instanceof QuickNoteContractError) return error.message;
-  return "请求失败，请检查连接后重试读取。";
+  return "请求失败，请检查连接后重试。";
 }

@@ -14,7 +14,7 @@ export interface ModelSelectionEditor {
   commit(value?: ModelDraft): void;
   refresh(): Promise<unknown>;
 }
-const protocolName = (value: string) => ({ openai_chat_completions: "OpenAI 格式", anthropic_messages: "Anthropic 格式" })[value] ?? "其他接口格式";
+const protocolName = (value: string) => ({ openai_chat_completions: "OpenAI", anthropic_messages: "Anthropic" })[value] ?? "其他协议";
 const quickKey = (connectionId: string | undefined, model: string) => JSON.stringify([connectionId, model]);
 const modelLabel = (model: string, connection: string) => <span className="grid min-w-0 gap-0.5 text-left">
   <span data-model-name title={model} className="whitespace-normal break-words [overflow-wrap:anywhere]">{model || "填写模型名称"}</span>
@@ -125,9 +125,7 @@ export function ModelSelectionPanel({ configuration, ownerId, editor, canSave, c
         </label>
         {!explicitSave && editor.dirty && <p className="text-xs text-muted-foreground">编辑完成后自动应用。</p>}
         {!explicitSave && diagnostic && <div className="space-y-1 break-all text-xs text-muted-foreground">
-          <p>状态详情：{diagnostic}</p>
-          {saved && <dl className="grid gap-1"><dt>连接标识</dt><dd>{saved.connectionId ?? saved.profileId}</dd>
-            <dt>接口标识</dt><dd>{saved.protocol ?? "兼容格式"}</dd></dl>}
+          {saved && <dl className="grid gap-1"><dt>协议</dt><dd>{saved.protocol ? protocolName(saved.protocol) : "兼容格式"}</dd></dl>}
         </div>}
       </div>}
     </details>}

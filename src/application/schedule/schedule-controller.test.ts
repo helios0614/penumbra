@@ -33,7 +33,7 @@ describe("schedule page read and mutation ownership", () => {
     expect(await c.act("sch_1", "cancel")).toBe(true);
     expect(c.getState().items.find((item) => item.id === "sch_1")?.status).toBe("cancelled");
     expect(api.mutateSchedule).toHaveBeenCalledWith("sch_1", "cancel", expect.anything());
-    expect(c.getState().feedback?.text).toBe(kind === "monitor" ? "查岗已标记取消" : "已取消"); c.dispose();
+    expect(c.getState().feedback?.text).toBe(kind === "monitor" ? "查岗已取消" : "已取消"); c.dispose();
   });
   it("completes and restores TODO without turning its time into a deadline", async () => {
     const { controller: c, api } = setup(); await c.refresh();
@@ -57,7 +57,7 @@ describe("schedule page read and mutation ownership", () => {
     expect(await c.create("new")).toBe(false);
     setRows([{ ...row(), content: "new" }]); await c.refresh();
     expect(await c.create("new")).toBe(false); expect(api.createSchedule).toHaveBeenCalledTimes(1);
-    expect(c.getState().issue?.text).toContain("创建结果未知"); expect(c.getState().feedback).toBeNull(); c.dispose();
+    expect(c.getState().issue?.text).toContain("创建结果尚未确认"); expect(c.getState().feedback).toBeNull(); c.dispose();
   });
   it("retains acknowledgement/read failure for explicit GET-only verification", async () => {
     const { controller: c, api } = setup(); await c.refresh();
@@ -162,7 +162,7 @@ describe("scheduled check boundaries", () => {
     const first = c.create("看看", "2026-10-19 22:00");
     expect(await c.create("看看", "2026-10-19 22:00")).toBe(false);
     write.reject(new ApiError("timeout", 0, undefined, "TIMEOUT")); expect(await first).toBe(false);
-    await c.checkIssue(); expect(c.getState().issue?.text).toContain("创建结果未知");
+    await c.checkIssue(); expect(c.getState().issue?.text).toContain("创建结果尚未确认");
     expect(await c.create("看看", "2026-10-19 22:00")).toBe(false);
     expect(api.createSchedule).toHaveBeenCalledOnce(); expect(c.getState().feedback).toBeNull(); c.dispose();
   });

@@ -261,15 +261,15 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
           {home.expired ? (
             <section className="mist-glass flex flex-wrap items-center justify-between gap-3 rounded-[24px] px-4 py-3.5">
               <p role="alert" className="text-sm text-muted-strong">
-                登录状态不可用，请登录后重新读取。
+                登录状态不可用，请登录后重试。
               </p>
               <Button type="button" variant="soft-primary" size="compact" onClick={home.retrySession}>
-                重新读取
+                重试
               </Button>
             </section>
           ) : home.loading && !overview ? (
             <SkeletonRegion
-              label="正在读取今日打卡…"
+              label="正在加载今日打卡…"
               className="mist-glass divide-y divide-border/50 rounded-[24px] px-4 py-2 sm:px-5"
             >
               {[0, 1, 2].map((item) => (
@@ -309,7 +309,7 @@ export function HabitsView({ onBack }: { readonly onBack: () => void }) {
                     size="compact"
                     onClick={() => void home.refreshOverview({ silentOnError: true })}
                   >
-                    重新刷新
+                    重试
                   </Button>
                 </div>
               )}

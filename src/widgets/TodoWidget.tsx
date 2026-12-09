@@ -58,7 +58,7 @@ export function TodoWidget() {
 
       {/* 统计 */}
       <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-sm">
-        <span className="text-xs text-muted-foreground">示例清单 · 未同步</span>
+        <span className="text-xs text-muted-foreground">本地示例</span>
         <span className="font-medium text-foreground">
           {todos.filter(t => t.done).length}/{todos.length}
         </span>

@@ -24,7 +24,7 @@ export function QuickNoteConfig({ config, loading, onReload, onRead }: {
         <p className="break-words">业务时区：{config.timeZone} · 日界：{cutoff(config.dayBoundaryHour)}</p>
         <ul className="space-y-2">{config.hours.map((h) => <li key={h} className="break-words">{config.labels[String(h)] || "未命名"} · 截止 {cutoff(h)}</li>)}</ul>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" className="h-11 gap-2 px-2 text-xs text-muted-foreground hover:text-foreground" disabled={loading} onClick={onReload}><RefreshCw className="size-3.5" aria-hidden="true" />重新读取配置</Button>
+          <Button variant="ghost" className="h-11 gap-2 px-2 text-xs text-muted-foreground hover:text-foreground" disabled={loading} onClick={onReload}><RefreshCw className="size-3.5" aria-hidden="true" />刷新配置</Button>
           <Button ref={editButton} variant="outline" size="comfortable" disabled={loading} onClick={() => setEditing(true)}>编辑配置</Button>
         </div>
       </div>}
@@ -40,7 +40,7 @@ function QuickNoteConfigEditor({ onClose, onRead }: { readonly onClose: () => vo
   onReadRef.current = onRead;
   useEffect(() => {
     if (state.saved && !prevSaved.current) {
-      toast.show({ type: "success", text: "配置已保存，并已重新读取服务端结果。" });
+      toast.show({ type: "success", text: "配置已保存" });
     }
     prevSaved.current = state.saved;
   }, [state.saved, toast]);
@@ -61,7 +61,7 @@ export function QuickNoteConfigForm({ state, controller, onClose }: {
   const locked = busy || state.needsReadback;
   return <form className="space-y-4 pb-4 text-sm" aria-label="编辑时段配置" aria-busy={busy} aria-describedby={state.error ? "quick-note-config-error" : undefined} noValidate onSubmit={(event) => { event.preventDefault(); void controller?.save(); }}>
     {state.config && <p className="break-words text-xs leading-5 text-muted-strong">业务时区：{state.config.timeZone} · 日界：{cutoff(state.config.dayBoundaryHour)}</p>}
-    {state.phase === "loading" && <LoadingStatus label="正在读取服务端配置…" />}
+    {state.phase === "loading" && <LoadingStatus label="正在加载配置…" />}
     {state.draft && <>
       <div className="space-y-3 border-t border-border/60 pt-3">
         {state.draft.map((row, index) => <fieldset key={index} disabled={locked} className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem] gap-3 sm:grid-cols-2" aria-label={`第 ${index + 1} 个时段`}>
@@ -82,7 +82,7 @@ export function QuickNoteConfigForm({ state, controller, onClose }: {
       {!state.draft && !busy && <Button type="button" variant="outline" size="comfortable" onClick={() => void controller?.load()}>重试加载</Button>}
       {state.needsReadback && <Button type="button" variant="outline" size="comfortable" disabled={busy} onClick={() => void controller?.verify()}>{state.phase === "verifying" ? "正在核对…" : "核对保存结果"}</Button>}
       <Button type="button" variant="ghost" size="comfortable" disabled={busy} onClick={onClose}>{state.saved ? "完成" : "取消"}</Button>
-      {state.draft && <Button type="submit" size="comfortable" disabled={locked || !controller} aria-busy={busy}>{state.phase === "saving" ? "保存中…" : state.phase === "verifying" ? "正在读回…" : "保存配置"}</Button>}
+      {state.draft && <Button type="submit" size="comfortable" disabled={locked || !controller} aria-busy={busy}>{state.phase === "saving" ? "保存中…" : state.phase === "verifying" ? "核对中…" : "保存配置"}</Button>}
     </div>
   </form>;
 }

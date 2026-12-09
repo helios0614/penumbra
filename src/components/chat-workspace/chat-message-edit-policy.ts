@@ -17,7 +17,7 @@ export function messageEditWorkspaceReason(state: ChatWorkspaceControllerState, 
   if (state.status !== "ready" || !state.workspace.history || !state.workspace.selectedConversationId) return "会话尚未就绪。";
   if (state.pendingConversationId || state.conversationMutation || state.historyNavigationPending) return "正在更新会话，请稍后编辑。";
   execution = scopedChatExecution(execution, state.workspace.selectedConversationId);
-  if (isCurrentSendUser(execution, messageId)) return "当前请求的 User 消息须等执行终结后编辑。";
+  if (isCurrentSendUser(execution, messageId)) return "请等待当前回复完成后再编辑这条消息。";
   return null;
 }
 

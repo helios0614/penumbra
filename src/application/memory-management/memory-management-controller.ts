@@ -93,7 +93,7 @@ export function createMemoryManagementController(list: MemoryListController, api
           else if (action.kind === "delete") await api.deleteMemory(id, options);
           else if (action.kind === "resummarize") await api.resummarizeMemory(id, options);
           else return api.deleteAndRequeueMemory(id, options);
-        }, "请求已完成，但记忆列表暂时无法刷新。请重新读取列表。");
+        }, "请求已完成，但记忆列表暂时无法刷新，请手动刷新。");
         if (disposed) return false;
         if (task) { addTask(task); void refreshTask(task.id, true); }
         success = true;
@@ -124,7 +124,7 @@ export function createMemoryManagementController(list: MemoryListController, api
       publish({ digestPending: true, digestError: null, digestResult: null });
       const sourceIds = invalidateSources();
       try {
-        const result = await list.runWrite("__memory_digest__", api.digestMemories, "总结请求已结束，但列表暂时无法同步，请重新读取列表核对。");
+        const result = await list.runWrite("__memory_digest__", api.digestMemories, "总结请求已结束，但列表暂时无法同步，请刷新列表核对。");
         publish({ digestResult: result });
       } catch (error) { publish({ digestError: memoryManagementError(error) }); }
       finally {

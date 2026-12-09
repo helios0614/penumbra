@@ -229,7 +229,7 @@ describe("Quick Note page presentation", () => {
     expect(configuration).not.toContain("当前为只读配置入口");
     expect(configuration).not.toMatch(/<details[^>]*open|<input/);
     const reloadButton = configuration.match(/<button\b[^>]*>[\s\S]*?<\/button>/)?.[0];
-    expect(reloadButton).toContain("重新读取配置");
+    expect(reloadButton).toContain("刷新配置");
     expect(reloadButton).toContain("lucide-refresh-cw");
     expect(reloadButton).toContain("size-3.5");
     expect(reloadButton).toContain("h-11");

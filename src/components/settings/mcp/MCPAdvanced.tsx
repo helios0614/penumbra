@@ -16,7 +16,7 @@ export function MCPAdvanced() {
     if (lock.current || !validDepth(value)) return;
     lock.current = true;
     const result = await write.run(signal => saveDepth(value, signal)); lock.current = false;
-    if (result !== undefined) { setSnapshot(result); toast.show({ type: "success", text: "已保存并重新读取核对。" }); }
+    if (result !== undefined) { setSnapshot(result); toast.show({ type: "success", text: "已保存" }); }
   };
   return <details data-mcp-advanced className="group border-y border-border/60"><summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring sm:px-5 [&::-webkit-details-marker]:hidden"><ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90 group-open:text-primary-ink motion-reduce:transition-none" /><span>高级设置</span><span data-mcp-depth-summary className="ml-auto text-xs font-normal text-muted-foreground">追加深度 · {snapshot ?? (read.state.error ? "未读取" : "读取中…")}</span></summary><div className="space-y-3 px-4 pb-4 pt-1 text-xs sm:px-5">
     <p className="leading-relaxed text-muted-foreground">限制 MCP 工具结果后的链式追加深度，默认 5。0 允许保存，不会关闭 MCP 全局开关。</p>

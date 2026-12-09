@@ -48,11 +48,11 @@ describe("legacy whole-message text edit contract", () => {
   });
   it.each([{}, { ok: false }, null])("rejects invalid PUT acknowledgment %j", async ack => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(response(messageWire())).mockResolvedValueOnce(response(ack)));
-    await expect(editMessageContent(mapMessage(messageWire()), "edited")).rejects.toThrow("尚未确认保存");
+    await expect(editMessageContent(mapMessage(messageWire()), "edited")).rejects.toThrow("保存暂未确认");
   });
   it.each(["system", "tool", "cam_trigger"])("never mutates noneditable role %s", async role => {
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
-    await expect(editMessageContent(mapMessage(messageWire({ role })), "edited")).rejects.toThrow("持久化身份");
+    await expect(editMessageContent(mapMessage(messageWire({ role })), "edited")).rejects.toThrow("不可编辑");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

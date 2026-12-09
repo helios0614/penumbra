@@ -36,7 +36,8 @@ describe("Activity infrequent linkage diagnostics", () => {
     const tree = ActivityLinkageDetails({ state, controller: { loadLegacy, setVisibility } as unknown as ActivityController });
     const html = renderToStaticMarkup(tree);
     expect(html).toContain("暂不可用"); expect(html).toContain("暂时无法确认是否开启"); expect(html).not.toContain("已关闭");
-    expect(html).toMatch(/<details[^>]*><summary[^>]*>排查信息<\/summary><p[^>]*>读取失败 HTTP_ERROR 503 独立诊断详情/);
+    expect(html).toMatch(/<details[^>]*><summary[^>]*>排查信息<\/summary><p[^>]*>AI 活动参考：独立诊断详情/);
+    expect(html).not.toContain("HTTP_ERROR"); expect(html).not.toContain("503");
     const retry = elements(tree).find((element) => element.type === Button)!;
     expect(retry.props.children).toBe("重新确认"); (retry.props.onClick as () => void)();
     expect(loadLegacy).toHaveBeenCalledOnce(); expect(setVisibility).not.toHaveBeenCalled();
@@ -48,8 +49,8 @@ describe("Activity infrequent linkage diagnostics", () => {
     expect(ActivityLinkageDetails({ state, controller: null })).toBeNull();
     const html = renderToStaticMarkup(<ActivityPageFeedback state={state} controller={null} connection="connected" reconnect={vi.fn()} />);
     expect(html).toContain("连接异常，部分信息暂不可用");
-    expect(html.match(/AI 活动参考：暂时无法确认状态/g)).toHaveLength(1); expect(html.match(/联动诊断详情/g)).toHaveLength(1);
-    expect(html).not.toContain("重新确认"); expect(html).toContain(">重新读取<");
+    expect(html.match(/AI 活动参考：暂时无法确认状态/g)).toHaveLength(1); expect(html.match(/网络连接异常/g)).toHaveLength(2);
+    expect(html).not.toContain("重新确认"); expect(html).toContain(">刷新<");
   });
   it("keeps an unrelated linkage failure discoverable even alongside a different shared failure", () => {
     const state = { ...INITIAL_ACTIVITY_STATE, phone: failed(new ApiError("offline", 0)), dates: failed(new ApiError("offline", 0)), legacyEnabled: failed(new ApiError("independent", 503)) };

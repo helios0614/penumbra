@@ -29,14 +29,14 @@ export interface ArchivedDiary {
 
 export class DiaryContractError extends Error {
   constructor() {
-    super("日记读取结果不符合约定，请重新读取。");
+    super("日记数据格式异常，请刷新重试。");
     this.name = "DiaryContractError";
   }
 }
 
 export class DiaryUnavailableError extends Error {
   constructor() {
-    super("这篇日记已不存在，或尚无有效的归档正文。请返回日历重新读取。");
+    super("这篇日记已不存在，或尚无有效的归档正文。请返回日历刷新。");
     this.name = "DiaryUnavailableError";
   }
 }

@@ -98,6 +98,6 @@ describe("menstrual read client", () => {
 
   it("never uses a raw error payload as UI text", () => {
     expect(menstrualReadError(new ApiError("private content", 503, { detail: { code: "main_migration_only" } }))).toBe("服务正在维护，请稍后重试。");
-    expect(menstrualReadError(new ApiError("private content", 500, { detail: { code: "unknown" } }))).toBe("暂时无法读取，请重试。");
+    expect(menstrualReadError(new ApiError("private content", 500, { detail: { code: "unknown" } }))).toBe("暂时无法加载，请重试。");
   });
 });

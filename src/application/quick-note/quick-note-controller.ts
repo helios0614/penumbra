@@ -48,7 +48,7 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
             publish({ data: { items }, page: 1, status: "success", error: null, ...(state.notice?.reconcile ? { notice: null } : {}) });
             return true;
           }
-          if (items.length === previousSize) throw new QuickNoteContractError("无法完整读取这一天的速记，请重新读取记录。");
+          if (items.length === previousSize) throw new QuickNoteContractError("无法完整加载这一天的速记，请刷新重试。");
         }
       } catch (error) {
         if (disposed || seq !== listSeq) return null;
@@ -78,7 +78,7 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
       publish({ config, date, configLoading: false });
       await load(true);
     } catch (error) {
-      if (!disposed && seq === configSeq) publish({ configLoading: false, configError: `无法读取有效时段配置。${failureText(error)}` });
+      if (!disposed && seq === configSeq) publish({ configLoading: false, configError: `无法加载有效时段配置。${failureText(error)}` });
     }
   }
 
@@ -111,12 +111,12 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
       const text = kind === "backfill" ? "已提交补写请求" : kind === "delete" ? "已删除" : kind === "step1" ? "Step 1 已完成" : "Step 2 已完成";
       const description = kind === "step1" ? "原正文已清空，可继续重跑 Step 2" : undefined;
       const synced = await load(false, true);
-      if (generation === feedbackGeneration) publish({ notice: synced === false ? { tone: "error", text: `${text}。${description ? `${description}。` : ""}重新读取失败，请刷新记录核对；无需再次发起操作。`, reconcile: true } : { tone: "info", text, description, toast: kind === "backfill" ? "info" : "success" } });
+      if (generation === feedbackGeneration) publish({ notice: synced === false ? { tone: "error", text: `${text}。${description ? `${description}。` : ""}列表刷新失败，请手动刷新核对。`, reconcile: true } : { tone: "info", text, description, toast: kind === "backfill" ? "info" : "success" } });
       return generation === feedbackGeneration && synced !== false;
     } catch (error) {
       if (disposed) return false;
       const uncertain = uncertainFailure(error);
-      const text = uncertain ? "操作结果暂时无法确认，已尝试重新读取记录核对。请查看日志与正文，勿重复提交来恢复读取失败。" : failureText(error);
+      const text = uncertain ? "操作结果暂时无法确认，已尝试刷新记录核对。请查看日志与正文，勿重复提交。" : failureText(error);
       await load(false, true);
       if (generation === feedbackGeneration) publish({ notice: uncertain ? { tone: "error", text } : { tone: "error", text, toast: "error" } });
       return false;
@@ -137,7 +137,7 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
       const latest = await deps.readQuickNote(editor.baseline, { signal: abort.signal });
       if (disposed) return;
       if (!latest || !sameSavedNote(latest, editor.baseline)) {
-        publish({ editor: { ...editor, conflict: latest, error: latest ? "服务端内容已变化，草稿已保留。请核对最新正文后决定是否覆盖。" : "记录已删除，草稿已保留，请复制备份。" } });
+        publish({ editor: { ...editor, conflict: latest, error: latest ? "已有较新内容，草稿已保留。请核对最新正文后决定是否覆盖。" : "记录已删除，草稿已保留，请复制备份。" } });
         return;
       }
       sent = true;
@@ -147,7 +147,7 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
       await load(false, true);
     } catch (error) {
       if (disposed) return;
-      publish({ editor: { ...editor, uncertain: sent && uncertainFailure(error), error: sent && uncertainFailure(error) ? "保存结果暂时无法确认，草稿已保留。请先核对服务端正文。" : failureText(error) } });
+      publish({ editor: { ...editor, uncertain: sent && uncertainFailure(error), error: sent && uncertainFailure(error) ? "保存结果暂时无法确认，草稿已保留。请先核对最新正文。" : failureText(error) } });
       if (sent && uncertainFailure(error)) await verifyEditor();
     } finally {
       writeAbort = null;
@@ -168,9 +168,9 @@ export function createQuickNoteController(deps = client, now = () => Date.now())
       if (latest && normalizeOutput(latest.output) === editor.draft) {
         publish({ editor: null, notice: { tone: "info", text: "已核对，正文已保存", toast: "success" } });
         await load(false, true);
-      } else publish({ editor: { ...editor, uncertain: false, conflict: latest && !sameSavedNote(latest, editor.baseline) ? latest : null, error: latest ? "尚未确认草稿已保存，请核对服务端正文。草稿仍保留。" : "记录已删除，草稿已保留，请复制备份。" } });
+      } else publish({ editor: { ...editor, uncertain: false, conflict: latest && !sameSavedNote(latest, editor.baseline) ? latest : null, error: latest ? "尚未确认草稿已保存，请核对最新正文，草稿仍保留。" : "记录已删除，草稿已保留，请复制备份。" } });
     } catch {
-      publish({ editor: { ...editor, uncertain: true, error: "重新读取失败，无法确认保存结果。草稿已保留，请再次核对。" } });
+      publish({ editor: { ...editor, uncertain: true, error: "刷新失败，无法确认保存结果。草稿已保留，请再次核对。" } });
     } finally {
       if (own) { writeAbort = null; publish({ pending: null }); }
     }

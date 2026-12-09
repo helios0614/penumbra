@@ -56,7 +56,7 @@ export function createDiaryExtractionController(onSaved: (entry: ArchivedDiary) 
       publish({ busy: false });
       if (source) return open(source, date);
       publish({ error: "暂未找到可提取正文的 AI 消息。" });
-    } catch { if (owns()) publish({ error: "暂时无法读取对话，请稍后再试。" }); }
+    } catch { if (owns()) publish({ error: "暂时无法加载对话，请稍后再试。" }); }
     finally { if (owns()) { request = null; publish({ busy: false }); } }
     return false;
   }
@@ -92,7 +92,7 @@ export function createDiaryExtractionController(onSaved: (entry: ArchivedDiary) 
       const saved = await deps.getArchivedDiary(preview.source.entryId, preview.date, { signal: abort.signal });
       if (!owns()) return false;
       if (!matches(saved, preview, input)) {
-        publish({ uncertain: true, error: "读回内容不一致，草稿已保留，请先核对结果。" }); return false;
+        publish({ uncertain: true, error: "保存后的内容与预期不一致，草稿已保留，请先核对结果。" }); return false;
       }
       publish({ preview: null, uncertain: false, error: null }); onSaved(saved); return true;
     } catch (error) {
