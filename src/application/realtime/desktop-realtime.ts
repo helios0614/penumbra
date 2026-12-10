@@ -12,6 +12,7 @@ export type DesktopFloatingWindowBridge = {
   readonly version?: 1;
   readonly nativeVibrancy?: boolean;
   getInitialState?(): { readonly mode?: FloatingChatMode; readonly topmost?: boolean };
+  takeWakeFocus?(): boolean;
   setMode?(mode: FloatingChatMode): Promise<void>;
   setTopmost?(enabled: boolean): Promise<void>;
   hide?(): Promise<void>;
@@ -25,6 +26,7 @@ type DesktopBridge = {
   next(ticket: number): Promise<Packet>;
   unsubscribe(ticket: number): Promise<void>;
   reading?(conversationId: string | null): Promise<void>;
+  hasNotification?(): boolean;
   takeNotification?(): DesktopMessageTarget | undefined;
   logout?(): Promise<void>;
   floatingWindow?: DesktopFloatingWindowBridge;

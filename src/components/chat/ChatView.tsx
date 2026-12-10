@@ -375,12 +375,25 @@ export function ChatWorkspaceView({
     window.addEventListener("resize", syncNarrow);
     return () => window.removeEventListener("resize", syncNarrow);
   }, [floating]);
-  useEffect(() => {
-    if (floating?.focusToken) senderRef.current?.focus?.();
-  }, [floating?.focusToken]);
+  const lastFocusedTokenRef = useRef(0);
   useEffect(() => { setEditingMessage(null); }, [draftOwner]);
   // A valid draft owner permits editing independently of model/execution readiness.
   const draftEditable = state.status === "ready" && draftOwner !== null && onSend !== undefined;
+  useEffect(() => {
+    const token = floating?.focusToken ?? 0;
+    if (!token) {
+      lastFocusedTokenRef.current = 0;
+      return;
+    }
+    if (token === lastFocusedTokenRef.current || !draftEditable || desktopJump) return;
+    if (!senderRef.current?.focus) return;
+    lastFocusedTokenRef.current = token;
+    senderRef.current.focus();
+    const frame = requestAnimationFrame(() => {
+      if (lastFocusedTokenRef.current === token) senderRef.current?.focus?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [desktopJump, draftEditable, floating?.focusToken]);
   const receiveFiles = useCallback((files: readonly File[]) => {
     if (draftOwner && ownerRef.current === draftOwner) media.store.add(draftOwner, files);
   }, [draftOwner, media.store]);

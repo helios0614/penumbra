@@ -1,7 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 
-import { getDesktopFloatingBridge, type FloatingChatMode } from "@/application/realtime/desktop-realtime";
+import {
+  getDesktopFloatingBridge,
+  getDesktopRealtimeBridge,
+  type FloatingChatMode,
+} from "@/application/realtime/desktop-realtime";
 import { ToastProvider, useToast } from "@/components/ui/toast";
 import { getDesktopAppPath } from "@/lib/app-paths";
 import type { FloatingChatChromeProps } from "./floating-chat-types";
@@ -37,9 +41,27 @@ function FloatingChatPageContent({
   const [focusToken, setFocusToken] = useState(0);
 
   useEffect(() => {
-    const handleWakeFocus = () => setFocusToken((token) => token + 1);
+    const consumeWakeFocus = () => {
+      const shouldFocus = getDesktopFloatingBridge()?.takeWakeFocus?.() === true;
+      if (shouldFocus && !getDesktopRealtimeBridge()?.hasNotification?.()) {
+        setFocusToken((token) => token + 1);
+      }
+    };
+    const handleWakeFocus = () => {
+      getDesktopFloatingBridge()?.takeWakeFocus?.();
+      if (getDesktopRealtimeBridge()?.hasNotification?.()) return;
+      setFocusToken((token) => token + 1);
+    };
+    const handleCancelFocus = () => setFocusToken(0);
+    consumeWakeFocus();
     window.addEventListener("penumbra-floating-focus", handleWakeFocus);
-    return () => window.removeEventListener("penumbra-floating-focus", handleWakeFocus);
+    window.addEventListener("penumbra-floating-cancel-focus", handleCancelFocus);
+    window.addEventListener("penumbra-desktop-notification", handleCancelFocus);
+    return () => {
+      window.removeEventListener("penumbra-floating-focus", handleWakeFocus);
+      window.removeEventListener("penumbra-floating-cancel-focus", handleCancelFocus);
+      window.removeEventListener("penumbra-desktop-notification", handleCancelFocus);
+    };
   }, []);
 
   const onToggleMode = useCallback(() => {
