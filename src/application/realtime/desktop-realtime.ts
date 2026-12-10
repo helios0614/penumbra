@@ -9,6 +9,8 @@ export type DesktopMessageTarget = { readonly conversationId: string; readonly m
 export type FloatingChatMode = "compact" | "full";
 
 export type DesktopFloatingWindowBridge = {
+  readonly version?: 1;
+  readonly nativeVibrancy?: boolean;
   getInitialState?(): { readonly mode?: FloatingChatMode; readonly topmost?: boolean };
   setMode?(mode: FloatingChatMode): Promise<void>;
   setTopmost?(enabled: boolean): Promise<void>;
@@ -30,6 +32,7 @@ type DesktopBridge = {
 
 type DesktopWindow = Pick<Window, "location"> & {
   __PENUMBRA_DESKTOP_REALTIME__?: DesktopBridge;
+  __PENUMBRA_DESKTOP_FLOATING__?: DesktopFloatingWindowBridge;
 };
 
 export function getDesktopRealtimeBridge(page: DesktopWindow | undefined = globalThis.window) {
@@ -38,6 +41,10 @@ export function getDesktopRealtimeBridge(page: DesktopWindow | undefined = globa
 }
 
 export function getDesktopFloatingBridge(page: DesktopWindow | undefined = globalThis.window) {
+  const standalone = page?.__PENUMBRA_DESKTOP_FLOATING__;
+  if (standalone?.version === 1 && page?.location.protocol === "https:") {
+    return standalone;
+  }
   return getDesktopRealtimeBridge(page)?.floatingWindow;
 }
 

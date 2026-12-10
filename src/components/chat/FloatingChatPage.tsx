@@ -108,11 +108,14 @@ function FloatingChatPageContent({
     onStartDragging,
   }), [mode, topmost, focusToken, onToggleMode, onToggleTopmost, onHide, onOpenMain, onStartDragging]);
 
+  const nativeVibrancy = getDesktopFloatingBridge()?.nativeVibrancy === true;
+
   return (
     <div
       ref={viewportRef}
       data-floating-chat=""
       data-floating-mode={mode}
+      data-native-vibrancy={nativeVibrancy ? "true" : undefined}
       className="floating-chat-root"
     >
       <Suspense

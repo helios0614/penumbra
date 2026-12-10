@@ -128,6 +128,22 @@ describe("floating chat routing and bridge safety", () => {
     expect(getDesktopFloatingBridge({ location: { protocol: "http:" } as Location })).toBeUndefined();
     expect(getDesktopFloatingBridge({ location: { protocol: "https:" } as Location })).toBeUndefined();
   });
+
+  it("supports standalone __PENUMBRA_DESKTOP_FLOATING__ on HTTPS without realtime transport", () => {
+    const standalone = { version: 1 as const, nativeVibrancy: true, hide: vi.fn() };
+    expect(
+      getDesktopFloatingBridge({
+        location: { protocol: "https:" } as Location,
+        __PENUMBRA_DESKTOP_FLOATING__: standalone,
+      }),
+    ).toBe(standalone);
+    expect(
+      getDesktopFloatingBridge({
+        location: { protocol: "http:" } as Location,
+        __PENUMBRA_DESKTOP_FLOATING__: standalone,
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe("ChatWorkspaceView floating surface", () => {
