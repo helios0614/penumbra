@@ -6,6 +6,16 @@ type Packet =
   | { kind: "closed"; code: number };
 
 export type DesktopMessageTarget = { readonly conversationId: string; readonly messageId: string };
+export type FloatingChatMode = "compact" | "full";
+
+export type DesktopFloatingWindowBridge = {
+  getInitialState?(): { readonly mode?: FloatingChatMode; readonly topmost?: boolean };
+  setMode?(mode: FloatingChatMode): Promise<void>;
+  setTopmost?(enabled: boolean): Promise<void>;
+  hide?(): Promise<void>;
+  startDragging?(): Promise<void>;
+  openMain?(target?: { readonly conversationId?: string }): Promise<void>;
+};
 
 type DesktopBridge = {
   version: 1;
@@ -15,6 +25,7 @@ type DesktopBridge = {
   reading?(conversationId: string | null): Promise<void>;
   takeNotification?(): DesktopMessageTarget | undefined;
   logout?(): Promise<void>;
+  floatingWindow?: DesktopFloatingWindowBridge;
 };
 
 type DesktopWindow = Pick<Window, "location"> & {
@@ -24,6 +35,10 @@ type DesktopWindow = Pick<Window, "location"> & {
 export function getDesktopRealtimeBridge(page: DesktopWindow | undefined = globalThis.window) {
   const bridge = page?.__PENUMBRA_DESKTOP_REALTIME__;
   return bridge?.version === 1 && page?.location.protocol === "https:" ? bridge : undefined;
+}
+
+export function getDesktopFloatingBridge(page: DesktopWindow | undefined = globalThis.window) {
+  return getDesktopRealtimeBridge(page)?.floatingWindow;
 }
 
 export function desktopRealtimeFactory(url: string, page: DesktopWindow | undefined = globalThis.window) {

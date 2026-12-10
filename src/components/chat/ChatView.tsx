@@ -71,13 +71,15 @@ import { scopedChatExecution } from "@/components/chat-workspace/chat-sender-pol
 import { useDesktopChatImagePaste } from "./useDesktopChatImagePaste";
 import { useDesktopChatNotifications } from "./useDesktopChatNotifications";
 import { createChatMessageProjector } from "@/components/chat-workspace/presentation/chat-message-presenter";
+import { FloatingChatHeader } from "./FloatingChatHeader";
+import type { FloatingChatChromeProps } from "./floating-chat-types";
 
 const CHAT_HEADER_ACTION_CLASS =
   "shrink-0 text-muted-foreground";
 
 type QuestionSubmission = { readonly messageId: string; readonly reply: QuestionReply };
 
-export function ChatView({ onBack, onOpenSettings }: { readonly onBack?: () => void; readonly onOpenSettings?: (pageId?: string) => void }) {
+export function ChatView({ onBack, onOpenSettings, floating }: { readonly onBack?: () => void; readonly onOpenSettings?: (pageId?: string) => void; readonly floating?: FloatingChatChromeProps }) {
   const recoveryConversation = useRef(pendingChatConversationId());
   const toast = useToast("chat-conversations");
   const workspace = useChatWorkspace({ preferredConversationId: recoveryConversation.current });
@@ -239,6 +241,7 @@ export function ChatView({ onBack, onOpenSettings }: { readonly onBack?: () => v
       onRetryConversationSwitch={workspace.retryConversationSwitch}
       onBack={onBack}
       onOpenSettings={onOpenSettings}
+      floating={floating}
       draftSession={mainChatDraftSession}
       isConversationExecuting={send.isExecutionActive}
       sendState={send.state}
@@ -301,6 +304,7 @@ export interface ChatWorkspaceViewProps {
   readonly realtimeState?: ChatRealtimeState;
   readonly onBack?: () => void;
   readonly onOpenSettings?: (pageId?: string) => void;
+  readonly floating?: FloatingChatChromeProps;
   readonly onCreateConversation?: () => Promise<void>;
   readonly onRenameConversation?: (id: string, title: string) => Promise<void>;
   readonly onDeleteConversation?: (id: string) => Promise<void>;
@@ -333,6 +337,7 @@ export function ChatWorkspaceView({
   realtimeState = { kind: "idle" },
   onBack,
   onOpenSettings,
+  floating,
   onCreateConversation,
   onRenameConversation,
   onDeleteConversation,
@@ -345,6 +350,10 @@ export function ChatWorkspaceView({
   const sendState = scopedChatExecution(suppliedSendState, state.status === "ready" ? state.workspace.selectedConversationId : null);
   const workspaceToast = useToast("chat-workspace");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [floatingSidebarOpen, setFloatingSidebarOpen] = useState(true);
+  const [narrowFloating, setNarrowFloating] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 560 : false,
+  );
   const [modelSelectionPending, setModelSelectionPending] = useState(false);
   const [conversationAction, setConversationAction] = useState<ConversationAction | null>(null);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
@@ -359,6 +368,16 @@ export function ChatWorkspaceView({
   const media = useAttachmentDrafts(ownerRef.current, draftSession?.attachments);
   const pasteScopeRef = useRef<HTMLDivElement>(null);
   const draftOwner = ownerRef.current;
+  useEffect(() => {
+    if (!floating) return;
+    const syncNarrow = () => setNarrowFloating(window.innerWidth < 560);
+    syncNarrow();
+    window.addEventListener("resize", syncNarrow);
+    return () => window.removeEventListener("resize", syncNarrow);
+  }, [floating]);
+  useEffect(() => {
+    if (floating?.focusToken) senderRef.current?.focus?.();
+  }, [floating?.focusToken]);
   useEffect(() => { setEditingMessage(null); }, [draftOwner]);
   // A valid draft owner permits editing independently of model/execution readiness.
   const draftEditable = state.status === "ready" && draftOwner !== null && onSend !== undefined;
@@ -403,7 +422,14 @@ export function ChatWorkspaceView({
   if (state.status === "idle" || state.status === "loading") {
     return (
       <TooltipProvider delay={300}>
-        <ChatWorkspaceLoading onBack={onBack} />
+        {floating ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <FloatingChatHeader floating={floating} title="Penumbra" />
+            <ChatWorkspaceLoading hideChrome />
+          </div>
+        ) : (
+          <ChatWorkspaceLoading onBack={onBack} />
+        )}
       </TooltipProvider>
     );
   }
@@ -411,7 +437,14 @@ export function ChatWorkspaceView({
   if (state.status === "error") {
     return (
       <TooltipProvider delay={300}>
-        <ChatWorkspaceError error={state.error} onRetry={onRetry} onBack={onBack} />
+        {floating ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <FloatingChatHeader floating={floating} title="Penumbra" />
+            <ChatWorkspaceError error={state.error} onRetry={onRetry} hideChrome />
+          </div>
+        ) : (
+          <ChatWorkspaceError error={state.error} onRetry={onRetry} onBack={onBack} />
+        )}
       </TooltipProvider>
     );
   }
@@ -527,94 +560,156 @@ export function ChatWorkspaceView({
     setSheetOpen(false);
   };
 
-  return (
-    <TooltipProvider delay={300}>
-      <ChatShell rootRef={pasteScopeRef} sidebar={<ConversationsList
-          conversations={conversations}
-          onSelect={selectConversation}
-          disabled={navigationLocked}
-          {...listManagement}
-          className="hidden w-[280px] shrink-0 md:flex"
-        />}
-        header={<header className="chat-workspace-header flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background/10 px-2 text-foreground backdrop-blur-xl sm:gap-2 sm:px-4">
-            {onBack && (
+  const sidebarElement = floating ? (
+    floating.mode === "full" && !narrowFloating && floatingSidebarOpen ? (
+      <ConversationsList
+        conversations={conversations}
+        onSelect={selectConversation}
+        disabled={navigationLocked}
+        {...listManagement}
+        className="floating-chat-sidebar flex shrink-0"
+      />
+    ) : undefined
+  ) : (
+    <ConversationsList
+      conversations={conversations}
+      onSelect={selectConversation}
+      disabled={navigationLocked}
+      {...listManagement}
+      className="hidden w-[280px] shrink-0 md:flex"
+    />
+  );
+
+  const headerElement = floating ? (
+    <>
+      <FloatingChatHeader
+        floating={floating}
+        title={selectedConversation?.title ?? "Penumbra"}
+        selectedConversationId={workspace.selectedConversationId}
+        conversations={conversations}
+        onSelectConversation={selectConversation}
+        onCreateConversation={listManagement.onCreate}
+        navigationDisabled={navigationLocked || managementLocked}
+        creatingConversation={listManagement.creating}
+        pendingConversationId={pendingConversationId}
+        executionActive={executionActive}
+        modelLabel={workspace.setup.configuration?.selection?.model ?? workspace.setup.modelLabel ?? null}
+        sidebarOpen={narrowFloating ? sheetOpen : floatingSidebarOpen}
+        onToggleSidebar={() => {
+          if (narrowFloating) setSheetOpen((open) => !open);
+          else setFloatingSidebarOpen((open) => !open);
+        }}
+        searchOpen={search.open}
+        searchDisabled={!selectedConversation || pendingConversationId !== null}
+        searchTriggerRef={searchTrigger}
+        onToggleSearch={search.open ? closeSearch : showSearch}
+        chatSettings={chatSettings}
+        settingsDisabled={!!state.conversationMutation || pendingConversationId !== null || !!state.configurationPending || modelSelectionPending}
+      />
+      {floating.mode === "full" && narrowFloating && (
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent
+            side="left"
+            className="chat-conversations-drawer w-[240px] gap-0 p-0"
+          >
+            <SheetTitle className="sr-only">会话列表</SheetTitle>
+            <ConversationsList
+              conversations={conversations}
+              onSelect={selectConversation}
+              disabled={navigationLocked}
+              {...listManagement}
+              mobileDrawer
+              className="h-full w-full"
+            />
+          </SheetContent>
+        </Sheet>
+      )}
+    </>
+  ) : (
+    <header className="chat-workspace-header flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background/10 px-2 text-foreground backdrop-blur-xl sm:gap-2 sm:px-4">
+      {onBack && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          className={CHAT_HEADER_ACTION_CLASS}
+          onClick={onBack}
+          disabled={false}
+          aria-label="返回桌面"
+          title="返回桌面"
+        >
+          <ArrowLeft className="size-4.5" aria-hidden="true" />
+        </Button>
+      )}
+
+      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <SheetTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              className={`${CHAT_HEADER_ACTION_CLASS} md:hidden`}
+              aria-label="打开会话列表"
+              title="打开会话列表"
+            />
+          }
+        >
+          <Menu className="size-4.5" aria-hidden="true" />
+        </SheetTrigger>
+        <SheetContent
+          side="left"
+          className="chat-conversations-drawer w-[280px] gap-0 p-0"
+        >
+          <SheetTitle className="sr-only">会话列表</SheetTitle>
+          <ConversationsList
+            conversations={conversations}
+            onSelect={selectConversation}
+            disabled={navigationLocked}
+            {...listManagement}
+            mobileDrawer
+            className="h-full w-full"
+          />
+        </SheetContent>
+      </Sheet>
+
+      <HeaderCopy title={selectedConversation?.title ?? "Penumbra"} />
+      <Button ref={searchTrigger} variant="ghost" size="icon-lg" className={CHAT_HEADER_ACTION_CLASS} aria-label="搜索聊天历史" title="搜索聊天历史" disabled={!selectedConversation||pendingConversationId!==null} onClick={search.open?closeSearch:showSearch}><Search className="size-4.5" aria-hidden="true"/></Button>
+      {onOpenSettings && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-lg"
                 className={CHAT_HEADER_ACTION_CLASS}
-                onClick={onBack}
-                disabled={false}
-                aria-label="返回桌面"
-                title="返回桌面"
-              >
-                <ArrowLeft className="size-4.5" aria-hidden="true" />
-              </Button>
-            )}
+                onClick={() => onOpenSettings()}
+                aria-label="打开设置"
+                title="打开设置"
+              />
+            }
+          >
+            <Settings className="size-4.5" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>设置</TooltipContent>
+        </Tooltip>
+      )}
+      <ChatRequestParametersMenu settings={chatSettings} disabled={!!state.conversationMutation || pendingConversationId !== null || !!state.configurationPending || modelSelectionPending} />
+      {pendingConversationId && (
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" role="status">
+          <LoaderCircle
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">正在切换会话</span>
+        </span>
+      )}
+    </header>
+  );
 
-            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-              <SheetTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-lg"
-                    className={`${CHAT_HEADER_ACTION_CLASS} md:hidden`}
-                    aria-label="打开会话列表"
-                    title="打开会话列表"
-                  />
-                }
-              >
-                <Menu className="size-4.5" aria-hidden="true" />
-              </SheetTrigger>
-              <SheetContent
-                side="left"
-                className="chat-conversations-drawer w-[280px] gap-0 p-0"
-              >
-                <SheetTitle className="sr-only">会话列表</SheetTitle>
-                <ConversationsList
-                  conversations={conversations}
-                  onSelect={selectConversation}
-                  disabled={navigationLocked}
-                  {...listManagement}
-                  mobileDrawer
-                  className="h-full w-full"
-                />
-              </SheetContent>
-            </Sheet>
-
-            <HeaderCopy title={selectedConversation?.title ?? "Penumbra"} />
-            <Button ref={searchTrigger} variant="ghost" size="icon-lg" className={CHAT_HEADER_ACTION_CLASS} aria-label="搜索聊天历史" title="搜索聊天历史" disabled={!selectedConversation||pendingConversationId!==null} onClick={search.open?closeSearch:showSearch}><Search className="size-4.5" aria-hidden="true"/></Button>
-            {onOpenSettings && (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-lg"
-                      className={CHAT_HEADER_ACTION_CLASS}
-                      onClick={() => onOpenSettings()}
-                      aria-label="打开设置"
-                      title="打开设置"
-                    />
-                  }
-                >
-                  <Settings className="size-4.5" aria-hidden="true" />
-                </TooltipTrigger>
-                <TooltipContent>设置</TooltipContent>
-              </Tooltip>
-            )}
-            <ChatRequestParametersMenu settings={chatSettings} disabled={!!state.conversationMutation || pendingConversationId !== null || !!state.configurationPending || modelSelectionPending} />
-            {pendingConversationId && (
-              <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" role="status">
-                <LoaderCircle
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                <span className="hidden sm:inline">正在切换会话</span>
-              </span>
-            )}
-          </header>}
+  return (
+    <TooltipProvider delay={300}>
+      <ChatShell rootRef={pasteScopeRef} sidebar={sidebarElement} header={headerElement}
         overlay={<>
           <ChatSearchReveal key={workspace.selectedConversationId} open={search.open}><ChatSearchPanel search={search} onJump={result=>void jumpResult(result)} onClose={closeSearch} onReturn={()=>void returnReading()} onLatest={()=>void latest()} pending={state.historyNavigationPending} error={navigationError}/>
           {search.open&&selectedMessage?.searchSegments&&normalizeSearch(search.query)&&!activeResult&&<p className="px-4 py-1 text-xs text-muted-foreground" role="status">当前消息已更新或不再匹配关键词，仍保留原消息身份。</p>}</ChatSearchReveal>

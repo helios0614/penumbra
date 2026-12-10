@@ -37,7 +37,7 @@ export function ChatRequestParametersMenu({ settings, disabled }: { readonly set
   </Popover>;
 }
 
-function ChatSettingsContent({ settings, disabled }: { readonly settings?: ChatSettingsUi; readonly disabled: boolean }) {
+export function ChatSettingsContent({ settings, disabled }: { readonly settings?: ChatSettingsUi; readonly disabled: boolean }) {
   const ready = settings?.state.data;
 
   return <div data-slot="chat-settings-scroll"

@@ -46,3 +46,15 @@ export function getDesktopAppId(
     : /^\/app\/([^/]+)\/?$/;
   return localPath?.match(pattern)?.[1] ?? null;
 }
+
+export function isFloatingChatRoute(
+  pathname: string,
+  search: string,
+  baseUrl = import.meta.env.BASE_URL,
+): boolean {
+  const isChat =
+    getDesktopAppId(pathname, "classic", baseUrl) === "chat"
+    || getDesktopAppId(pathname, "editorial", baseUrl) === "chat";
+  if (!isChat) return false;
+  return new URLSearchParams(search).get("surface") === "floating";
+}

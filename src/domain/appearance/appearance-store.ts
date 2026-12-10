@@ -19,10 +19,15 @@ interface AppearanceState {
   saving: boolean;
 }
 
+export const APPEARANCE_SYNC_KEY = "penumbra-appearance-sync";
+
 const initialState: AppearanceState = { config: DEFAULT_APPEARANCE, status: "loading", saving: false };
 let state = initialState;
 const listeners = new Set<() => void>();
 let pendingRead: Promise<void> | undefined;
+let queuedRefresh = false;
+let started = false;
+let syncSequence = 0;
 let writeQueue: Promise<unknown> = Promise.resolve();
 let pendingWrites = 0;
 
@@ -63,19 +68,51 @@ export function useAvatarImage(kind: "user" | "assistant"): string | null | unde
   return appearanceImageUrl(kind === "user" ? "user-avatar" : "assistant-avatar", filename);
 }
 
+function notifyAppearanceUpdated() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(APPEARANCE_SYNC_KEY, `${Date.now()}:${++syncSequence}`);
+  } catch {
+    // Restricted storage leaves single-window appearance intact.
+  }
+}
+
 export function loadAppearance(): Promise<void> {
   if (state.status === "ready") return Promise.resolve();
-  if (pendingRead) return pendingRead;
-  update({ ...state, status: "loading" });
-  pendingRead = readAppearance().then(publish).catch(() => {
-    update({ ...state, status: "error" });
-  }).finally(() => { pendingRead = undefined; });
-  return pendingRead;
+  return refreshAppearance();
+}
+
+export function refreshAppearance(): Promise<void> {
+  if (pendingRead) {
+    queuedRefresh = true;
+    return pendingRead;
+  }
+  const initialLoad = state.status !== "ready";
+  if (initialLoad) update({ ...state, status: "loading" });
+  const request = readAppearance().then(publish).catch(() => {
+    if (state.status !== "ready") update({ ...state, status: "error" });
+  }).finally(() => {
+    if (pendingRead === request) pendingRead = undefined;
+    if (queuedRefresh) {
+      queuedRefresh = false;
+      void refreshAppearance();
+    }
+  });
+  pendingRead = request;
+  return request;
 }
 
 export function startAppearance() {
   const refreshMode = () => syncThemeMode(state.config.themeMode);
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshMode);
+  if (!started) {
+    started = true;
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refreshMode);
+    window.addEventListener("storage", (event) => {
+      if (event.key === APPEARANCE_SYNC_KEY || event.key === null) {
+        void refreshAppearance();
+      }
+    });
+  }
   refreshMode();
   void loadAppearance();
 }
@@ -84,7 +121,10 @@ export async function saveAppearance(action: () => Promise<AppearanceConfig>): P
   if (state.status !== "ready") throw new Error("请先读取服务端外观配置");
   pendingWrites += 1;
   update({ ...state, saving: true });
-  const write = writeQueue.then(action).then(publish);
+  const write = writeQueue.then(action).then((config) => {
+    publish(config);
+    notifyAppearanceUpdated();
+  });
   writeQueue = write.catch(() => undefined);
   try {
     await write;

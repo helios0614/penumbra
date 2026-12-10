@@ -6,8 +6,10 @@ import { LoadingStatus, Skeleton } from "@/components/ui/skeleton";
 
 export function ChatWorkspaceLoading({
   onBack,
+  hideChrome = false,
 }: {
   readonly onBack?: () => void;
+  readonly hideChrome?: boolean;
 }) {
   return (
     <div
@@ -15,25 +17,29 @@ export function ChatWorkspaceLoading({
       aria-busy="true"
       aria-live="polite"
     >
-      <div className="mist-solid hidden h-full w-[280px] shrink-0 flex-col border-r border-border shadow-none md:flex">
-        <div className="border-b border-border p-3">
-          <SkeletonLine className="w-16" />
+      {!hideChrome && (
+        <div className="mist-solid hidden h-full w-[280px] shrink-0 flex-col border-r border-border shadow-none md:flex">
+          <div className="border-b border-border p-3">
+            <SkeletonLine className="w-16" />
+          </div>
+          <div className="flex flex-col gap-2 p-2">
+            {[0, 1, 2, 3].map((key) => (
+              <div key={key} className="rounded-lg px-3 py-2.5">
+                <SkeletonLine className="w-3/4" />
+                <SkeletonLine className="mt-2 w-1/2" />
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-2 p-2">
-          {[0, 1, 2, 3].map((key) => (
-            <div key={key} className="rounded-lg px-3 py-2.5">
-              <SkeletonLine className="w-3/4" />
-              <SkeletonLine className="mt-2 w-1/2" />
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/10 px-3 backdrop-blur-xl sm:px-4">
-          {onBack && <ChatBackButton onBack={onBack} />}
-          <SkeletonLine className="w-36" />
-        </div>
+        {!hideChrome && (
+          <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/10 px-3 backdrop-blur-xl sm:px-4">
+            {onBack && <ChatBackButton onBack={onBack} />}
+            <SkeletonLine className="w-36" />
+          </div>
+        )}
         <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-muted-foreground">
           <LoadingStatus label="正在加载会话…" className="text-muted-foreground" />
         </div>
@@ -49,25 +55,31 @@ export function ChatWorkspaceError({
   error,
   onRetry,
   onBack,
+  hideChrome = false,
 }: {
   readonly error: ChatWorkspaceSafeUiError;
   readonly onRetry: () => void;
   readonly onBack?: () => void;
+  readonly hideChrome?: boolean;
 }) {
   const title = getErrorTitle(error.code);
 
   return (
     <div className="flex min-h-0 w-full flex-1 overflow-hidden">
-      <div className="mist-solid hidden h-full w-[280px] shrink-0 border-r border-border shadow-none md:block">
-        <div className="border-b border-border p-3 text-sm font-semibold text-foreground">
-          会话
+      {!hideChrome && (
+        <div className="mist-solid hidden h-full w-[280px] shrink-0 border-r border-border shadow-none md:block">
+          <div className="border-b border-border p-3 text-sm font-semibold text-foreground">
+            会话
+          </div>
         </div>
-      </div>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/10 px-3 text-sm font-semibold text-foreground backdrop-blur-xl sm:px-4">
-          {onBack && <ChatBackButton onBack={onBack} />}
-          <span className="min-w-0 flex-1 truncate">Penumbra</span>
-        </div>
+        {!hideChrome && (
+          <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/10 px-3 text-sm font-semibold text-foreground backdrop-blur-xl sm:px-4">
+            {onBack && <ChatBackButton onBack={onBack} />}
+            <span className="min-w-0 flex-1 truncate">Penumbra</span>
+          </div>
+        )}
         <div className="scrollbar-none grid min-h-0 flex-1 place-items-center overflow-y-auto p-5">
           <div
             className="mist-glass w-full max-w-md rounded-[22px] p-4 sm:p-5"

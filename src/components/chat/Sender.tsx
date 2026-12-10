@@ -139,12 +139,17 @@ export function Sender({
     cursorToEnd.current = true;
     return true;
   }, [disabled]);
+  const focus = useCallback(() => {
+    if (disabled) return;
+    setFocused(true);
+    textareaRef.current?.focus({ preventScroll: true });
+  }, [disabled]);
   useLayoutEffect(() => {
     if (!apiRef) return;
-    const handle = { append };
+    const handle = { append, focus };
     apiRef.current = handle;
     return () => { if (apiRef.current === handle) apiRef.current = null; };
-  }, [apiRef, append]);
+  }, [apiRef, append, focus]);
 
   // Measure inert text mirrors, never resize/reset the focused textarea to measure it.
   // Compact width is stable across expansion, so soft wrapping cannot toggle the layout back and forth.
