@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { endOfMonth, startOfMonth } from "date-fns";
+import { endOfMonth, isSameMonth, startOfMonth } from "date-fns";
 import { PageScrollArea } from "@/components/ui/page-scroll-area";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
@@ -23,13 +23,13 @@ import {
   type PeriodDraft, type RangeEndpoint,
 } from "./menstrual-period-edit";
 import { calendarDate, dateKey, mayHaveDailyRecord, nextPeriodRange, periodsForDays, projectMenstrualDay, shortDate, type MenstrualDay } from "./menstrual-calendar";
-import { useMenstrualReads } from "./useMenstrualReads";
+import { useMenstrualReads, useSyncLocalToday } from "./useMenstrualReads";
 
 export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const [page, setPage] = useState<MenstrualPage>("calendar");
   const [settingsMounted, setSettingsMounted] = useState(false);
   const [settingsRequested, setSettingsRequested] = useState(false);
-  const [today] = useState(() => dateKey(new Date()));
+  const [today, setToday] = useState(() => dateKey(new Date()));
   const [month, setMonth] = useState(() => startOfMonth(calendarDate(today)));
   const [selected, setSelected] = useState(today);
   const [draft, setDraft] = useState<PeriodDraft | null>(null);
@@ -45,6 +45,13 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const toast = useToast("menstrual");
   const reads = useMenstrualReads(today, month, selected, settingsRequested);
+  useSyncLocalToday(today, current => {
+    setToday(current);
+    if (!draft && !editingDay && selected === today) {
+      setSelected(current);
+      if (isSameMonth(month, calendarDate(today))) setMonth(startOfMonth(calendarDate(current)));
+    }
+  });
 
   useEffect(() => () => {
     const request = write.current;
@@ -224,7 +231,7 @@ export function MenstrualView({ onBack }: { readonly onBack: () => void }) {
   function describeDay(date: string) {
     const cached = projected.get(date);
     if (cached) return cached;
-    const projection = projectMenstrualDay(date, periods, dailyByDate.get(date) ?? [], next, predictedEnd);
+    const projection = projectMenstrualDay(date, periods, dailyByDate.get(date) ?? [], next, predictedEnd, today);
     projected.set(date, projection);
     return projection;
   }

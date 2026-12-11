@@ -22,6 +22,16 @@ export function mayHaveDailyRecord(period: Period, date: string): boolean {
   return period.start_date <= date && (!period.actual_end_date || date <= period.actual_end_date);
 }
 
+export function ongoingPeriod(periods: readonly Period[], today: string): Period | null {
+  let latest: Period | null = null;
+  for (const period of periods) {
+    if (period.start_date <= today && (!latest || period.start_date > latest.start_date)) {
+      latest = period;
+    }
+  }
+  return latest && latest.actual_end_date === null ? latest : null;
+}
+
 export function periodsForDays(periods: readonly Period[], monthStart: string, monthEnd: string, selected: string) {
   return periods.filter(period => mayHaveDailyRecord(period, selected) ||
     (period.start_date <= monthEnd && (!period.actual_end_date || period.actual_end_date >= monthStart)));
@@ -33,6 +43,7 @@ interface DayRecord {
   readonly daily: DailyRecord | undefined;
   readonly isStart: boolean;
   readonly isEnd: boolean;
+  readonly isOngoing: boolean;
 }
 
 interface EndEstimate {
@@ -45,6 +56,8 @@ export interface MenstrualDay {
   readonly records: readonly DayRecord[];
   readonly endEstimates: readonly EndEstimate[];
   readonly nextStart: "center" | "range" | null;
+  readonly ongoingPeriodId: string | null;
+  readonly asOf: string;
 }
 
 export function projectMenstrualDay(
@@ -53,22 +66,26 @@ export function projectMenstrualDay(
   dailyOnDate: readonly DailyRecord[],
   next: NextStartPrediction | null,
   predictedEnd: PeriodEndPrediction | null,
+  today: string,
 ): MenstrualDay {
   const records: DayRecord[] = [];
   const endEstimates: EndEstimate[] = [];
   const dailyByPeriod = new Map(dailyOnDate.map(row => [row.period_id, row]));
+  const active = ongoingPeriod(periods, today);
 
   for (const period of periods) {
     const isStart = date === period.start_date;
     const isEnd = date === period.actual_end_date;
+    const isOngoing = period.id === active?.id && period.start_date <= date && date <= today;
     const daily = dailyByPeriod.get(period.id);
-    if (isStart || daily || (period.actual_end_date && mayHaveDailyRecord(period, date))) {
+    if (isStart || isOngoing || daily || (period.actual_end_date && mayHaveDailyRecord(period, date))) {
       records.push({
         period,
         dayNumber: differenceInCalendarDays(calendarDate(date), calendarDate(period.start_date)) + 1,
         daily,
         isStart,
         isEnd,
+        isOngoing,
       });
     }
 
@@ -83,7 +100,13 @@ export function projectMenstrualDay(
 
   const inNextStartRange = next?.range_start_date && next.range_end_date &&
     next.range_start_date <= date && date <= next.range_end_date;
-  return { records, endEstimates, nextStart: next?.center_date === date ? "center" : inNextStartRange ? "range" : null };
+  return {
+    records,
+    endEstimates,
+    nextStart: next?.center_date === date ? "center" : inNextStartRange ? "range" : null,
+    ongoingPeriodId: active?.id ?? null,
+    asOf: today,
+  };
 }
 
 export interface NextPeriodRange {
@@ -109,22 +132,22 @@ export function nextPeriodRange(
 }
 
 export function menstrualDayMarkers(date: string, day: MenstrualDay, nextRange: NextPeriodRange | null = null) {
-  const confirmed = day.records.filter(({ period }) => period.actual_end_date !== null);
-  const estimates = day.endEstimates.filter(({ period }) => period.start_date < date);
-  const previous = estimates.length ? dateKey(addDays(calendarDate(date), -1)) : "";
   const actual = day.records.length > 0;
+  const estimateStart = (period: Period) => period.id === day.ongoingPeriodId ? day.asOf : period.start_date;
+  const estimates = actual ? [] : day.endEstimates.filter(({ period }) => estimateStart(period) < date);
+  const previous = estimates.length ? dateKey(addDays(calendarDate(date), -1)) : "";
   const nextPeriod = !actual && estimates.length === 0 && nextRange !== null && nextRange.start <= date && date <= nextRange.end;
 
   return {
     actual,
-    actualBefore: confirmed.some(record => !record.isStart),
-    actualAfter: confirmed.some(record => !record.isEnd),
+    actualBefore: day.records.some(record => (record.period.actual_end_date !== null || record.isOngoing) && !record.isStart),
+    actualAfter: day.records.some(record => (record.period.actual_end_date !== null && !record.isEnd) || (record.isOngoing && date < day.asOf)),
     forecast: nextPeriod || estimates.length > 0,
     nextPeriod,
     estimated: estimates.length > 0,
-    estimatedBefore: estimates.some(({ period }) => period.start_date < previous),
+    estimatedBefore: estimates.some(({ period }) => estimateStart(period) < previous),
     estimatedAfter: estimates.some(estimate => date < estimate.date),
-    daily: day.records.some(record => record.daily),
+    daily: day.records.some(record => Boolean(record.daily)),
   };
 }
 

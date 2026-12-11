@@ -58,7 +58,7 @@ export function MenstrualDailySheet({ target, today, busy, error, trigger, onClo
       className="mx-auto max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-lg gap-0 overflow-hidden rounded-t-[28px] motion-reduce:transition-none">
       <SheetHeader className="relative shrink-0 px-4 py-4 pr-16 sm:px-6">
         <SheetTitle ref={title} tabIndex={-1} className="font-sans text-lg font-semibold focus-visible:outline-none!">
-          {target.initial ? "编辑当天记录" : "记录当天状态"}
+          {target.initial ? "编辑当天记录" : "添加当天记录"}
         </SheetTitle>
         <SheetDescription className="text-xs text-muted-strong">
           <time dateTime={target.date}>{shortDate(target.date, today)}</time>

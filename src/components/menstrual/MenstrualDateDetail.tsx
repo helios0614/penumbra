@@ -32,12 +32,12 @@ export function DailyRecordAction({ period, daily, busy, overlapLabel, onEdit }:
   readonly overlapLabel?: string;
   readonly onEdit: EditMenstrualDay;
 }) {
-  const label = daily ? "编辑当天记录" : "记录当天状态";
+  const label = daily ? "编辑当天记录" : "添加当天记录";
   return <Button variant={overlapLabel ? "soft-primary" : "default"} size="compact"
     className={overlapLabel ? "min-h-8 px-2.5" : "min-h-9 px-3.5"}
     aria-label={overlapLabel ? `${label}，${overlapLabel}开始` : undefined} aria-haspopup="dialog"
     disabled={busy} onClick={event => onEdit(period, daily, event.currentTarget)}>
-    {overlapLabel ? daily ? "编辑记录" : "记录当天" : label}
+    {overlapLabel ? daily ? "编辑记录" : "添加记录" : label}
   </Button>;
 }
 

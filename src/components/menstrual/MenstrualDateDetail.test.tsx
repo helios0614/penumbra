@@ -49,13 +49,14 @@ function renderDetail(
   date: string,
   periods: readonly Period[],
   dailyRows: readonly DailyRecord[] = [],
+  today = "2026-11-18",
 ) {
-  const day = projectMenstrualDay(date, periods, dailyRows, null, null);
+  const day = projectMenstrualDay(date, periods, dailyRows, null, null, today);
   return renderToStaticMarkup(
     <TooltipProvider>
       <MenstrualDateDetail
         date={date}
-        today="2026-11-18"
+        today={today}
         day={day}
         next={null}
         busy={false}
@@ -153,7 +154,7 @@ describe("MenstrualDateDetail three-layer layout and daily summary", () => {
   it("binds overlap edit, adjust, and delete actions strictly to each period's own ID", () => {
     const p1 = period("p-1", "2025-12-22", "2025-12-25");
     const p2 = period("p-2", "2025-12-23", "2025-12-25");
-    const day = projectMenstrualDay("2025-12-24", [p1, p2], [dailyRecord("p-2", "2025-12-24", { flow: "spotting" })], null, null);
+    const day = projectMenstrualDay("2025-12-24", [p1, p2], [dailyRecord("p-2", "2025-12-24", { flow: "spotting" })], null, null, "2025-12-24");
     const onEditDaily = vi.fn();
     const onAdjust = vi.fn();
     const onDelete = vi.fn();
@@ -205,6 +206,32 @@ describe("MenstrualDateDetail three-layer layout and daily summary", () => {
     (menus[0].props.onDelete as (p: Period, trigger: null) => void)(menus[0].props.period as Period, null);
     expect(onAdjust).toHaveBeenCalledExactlyOnceWith(p2);
     expect(onDelete).toHaveBeenCalledExactlyOnceWith(p1, null);
+  });
+
+  it("renders day 2 of an ongoing period with day badge, phase, estimate note, and add-daily copy when unrecorded", () => {
+    const ongoing = period("p-open", "2026-12-10", null, "2026-12-17");
+    const html = renderDetail("2026-12-11", [ongoing], [], "2026-12-11");
+    expect(html).toContain("12月11日 · 星期五");
+    expect(html).toContain("第 2 天");
+    expect(html).toContain("经期中");
+    expect(html).toContain("结束日未确认");
+    expect(html).toContain("12月17日");
+    expect(html).not.toContain("data-daily-summary");
+    expect(html).not.toContain("没有不适");
+
+    const pastEstimateHtml = renderDetail("2026-12-20", [ongoing], [], "2026-12-20");
+    expect(pastEstimateHtml).toContain("第 11 天");
+    expect(pastEstimateHtml).toContain("经期中");
+    expect(pastEstimateHtml).toContain("结束日未确认");
+
+    const addButtonHtml = renderToStaticMarkup(
+      <DailyRecordAction period={ongoing} daily={undefined} busy={false} onEdit={vi.fn()} />,
+    );
+    expect(addButtonHtml).toContain("添加当天记录");
+    const editButtonHtml = renderToStaticMarkup(
+      <DailyRecordAction period={ongoing} daily={dailyRecord("p-open", "2026-12-11", { flow: "light" })} busy={false} onEdit={vi.fn()} />,
+    );
+    expect(editButtonHtml).toContain("编辑当天记录");
   });
 });
 

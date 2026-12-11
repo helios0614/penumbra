@@ -10,6 +10,25 @@ import { dateKey, periodsForDays } from "./menstrual-calendar";
 export type MenstrualRead<T> = { readonly data: T; readonly error?: never } | { readonly error: string; readonly data?: T };
 const emptyPeriods: readonly Period[] = [];
 
+export function useSyncLocalToday(today: string, onDayChange: (current: string) => void) {
+  const onChange = useRef(onDayChange);
+  onChange.current = onDayChange;
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const sync = () => {
+      if (document.visibilityState === "hidden") return;
+      const current = dateKey(new Date());
+      if (current !== today) onChange.current(current);
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [today]);
+}
+
 export function useMenstrualReads(today: string, month: Date, selected: string, settingsRequested: boolean) {
   const [periods, setPeriods] = useState<MenstrualRead<readonly Period[]>>();
   const [periodsRefreshing, setPeriodsRefreshing] = useState(false);
@@ -18,6 +37,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string, 
   const [days, setDays] = useState<ReadonlyMap<string, MenstrualRead<readonly DailyRecord[]>>>(() => new Map());
   const [expired, setExpired] = useState(false);
   const sessionExpired = useRef(false);
+  const overviewAsOf = useRef<string | null>(null);
   const requests = useRef(new Map<string, AbortController>()).current;
 
   const cancel = useCallback((key: string) => {
@@ -32,6 +52,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string, 
 
   const expireSession = useCallback(() => {
     sessionExpired.current = true;
+    overviewAsOf.current = null;
     cancelAll();
     setPeriods(undefined);
     setPeriodsRefreshing(false);
@@ -73,8 +94,12 @@ export function useMenstrualReads(today: string, month: Date, selected: string, 
         setPeriodsRefreshing(false);
       });
     }
-    if (overview) requests.delete("overview");
-    else if (!requests.has("overview")) load("overview", signal => getMenstrualOverview(today, signal), setOverview);
+    if (overview && overviewAsOf.current === today) requests.delete("overview");
+    else if (!requests.has("overview") || overviewAsOf.current !== today) {
+      cancel("overview");
+      overviewAsOf.current = today;
+      load("overview", signal => getMenstrualOverview(today, signal), setOverview);
+    }
     if (settings) requests.delete("settings");
     else if (settingsRequested && !requests.has("settings")) load("settings", getMenstrualSettings, setSettings);
 
@@ -157,7 +182,7 @@ export function useMenstrualReads(today: string, month: Date, selected: string, 
     expireSession, sessionAvailable: () => !sessionExpired.current,
     refreshAfterWrite, refreshDaysFor, applyDailyRecord,
     retryPeriods: refreshPeriods,
-    retryOverview: () => { cancel("overview"); setOverview(undefined); },
+    retryOverview: () => { overviewAsOf.current = null; cancel("overview"); setOverview(undefined); },
     retrySettings: () => { cancel("settings"); setSettings(undefined); },
     applySettings: (data: MenstrualSettings) => { cancel("settings"); setSettings({ data }); },
     retryDays,
