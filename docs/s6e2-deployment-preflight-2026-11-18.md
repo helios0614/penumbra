@@ -118,7 +118,7 @@
 3. **先排空，再停旧后端，再替换代码。** 对 `aion-chat.service` 执行维护停机；拟用 `sudo systemctl stop aion-chat.service`，确认旧 PID/cgroup/8080 监听消失，之后才更新工作树并 `sudo systemctl start aion-chat.service`。不滚动重叠、不 restart Cloudflare/Trojan。停止限时是现有 90 秒，不能将强杀误报为正常取消完成。
 4. **检查启动与结构。** 确认 active、日志启动完成、MainPID/监听及 cgroup 仍为单进程；在这次已授权结构初始化之后，以合适权限核对真实库 `sqlite_master`、`table_info(chat_executions)`、主键及 `chat_execution_active` 的唯一/部分索引定义。普通 SQL 读取可能管理 WAL/SHM，需包含在该阶段授权内；不再次调用 init_db，不改消息数据。若失败，停止 restart 循环并进入回滚。
 5. **安全 API 健康检查。** 用户在本机正常登录后，只 GET `/api/session`；对已存在会话的 `/api/conversations/{conv}/executions` 前缀读取 `/active`、`/results?limit=1`、已知 `/{execution_id}`；检查 JSON 契约，execution 响应须 `Cache-Control: no-store`。无既有 execution 时，合法不存在 ID 的 404 只能验证错误契约；401 不能算结构/业务通过。确认无 Provider 调用、无新消息；本步骤不 POST cancel。
-6. **再发布和安装前端。** 在干净 main 的受信操作端运行既有 `python scripts/deploy/release.py check`，通过后才按 runbook 进行 `deploy --dry-run` 和授权的 `deploy`。固定 Source `abc0e62…`（若 main 改变则重新审定），保存实际新 Artifact/Workflow/Build 身份、事务、before/after、proxyCleaned 和 servicesAfter。保留旧 release/resources；安装后 installer status 必须 ready/consistent、pending 空、活动资源校验通过。
+6. **再发布和安装前端。** 在干净 main 的受信操作端运行既有 `python3 scripts/deploy/release.py check`，通过后才按 runbook 进行 `deploy --dry-run` 和授权的 `deploy`。固定 Source `abc0e62…`（若 main 改变则重新审定），保存实际新 Artifact/Workflow/Build 身份、事务、before/after、proxyCleaned 和 servicesAfter。保留旧 release/resources，安装后 installer status 必须 ready/consistent、pending 空、活动资源校验通过。
 7. **浏览器验收入口。** 后端 GET 和前端安装状态通过后，打开 `https://chat.remixyx.xyz/penumbra/`，正常登录、完整刷新旧标签页，核对 HTML/chunk 缓存、深链、同源 API/WS、实际新版本。随后另行授权真实 Chat 验收：preparing/生成/断流 Stop、终态前禁发、草稿/附件、IME/手机、消息编辑删除、跨会话，以及多次停止后完全刷新 partial。未做这些验收前，不宣称 S6E2 线上通过。
 
 **回滚：**

@@ -1,6 +1,7 @@
 """Isolated coordinator tests. Git and subprocesses are real; SSH and gh are fixtures."""
 
 import base64
+from collections import deque
 import contextlib
 import io
 import json
@@ -23,6 +24,7 @@ ARTIFACT = "a" * 40
 BUILD = "actions-123-1"
 DIST = "c" * 64
 SECRET = "synthetic-secret-do-not-print"
+MISSING_TITLE = object()
 API = release.API
 RUN = f"{API}/actions/runs/123/attempts/1"
 RUNS = f"{API}/actions/workflows/45/runs"
@@ -89,6 +91,9 @@ class FlowTests(unittest.TestCase):
         self.dispatch_issue = self.deploy_issue = self.status_issue = self.log_issue = None
         self.step_status = 200
         self.run_overrides = {}
+        self.run_responses = deque()
+        self.run_timeouts = []
+        self.run_status = "completed"
         self.network_failures = 0
 
     def git_run(self, *args):
@@ -161,12 +166,17 @@ class FlowTests(unittest.TestCase):
         if endpoint == DISPATCH:
             expected += ["--method", "POST", "--input", "-"]
         self.assertEqual(argv, expected)
-        self.assertEqual(kwargs["timeout"], 30)
+        if endpoint == RUN:
+            self.run_timeouts.append(kwargs["timeout"])
+            self.assertGreater(kwargs["timeout"], 0)
+            self.assertLessEqual(kwargs["timeout"], 30)
+        else:
+            self.assertEqual(kwargs["timeout"], 30)
         if endpoint != DISPATCH:
             self.assertEqual(kwargs["data"], b"")
         run = {"id": 123, "run_attempt": 1, "run_number": 5, "workflow_id": 45, "event": "workflow_dispatch",
                "head_branch": "main", "head_sha": self.source, "head_repository": {"full_name": release.REPO},
-               "display_title": f"Publish source {self.source} (run 5)", "status": "completed",
+               "display_title": f"Publish source {self.source} (run 5)", "status": self.run_status,
                "conclusion": "failure" if self.ci_failure else "success"}
         if endpoint == f"{API}/git/ref/heads/main":
             result = {"object": {"sha": self.source}}
@@ -201,7 +211,12 @@ class FlowTests(unittest.TestCase):
             if self.network_failures:
                 self.network_failures -= 1
                 return 1, b"", b"error (HTTP 503) " + SECRET.encode()
-            result = {**run, **self.run_overrides}
+            overrides = self.run_responses.popleft() if self.run_responses else self.run_overrides
+            if overrides is None:
+                return 1, b"", b"gh: Not Found (HTTP 404)"
+            result = {**run, **overrides}
+            if result["display_title"] is MISSING_TITLE:
+                del result["display_title"]
         elif endpoint == RUN + "/jobs?per_page=100":
             result = {"total_count": 1, "jobs": [{"name": "publish", "conclusion": "success", "run_id": 123, "id": 67,
                        "steps": [{"name": "Set up job", "conclusion": "success", "number": 1},
@@ -252,6 +267,12 @@ class FlowTests(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         self.real_command = release.command
         fixture_errors = []
+        self.elapsed = 0
+        self.sleeps = []
+
+        def sleep(seconds):
+            self.sleeps.append(seconds)
+            self.elapsed += seconds
 
         def checked_fixture(*argv, **kwargs):
             try:
@@ -262,11 +283,15 @@ class FlowTests(unittest.TestCase):
 
         with patch.object(release, "HERE", self.tools), patch.object(release, "command", checked_fixture), \
              patch.object(release, "executable", lambda name: self.git if name == "git" else name + "-fixture"), \
-             patch.object(release.time, "sleep"), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+             patch.object(release, "time", monotonic=lambda: self.elapsed, sleep=sleep), \
+             patch.object(err, "flush", wraps=err.flush) as flush, \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             rc = release.main(args)
         if fixture_errors:
             raise fixture_errors[0]
         self.assertNotIn(SECRET, out.getvalue() + err.getvalue())
+        self.stderr = err.getvalue()
+        self.stderr_flushes = flush.call_count
         return rc, json.loads(out.getvalue())
 
     def test_dispatch_and_confirm(self):
@@ -288,6 +313,130 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(rc, 0, report)
         self.assertEqual(report["actions"]["selection"], "reused")
         self.assertFalse(any(x.endswith("/dispatches") for x in self.calls))
+        self.assertIn("Reusing successful Actions run 123 (attempt 1).", self.stderr)
+        self.assertNotIn("Dispatching", self.stderr)
+
+    def test_new_run_with_ready_title_does_not_wait(self):
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(self.calls.count(RUN), 1)
+        self.assertEqual(self.calls.count(DISPATCH), 1)
+        self.assertEqual(self.sleeps, [])
+
+    def test_deploy_progress_is_flushed_separately_from_json_without_extra_requests(self):
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(report["deploymentOutcome"], "confirmed-success")
+        self.assertEqual(set(report), {"action", "dryRun", "startedAt", "ok", "git", "githubAuthenticated",
+                                       "remoteMain", "workflowId", "preflight", "actions", "release",
+                                       "productionRequestSent", "deployment", "deploymentOutcome",
+                                       "productionStateConfirmed", "finishedAt"})
+        lines = self.stderr.splitlines()
+        self.assertEqual(self.stderr_flushes, len(lines))
+        self.assertTrue(all(line.startswith("[") and line[9:11] == "] " for line in lines))
+        self.assertEqual([line[11:] for line in lines], [
+            "Checking deployment prerequisites.",
+            "Preflight passed.",
+            f"Source SHA pinned: {self.source[:12]}.",
+            "Dispatching publish workflow.",
+            "Workflow dispatched: 123 (attempt 1).",
+            "Run identity verified.",
+            "Checking the published release receipt and metadata.",
+            "Published release receipt and metadata verified.",
+            "Requesting remote verification, installation and post-deployment checks.",
+            "Deployment and post-deployment checks passed.",
+        ])
+        self.assertEqual(self.calls, [
+            f"{API}/git/ref/heads/main", f"{API}/actions/workflows/deploy.yml", "check",
+            f"{RUNS}?branch=main&event=workflow_dispatch&head_sha={self.source}&per_page=100",
+            f"{API}/git/ref/heads/main", DISPATCH, RUN, RUN + "/jobs?per_page=100", STEP_LOG,
+            f"{API}/contents/release.json?ref={ARTIFACT}", f"{API}/git/ref/heads/deploy",
+            f"{API}/compare/{ARTIFACT}...{'f' * 40}", f"{API}/git/ref/heads/main", "deploy",
+        ])
+
+    def test_in_progress_run_reuse_reports_build_wait_at_most_once_per_minute(self):
+        self.reuse = True
+        self.run_status = "in_progress"
+        self.run_responses.extend([{}] * 14 + [{"status": "completed"}])
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(report["actions"]["selection"], "existing-run")
+        self.assertIn("Waiting on existing Actions run 123 (attempt 1).", self.stderr)
+        self.assertEqual(self.stderr.count("Waiting for the Actions build and publish jobs."), 1)
+        self.assertEqual(self.stderr.count("Still waiting for the Actions run to finish."), 1)
+        self.assertEqual(self.elapsed, 70)
+        self.assertEqual(self.calls.count(RUN), 15)
+        self.assertNotIn(DISPATCH, self.calls)
+
+    def test_new_run_404_then_ready(self):
+        self.run_responses.append(None)
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(self.calls.count(RUN), 2)
+        self.assertEqual(self.calls.count(DISPATCH), 1)
+        self.assertEqual(self.sleeps, [5])
+
+    def test_new_run_title_becomes_ready(self):
+        for title in (MISSING_TITLE, None, ""):
+            with self.subTest(title=title):
+                self.calls.clear()
+                self.run_responses.extend([None, {"display_title": title, "status": "queued"}])
+                rc, report = self.invoke("deploy")
+                self.assertEqual(rc, 0, report)
+                self.assertEqual(self.calls.count(RUN), 3)
+                self.assertEqual(self.calls.count(DISPATCH), 1)
+                self.assertEqual(self.sleeps, [5, 5])
+                self.assertEqual(self.stderr.count("Waiting for Actions run metadata."), 1)
+
+    def test_title_grace_uses_time_since_dispatch_including_404s(self):
+        self.run_responses.extend([None] * 4)
+        self.run_overrides = {"display_title": "", "status": "queued"}
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 2, report)
+        self.assertIn("Timed out waiting for the dispatched Actions run title", report["error"])
+        self.assertEqual(self.elapsed, 30)
+        self.assertEqual(self.run_timeouts, [30, 30, 30, 30, 30, 5])
+        self.assertEqual(self.calls.count(DISPATCH), 1)
+        self.assertEqual(self.calls[-1], RUN)
+
+    def test_title_grace_cannot_extend_resolve_budget(self):
+        self.run_responses.append({"display_title": "", "status": "queued"})
+        self.run_responses.extend([None, None])
+        with patch.object(release, "RUN_WAIT", 12):
+            rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 2, report)
+        self.assertIn("Timed out waiting for the dispatched Actions run title", report["error"])
+        self.assertEqual(self.sleeps, [5, 5, 2])
+        self.assertEqual(self.run_timeouts, [30, 7, 2])
+        self.assertEqual(self.calls.count(DISPATCH), 1)
+
+    def test_title_still_missing_on_completion_refuses_immediately(self):
+        self.run_responses.extend([{"display_title": "", "status": "queued"}, {"display_title": None}])
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 2, report)
+        self.assertIn("completed without a display title", report["error"])
+        self.assertEqual(self.sleeps, [5])
+        self.assertEqual(self.calls.count(DISPATCH), 1)
+        self.assertEqual(self.calls[-1], RUN)
+
+    def test_existing_run_does_not_get_title_grace(self):
+        self.reuse = True
+        self.run_status = "in_progress"
+        self.run_overrides = {"display_title": ""}
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 2, report)
+        self.assertIn("does not match", report["error"])
+        self.assertEqual(report["actions"]["selection"], "existing-run")
+        self.assertEqual(self.sleeps, [])
+        self.assertNotIn(DISPATCH, self.calls)
+
+    def test_verified_title_cannot_regress_to_missing(self):
+        self.run_responses.extend([{"status": "in_progress"}, {"status": "in_progress", "display_title": None}])
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 2, report)
+        self.assertIn("does not match", report["error"])
+        self.assertEqual(self.sleeps, [5])
+        self.assertEqual(self.calls[-1], RUN)
 
     def test_actions_failure(self):
         self.ci_failure = True
@@ -295,6 +444,8 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("did not succeed", report["error"])
         self.assertNotIn("deploy", self.calls)
+        self.assertIn("Run identity verified.", self.stderr)
+        self.assertNotIn("Published release receipt and metadata verified.", self.stderr)
 
     def test_dirty_git_checkout(self):
         (self.root / "untracked").touch()
@@ -331,6 +482,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn("dispatch", report["plan"])
         self.assertNotIn("deploy", self.calls)
         self.assertFalse(any(x.endswith("/dispatches") for x in self.calls))
+        self.assertEqual(self.stderr, "")
 
     def test_unknown_dispatch_response_is_not_retried_or_inferred(self):
         for issue in ("204", "200-empty", "no-response", "missing-id", "bool-id", "bad-url", "bad-api-url",
@@ -347,15 +499,49 @@ class FlowTests(unittest.TestCase):
 
     def test_pinned_run_identity_is_checked_after_dispatch(self):
         for key, bad in (("id", 124), ("workflow_id", 46), ("run_attempt", True), ("run_attempt", 2),
-                         ("head_branch", "other"), ("head_sha", "e" * 40), ("display_title", "different source")):
+                         ("run_number", True), ("event", "push"), ("head_branch", "other"),
+                         ("head_sha", "e" * 40), ("head_repository", {"full_name": "other/penumbra"}),
+                         ("display_title", f"Publish source {'e' * 40} (run 5)"),
+                         ("display_title", "Publish deploy artifact"), ("display_title", " ")):
             with self.subTest(key=key, bad=bad):
                 self.calls.clear()
-                self.run_overrides = {key: bad}
+                self.run_overrides = {"display_title": "", "status": "queued", key: bad}
                 rc, report = self.invoke("deploy")
                 self.assertEqual(rc, 2, report)
-                self.assertIn("does not match", report["error"])
+                self.assertIn("Invalid GitHub numeric identity" if key == "run_number" else "does not match",
+                              report["error"])
+                self.assertEqual(self.sleeps, [])
                 self.assertEqual(self.calls.count(DISPATCH), 1)
                 self.assertEqual(self.calls[-1], RUN)
+
+    def test_dispatched_title_mismatch_records_allowlisted_metadata(self):
+        for title in ("Publish deploy artifact", f"Publish source {'e' * 40} (run 5)"):
+            with self.subTest(title=title):
+                self.calls.clear()
+                self.run_overrides = {"display_title": title, "status": "queued"}
+                rc, report = self.invoke("deploy")
+                self.assertEqual(rc, 2, report)
+                self.assertEqual(report["error"], release.RUN_IDENTITY_ERROR)
+                self.assertEqual(report["actions"], {"runId": 123, "attempt": 1, "selection": "dispatched",
+                    "titleMismatch": {"displayTitle": title, "displayTitleState": "captured",
+                                      "expectedTitle": f"Publish source {self.source} (run 5)",
+                                      "runStatus": "queued", "coreIdentityMatched": True}})
+                self.assertEqual(self.sleeps, [])
+                self.assertEqual(self.calls.count(DISPATCH), 1)
+                self.assertEqual(self.calls.count(RUN), 1)
+                self.assertEqual(self.calls[-1], RUN)
+
+    def test_dispatched_title_mismatch_omits_untrusted_text(self):
+        self.run_overrides = {"display_title": f"Publish source {SECRET}", "status": SECRET, "extra": SECRET}
+        rc, report = self.invoke("deploy")
+        self.assertEqual(rc, 2, report)
+        self.assertEqual(report["actions"]["titleMismatch"], {
+            "displayTitle": None, "displayTitleState": "redacted",
+            "expectedTitle": f"Publish source {self.source} (run 5)",
+            "runStatus": None, "coreIdentityMatched": True,
+        })
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(self.calls[-1], RUN)
 
     def test_step_404_falls_back_to_pinned_job(self):
         self.step_status = 404
@@ -455,6 +641,9 @@ class FlowTests(unittest.TestCase):
         self.assertTrue(report["productionStateConfirmed"])
         self.assertEqual(report["deploymentOutcome"], "failed-state-confirmed")
         self.assertFalse(report["deployment"]["proxyCleaned"])
+        self.assertIn("Deployment or proxy cleanup could not be confirmed", report["error"])
+        self.assertIn("Requesting remote verification, installation and post-deployment checks.", self.stderr)
+        self.assertNotIn("Deployment and post-deployment checks passed.", self.stderr)
 
     def test_duplicate_publish_receipt_is_rejected(self):
         log = receipt(self.source) * 2

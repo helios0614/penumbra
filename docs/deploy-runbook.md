@@ -55,24 +55,35 @@ Ubuntu 到 Trojan 节点继续使用 TLS 加密并发送 SNI，临时实例固�
 
 ## 日常命令
 
-从已推送到 GitHub 的干净 `main` 工作树运行。以下命令在 Windows 和 macOS 相同。Windows 若只装了 Python Launcher，可用 `py -3.12` 代替 `python`。
+从已推送到 GitHub 的干净 `main` 工作树运行，使用 Python 3.12 或更高版本。macOS 和 Linux 使用 `python3`。Windows 根据安装方式使用 `python`、`py -3` 或指定版本的 `py -3.12`，并确认选中的解释器符合版本要求。
 
-```text
-python scripts/deploy/release.py check
-python scripts/deploy/release.py deploy --dry-run
-python scripts/deploy/release.py deploy
-python scripts/deploy/release.py status
+日常发布直接运行以下命令。一次调用会执行前置检查、固定并验证发布身份、远端安装、活动资源和服务状态复查，以及代理清理确认。
+
+```bash
+python3 scripts/deploy/release.py deploy
+```
+
+首次部署、环境变更或需要独立核验时，可以逐步运行以下命令。
+
+```bash
+python3 scripts/deploy/release.py check
+python3 scripts/deploy/release.py deploy --dry-run
+python3 scripts/deploy/release.py deploy
+python3 scripts/deploy/release.py status
 ```
 
 - `check` 检查本地 Git、远端 `main`、GitHub 认证与发布工作流、SSH、服务、安装器状态和代理前置条件。`deploy --dry-run` 额外列出计划。两者只读，不启动代理或发布。代理 TLS 和实际出口在真正 `deploy` 时验证。
 - `deploy` 复用与当前 `main` 对应的成功发布，或等待已有匹配运行。需要新构建时，使用 `2022-11-28` API 单次 dispatch，并显式发送 `return_run_details: true`。只有 HTTP 200 且运行 ID 和 URL 有效才会继续。204、空响应、超时或身份缺失均报告 `dispatch-outcome-unknown`。先在 Actions 确认是否已创建运行，再决定是否重新发起。其余读取使用 `2026-03-10` API。
+- 新 dispatch 的 attempt 在核心身份匹配、仍处于等待或执行状态且 `display_title` 缺失、为 `null` 或为空字符串时，可以继续按 5 秒间隔查询。30 秒宽限从 dispatch 成功后开始解析该 attempt 时起算，计入先前的 404 等待，并包含在原有 45 分钟等待预算内。完整标题必须与固定 Source SHA 和 run number 精确匹配。核心身份冲突、非空标题不匹配、缺少标题时已完成或超过宽限均会停止。
 - 入口按 run ID 和 attempt 定位成功的 `publish` Job，优先读取 API 返回编号的发布 Step 日志。仅当 Step 请求明确返回 HTTP 404 时，才读取同一 Job 的完整日志。每次请求限 30 秒、4 MiB。遇到 GitHub CLI 明确拒绝日志中的终端转义字符时，可把同一份日志重新读入内存，报告只保留通过校验的字段。摘要必须唯一且完整，并与固定提交的 `release.json` 和 `deploy` 历史一致。日志截断、过期、摘要缺失或身份冲突时停止。若 `main` 在准备期间推进，本次停止。
 - Ubuntu 启动隔离的 Trojan 代理，通过受保护的匿名内存文件传递临时配置。入口 TLS、监听 PID、回环地址及 GitHub Smart HTTP 为必需检查；GitHub 继续要求严格 HTTPS、HTTP 200 和响应格式正确。GitHub 通过后最多执行一次 Cloudflare 辅助诊断，curl 最大 15 秒、外层命令 18 秒，无重试。Cloudflare 超时、证书错误、HTTP 异常、缺少 IP 或 trace 主机字段异常只记诊断，不阻断发布。响应未通过严格 HTTPS 检查时不信任其中的出口 IP。代理归属异常、会话中断和子进程清理失败仍阻断。安装器和 Git 子进程继承回环 SOCKS5H 地址及空的 `NO_PROXY`；不允许直连回退或 `--insecure`。`verify`、`install`、`status` 连续执行，临时代理随会话结束回收。
 - `status` 单独读取现有安装器状态和服务。查看活动 Artifact、Source、Workflow SHA、Build ID、`consistent`、`ready`、`pending` 和 `activeResourcesVerified`。它可在工作树有改动或 GitHub 无法访问时独立运行。
 
 `activeResourcesVerified:true` 表示安装器的完整 `status` 确认活动版本存在，实测首页哈希与活动记录一致，且活动版本要求的文件均已通过逐文件哈希校验。它是从安装器 `consistent` 和状态快照推导的字段。待处理事务会使 `ready:false`，即使当时的活动资源已通过校验。详见 [Ubuntu 状态契约](ubuntu-deployment.md#上线验收)。
 
-stdout 是 JSON 报告。可将输出重定向到工作树外，例如 PowerShell 的 `> "$env:TEMP/penumbra-deploy-report.json"`，或 macOS 的 `> /tmp/penumbra-deploy-report.json`。退出码 `0` 表示成功，`2` 表示拒绝或未能确认，`130` 表示本地中断。以 `release`、`deployment.after`、`installResult`、`proxyCleaned` 和 `servicesAfter` 核对部署结果。`operationId` 对应现有安装器切换事务。服务检查覆盖 `aion-chat.service`、`cloudflared.service` 和 `trojan.service` 的活动状态、PID、启动时间和重启次数。首次真实部署仍需浏览器验收静态资源与现有登录流程。
+stdout 是 JSON 报告。可将输出重定向到工作树外，例如 PowerShell 的 `> "$env:TEMP/penumbra-deploy-report.json"`，或 macOS 和 Linux 的 `> /tmp/penumbra-deploy-report.json`。真实部署在 stderr 输出带时间戳的阶段进度，解析 JSON 时请直接读取 stdout。以退出码和 JSON 报告判断结果。`0` 表示成功，`2` 表示拒绝或未能确认，`130` 表示本地中断。
+
+以 `release`、`deployment.after`、`installResult`、`proxyCleaned` 和 `servicesAfter` 核对部署结果。`operationId` 对应现有安装器切换事务。服务检查覆盖 `aion-chat.service`、`cloudflared.service` 和 `trojan.service` 的活动状态、PID、启动时间和重启次数。首次真实部署仍需浏览器验收静态资源与现有登录流程。
 
 `proxyChecked:true` 表示入口 TLS、受控代理归属和 GitHub 必需检查已通过，不要求 Cloudflare 成功，也不代表安装已完成。`egressDiagnostic.status` 为 `observed`、`unavailable` 或 `invalid-response`；可包含 `curlExit`、`httpStatus`、`tlsVerifyResult`、`hostMatches` 和合法 IP。报告不包含原始响应、stderr 或凭据。实际出口变化不影响发布，工具不再证明经过某个固定公网出口。GitHub 探测也不替代后续固定 SHA 获取、Git 对象和逐文件哈希验证。
 

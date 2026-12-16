@@ -31,6 +31,12 @@ HASH = re.compile(r"[0-9a-f]{64}")
 BUILD = re.compile(r"actions-[1-9][0-9]*-[1-9][0-9]*")
 FIELDS = {"artifactSha": SHA, "sourceSha": SHA, "workflowSha": SHA, "buildId": BUILD}
 RUN_WAIT = 45 * 60
+RUN_TITLE_GRACE = 30
+RUN_POLL_INTERVAL = 5
+BUILD_PROGRESS_INTERVAL = 60
+RUN_IDENTITY_ERROR = "Actions run does not match the pinned source, workflow or attempt"
+RUN_TITLE_TIMEOUT = "Timed out waiting for the dispatched Actions run title"
+RUN_ACTIVE_STATUSES = ("queued", "in_progress", "requested", "waiting", "pending")
 REMOTE_WAIT = 65 * 60
 RECONCILE_WAIT = 360
 OUTPUT_LIMIT = 16 * 1024 * 1024
@@ -43,6 +49,26 @@ class Refused(Exception):
     pass
 
 
+class RunTitleMismatch(Refused):
+    def __init__(self, run, expected_title):
+        super().__init__(RUN_IDENTITY_ERROR)
+        title = run.get("display_title")
+        status = run.get("status")
+        # Run titles are external text. Keep literal labels and structured release titles only.
+        if "display_title" not in run:
+            title_state = "missing"
+        elif title is None:
+            title_state = "null"
+        elif title == "Publish deploy artifact" or matches(
+                re.compile(r"Publish source [0-9a-f]{40} \(run [1-9][0-9]{0,19}\)| {0,120}"), title):
+            title_state = "captured"
+        else:
+            title, title_state = None, "redacted"
+        self.details = {"displayTitle": title, "displayTitleState": title_state, "expectedTitle": expected_title,
+                        "runStatus": status if status in RUN_ACTIVE_STATUSES + ("completed",) else None,
+                        "coreIdentityMatched": True}
+
+
 class Interrupted(Exception):
     pass
 
@@ -50,6 +76,11 @@ class Interrupted(Exception):
 def require(condition, message):
     if not condition:
         raise Refused(message)
+
+
+def progress(message):
+    with contextlib.suppress(OSError):
+        print(f"[{dt.datetime.now():%H:%M:%S}] {message}", file=sys.stderr, flush=True)
 
 
 def matches(pattern, value):
@@ -287,7 +318,7 @@ class GitHub:
         rc, _, _ = command([self.gh, "auth", "status", "--hostname", "github.com"], env=self.env)
         require(rc == 0, "GitHub CLI is not authenticated for github.com")
 
-    def api(self, endpoint, *, payload=None, raw=False, allow_missing=False):
+    def api(self, endpoint, *, payload=None, raw=False, allow_missing=False, deadline=None):
         version = DISPATCH_API_VERSION if payload is not None else API_VERSION
         argv = [self.gh, "api", "--hostname", "github.com", "-H", f"X-GitHub-Api-Version: {version}",
                 "-H", "Accept: application/vnd.github+json", endpoint]
@@ -296,12 +327,17 @@ class GitHub:
         if payload is not None:
             argv += ["--method", "POST", "--input", "-"]
         for attempt in range(1 if payload is not None else 3):
+            timeout = API_TIMEOUT if deadline is None else min(API_TIMEOUT, deadline - time.monotonic())
+            if timeout <= 0:
+                raise TimeoutError
             try:
-                rc, output, stderr = command(argv, env=self.env, timeout=API_TIMEOUT,
+                rc, output, stderr = command(argv, env=self.env, timeout=timeout,
                                               output_limit=LOG_LIMIT if raw else OUTPUT_LIMIT,
                                               data=json.dumps(payload).encode() if payload is not None else b"")
             except TimeoutError:
                 rc, output, stderr = -1, b"", b""
+            if deadline is not None and time.monotonic() >= deadline:
+                raise TimeoutError
             if payload is not None:
                 require(rc == 0, "Dispatch request failed")
                 status, _, body = http_response(output)
@@ -337,7 +373,8 @@ class GitHub:
             transient = rc == -1 or re.search(rb"\(HTTP (?:408|429|50[0234])\)|i/o timeout|connection reset|temporary failure", stderr, re.I)
             if not transient or attempt == 2:
                 raise Refused("GitHub API read failed (check permissions, network or Actions logs)")
-            time.sleep(1 + attempt)
+            delay = 1 + attempt
+            time.sleep(delay if deadline is None else min(delay, max(0, deadline - time.monotonic())))
 
     def main_sha(self):
         sha = obj(obj(self.api(f"{API}/git/ref/heads/main")).get("object")).get("sha")
@@ -350,14 +387,24 @@ class GitHub:
         return positive(workflow.get("id"))
 
     @staticmethod
-    def run_identity(run, workflow, source, run_id, attempt):
+    def _run_core_identity(run, workflow, source, run_id, attempt):
         number = positive(run.get("run_number"))
         require(all(type(run.get(k)) is int for k in ("workflow_id", "id", "run_attempt")) and
                 (run.get("workflow_id"), run.get("id"), run.get("run_attempt"), run.get("event"),
-                 run.get("head_branch"), run.get("head_sha"), run.get("display_title")) ==
-                (workflow, run_id, attempt, "workflow_dispatch", "main", source, f"Publish source {source} (run {number})")
+                 run.get("head_branch"), run.get("head_sha")) ==
+                (workflow, run_id, attempt, "workflow_dispatch", "main", source)
                 and obj(run.get("head_repository")).get("full_name", "").lower() == REPO,
-                "Actions run does not match the pinned source, workflow or attempt")
+                RUN_IDENTITY_ERROR)
+        return number
+
+    @classmethod
+    def run_identity(cls, run, workflow, source, run_id, attempt, *, diagnose_title=False):
+        number = cls._run_core_identity(run, workflow, source, run_id, attempt)
+        expected_title = f"Publish source {source} (run {number})"
+        if run.get("display_title") != expected_title:
+            if diagnose_title:
+                raise RunTitleMismatch(run, expected_title)
+            raise Refused(RUN_IDENTITY_ERROR)
         return number
 
     def candidates(self, workflow, source):
@@ -392,20 +439,57 @@ class GitHub:
             raise Refused("Dispatch outcome unknown. Inspect GitHub Actions before submitting again.") from None
         return run_id, 1, "dispatched"
 
-    def resolve(self, workflow, source, run_id, attempt):
+    def resolve(self, workflow, source, run_id, attempt, *, newly_dispatched=False, show_progress=False):
         run_path = f"{API}/actions/runs/{run_id}/attempts/{attempt}"
-        deadline = time.monotonic() + RUN_WAIT
-        while time.monotonic() < deadline:
-            run = self.api(run_path, allow_missing=True)
+        started = time.monotonic()
+        deadline = started + RUN_WAIT
+        # Initial 404s use the normal poll loop and count against the title grace.
+        title_deadline = min(deadline, started + RUN_TITLE_GRACE)
+        title_wait_deadline = None
+        identity_verified = False
+        next_build_update = None
+        metadata_wait_reported = False
+        poll_deadline = deadline
+        while time.monotonic() < poll_deadline:
+            try:
+                run = self.api(run_path, allow_missing=True, deadline=title_wait_deadline)
+            except TimeoutError:
+                raise Refused(RUN_TITLE_TIMEOUT) from None
             if run is not None:
                 run = obj(run)
-                number = self.run_identity(run, workflow, source, run_id, attempt)
-                if run.get("status") == "completed":
-                    require(run.get("conclusion") == "success", "Publish workflow did not succeed")
-                    break
-            time.sleep(min(5, max(0, deadline - time.monotonic())))
+                status = run.get("status")
+                if newly_dispatched and not identity_verified and run.get("display_title") in (None, ""):
+                    self._run_core_identity(run, workflow, source, run_id, attempt)
+                    require(status != "completed", "Dispatched Actions run completed without a display title")
+                    require(status in RUN_ACTIVE_STATUSES, RUN_IDENTITY_ERROR)
+                    require(time.monotonic() < title_deadline, RUN_TITLE_TIMEOUT)
+                    title_wait_deadline = title_deadline
+                else:
+                    number = self.run_identity(run, workflow, source, run_id, attempt, diagnose_title=newly_dispatched)
+                    if show_progress and not identity_verified:
+                        progress("Run identity verified.")
+                    identity_verified = True
+                    title_wait_deadline = None
+                    if status == "completed":
+                        require(run.get("conclusion") == "success", "Publish workflow did not succeed")
+                        break
+                    if show_progress:
+                        now = time.monotonic()
+                        if next_build_update is None or now >= next_build_update:
+                            progress("Waiting for the Actions build and publish jobs." if next_build_update is None
+                                     else "Still waiting for the Actions run to finish.")
+                            next_build_update = now + BUILD_PROGRESS_INTERVAL
+            if show_progress and not identity_verified and not metadata_wait_reported:
+                progress("Waiting for Actions run metadata.")
+                metadata_wait_reported = True
+            poll_deadline = title_wait_deadline if title_wait_deadline is not None else deadline
+            time.sleep(min(RUN_POLL_INTERVAL, max(0, poll_deadline - time.monotonic())))
         else:
+            if title_wait_deadline is not None:
+                raise Refused(RUN_TITLE_TIMEOUT)
             raise Refused("Timed out waiting for the pinned Actions attempt")
+        if show_progress:
+            progress("Checking the published release receipt and metadata.")
         job_list = obj(self.api(run_path + "/jobs?per_page=100"))
         jobs = job_list.get("jobs")
         require(isinstance(jobs, list) and job_list.get("total_count") == len(jobs), "Incomplete Actions job list")
@@ -629,6 +713,7 @@ def reconcile_deployment(args, report):
     confirmed = bool(deployment.get("after", {}).get("consistent") and deployment.get("servicesAfter"))
     if not confirmed:
         # One bounded read only. Never resend a production operation after an ambiguous exit.
+        progress("Checking production status after an unconfirmed deployment response.")
         try:
             reply = Remote(executable("ssh"), args).call("status", timeout=RECONCILE_WAIT)
             report["statusAfterUncertainExit"] = reply
@@ -650,6 +735,9 @@ def interrupted(_sig, _frame):
 
 
 def run(args, report):
+    show_progress = args.action == "deploy" and not args.dry_run
+    if show_progress:
+        progress("Checking deployment prerequisites.")
     ssh = executable("ssh")
     remote = Remote(ssh, args)
     if args.action == "status":
@@ -664,6 +752,9 @@ def run(args, report):
     workflow = gh.workflow()
     report["workflowId"] = workflow
     checked_remote(report, remote.call("check"), "preflight")
+    if show_progress:
+        progress("Preflight passed.")
+        progress(f"Source SHA pinned: {source[:12]}.")
     selection = gh.candidates(workflow, source)
     if selection:
         run_id, attempt, origin = selection
@@ -680,16 +771,25 @@ def run(args, report):
     if selection is None:
         require(gh.main_sha() == source, "GitHub main advanced before dispatch")
         report["actions"] = {"selection": "dispatch-outcome-unknown"}
+        progress("Dispatching publish workflow.")
         run_id, attempt, origin = gh.dispatch(workflow, source)
         report["actions"] = {"runId": run_id, "attempt": attempt, "selection": origin}
-    release = gh.resolve(workflow, source, run_id, attempt)
+        progress(f"Workflow dispatched: {run_id} (attempt {attempt}).")
+    elif origin == "reused":
+        progress(f"Reusing successful Actions run {run_id} (attempt {attempt}).")
+    else:
+        progress(f"Waiting on existing Actions run {run_id} (attempt {attempt}).")
+    release = gh.resolve(workflow, source, run_id, attempt, newly_dispatched=origin == "dispatched", show_progress=True)
     report["release"] = release
+    progress("Published release receipt and metadata verified.")
     require(gh.main_sha() == source, "GitHub main advanced while preparing the release")
     # Avoid a different deployment overtaking this one while Actions was running.
     release_request = {**release, "previousActive": report["preflight"]["before"]["active"]}
+    progress("Requesting remote verification, installation and post-deployment checks.")
     report["productionRequestSent"] = True
     checked_remote(report, remote.call("deploy", release_request), "deployment", release)
     report.update(deploymentOutcome="confirmed-success", productionStateConfirmed=True)
+    progress("Deployment and post-deployment checks passed.")
 
 
 def main(argv=None):
@@ -716,6 +816,8 @@ def main(argv=None):
             report["error"] = "Command timed out"
         except Refused as exc:
             report["error"] = str(exc)
+            if isinstance(exc, RunTitleMismatch):
+                report["actions"]["titleMismatch"] = exc.details
         except Exception:
             report["error"] = "Local inspection or response processing failed"
         if code and report.get("productionRequestSent"):
