@@ -1,3 +1,19 @@
+/* Let one font shape Arabic bases with the combining inverted breve. */
+@font-face {
+  font-family: "Chat Combining Marks";
+  src: local("Arial"), local("ArialMT"), local("Arial Unicode MS");
+  unicode-range: U+0311, U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
+}
+
+.chat-composer-input,
+.chat-composer-measure,
+.chat-message-editor,
+[data-user-bubble],
+.chat-markdown:not(.markdown-preview *),
+.context-public-body {
+  font-family: var(--font-sans-preferred), "Chat Combining Marks", sans-serif;
+}
+
 .chat-shell {
   box-sizing: border-box;
   padding-bottom: var(--chat-viewport-inset, 0px);
@@ -94,7 +110,6 @@
   transition: height 200ms ease, padding 200ms ease, border-radius 200ms ease;
 }
 .chat-composer-input, .chat-composer-measure {
-  font-family: inherit;
   font-weight: inherit;
   letter-spacing: inherit;
   font-size: 16px;

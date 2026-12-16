@@ -50,7 +50,7 @@ export function MessageEditDialog<T extends { readonly content: string }>({ mess
       <DialogBody>
         <label className="flex flex-col gap-2 text-sm">消息正文
           <Textarea autoFocus value={content} disabled={busy} aria-label="编辑消息正文" aria-invalid={!!error}
-            className="min-h-32 resize-none [field-sizing:fixed]" rows={8} onChange={event => setContent(event.target.value)} />
+            className="chat-message-editor min-h-32 resize-none [field-sizing:fixed]" rows={8} onChange={event => setContent(event.target.value)} />
         </label>
         {unavailableReason && <p className="mt-2 text-xs text-muted-foreground" role="status">{unavailableReason}</p>}
         {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}

@@ -178,8 +178,9 @@
   --font-heading: "LXGW WenKai GB Screen", "Noto Serif SC", serif;
   --font-decorative: "Cormorant Garamond", "Iowan Old Style", "Baskerville",
     "Times New Roman", serif;
-  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", "Noto Sans SC", sans-serif;
+  --font-sans-preferred: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", "Noto Sans SC";
+  --font-sans: var(--font-sans-preferred), sans-serif;
   --font-mono: "SF Mono", "Fira Code", "Cascadia Code", monospace;
 
   /* ── Chart ── */
@@ -695,7 +696,7 @@
   box-sizing: border-box;
 
   /* 恢复正常正文字体，不继承代码块的 monospace */
-  font-family: var(--font-family-base, system-ui, -apple-system, sans-serif);
+  font-family: var(--font-family-base, system-ui, -apple-system, "Chat Combining Marks", sans-serif);
 
   /* 紧凑的垂直排版 - 适合嵌入式预览 */
   /* 标题紧凑间距 */
