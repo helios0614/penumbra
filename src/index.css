@@ -696,7 +696,7 @@
   box-sizing: border-box;
 
   /* 恢复正常正文字体，不继承代码块的 monospace */
-  font-family: var(--font-family-base, system-ui, -apple-system, "Chat Combining Marks", sans-serif);
+  font-family: var(--font-family-base, system-ui, -apple-system, "Chat Combining Marks", var(--chat-unicode-fallback, sans-serif));
 
   /* 紧凑的垂直排版 - 适合嵌入式预览 */
   /* 标题紧凑间距 */

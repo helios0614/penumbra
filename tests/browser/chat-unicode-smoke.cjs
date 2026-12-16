@@ -25,6 +25,7 @@ const output = process.env.CHAT_UNICODE_OUTPUT || path.join(os.tmpdir(), 'penumb
 const original = samples.join('\n\n');
 const emojiStart = original.indexOf('\n\n' + emojiSample);
 const edited = original + '\n\n编辑核对 123';
+const isSupplement = resource => /\/penumbra-chat-[a-z-]+(?:-[\w-]{8})?\.woff2$/.test(new URL(resource).pathname);
 const row = (id, role, content, createdAt) => ({
   id, conv_id: 'a', role, content, created_at: createdAt,
   thinking: null, drift: null, attachments: [], is_carryover: 0, mcp_tool_calls: [], cache_region: null,
@@ -52,7 +53,11 @@ async function checkVedicFont(page, context, messageId) {
 }
 
 async function run(browser, dark) {
+  const fontRequests = new Set();
   const { page, context, state, errors } = await fixture(browser, 1280, async page => {
+    page.on('request', request => {
+      if (isSupplement(request.url())) fontRequests.add(request.url());
+    });
     await page.route('**/api/conversations/*/executions/active', route => route.fulfill({ json: { execution: null } }));
     await page.route('**/api/conversations/*/executions/results**', route => route.fulfill({ json: { results: [], next_cursor: null } }));
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -65,6 +70,10 @@ async function run(browser, dark) {
     const input = page.getByRole('textbox', { name: '消息正文', exact: true });
     const copyText = text => page.evaluate(text => navigator.clipboard.writeText(text), text);
     const font = locator => locator.evaluate(el => getComputedStyle(el).fontFamily);
+    await input.fill(samples.slice(-2).join('\n'));
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(fontRequests.size, 0, 'ordinary Latin, Chinese and emoji must not request a supplement');
+    await input.fill('');
     await input.focus();
     await page.keyboard.insertText(vedicSample);
     assert.equal(await input.inputValue(), vedicSample);
@@ -73,6 +82,7 @@ async function run(browser, dark) {
     await input.press('ControlOrMeta+v');
     await page.waitForFunction(text => document.querySelector('.chat-composer-input').value === text, original);
     await page.evaluate(() => document.fonts.ready);
+    assert(fontRequests.size > 0, 'rare characters should request supplementary fonts');
     await input.evaluate(el => { el.scrollTop = 0; });
     const composerFont = await font(input);
     assert.equal(await font(page.locator('.chat-composer-measure').first()), composerFont);
@@ -167,9 +177,93 @@ async function run(browser, dark) {
     assert.deepEqual(errors, []);
     const appFont = await font(page.locator('body'));
     assert.match(composerFont, /Chat Combining Marks/);
+    assert.match(composerFont, /Penumbra Chat Phonetics/);
     assert.deepEqual([userFont, markdownFont, editorFont], Array(3).fill(composerFont));
     assert(!appFont.includes('Chat Combining Marks'));
     console.log(theme, 'input, clipboard, UTF-8 SSE, saved history, refresh and edit passed');
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkProductionCache(browser, origin) {
+  const cssFiles = fs.readdirSync(path.resolve(__dirname, '../../dist/assets')).filter(name => name.endsWith('.css'));
+  const styles = cssFiles.filter(name => name.startsWith('index-') ||
+    fs.readFileSync(path.resolve(__dirname, '../../dist/assets', name), 'utf8').includes('Penumbra Chat Phonetics'));
+  assert(styles.some(name => !name.startsWith('index-')), 'build must contain the on-demand chat typography');
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const session = await context.newCDPSession(page);
+    await session.send('Network.enable');
+    const requests = [];
+    const cached = new Set();
+    const responseStatuses = new Map();
+    session.on('Network.requestWillBeSent', ({ requestId, request }) => {
+      if (isSupplement(request.url)) requests.push(requestId);
+    });
+    session.on('Network.requestServedFromCache', ({ requestId }) => cached.add(requestId));
+    session.on('Network.responseReceived', ({ requestId, response }) => {
+      if (response.fromDiskCache) cached.add(requestId);
+    });
+    // Chromium exposes a cached 304 as a 200 response to page scripts.
+    session.on('Network.responseReceivedExtraInfo', ({ requestId, statusCode }) => {
+      responseStatuses.set(requestId, statusCode);
+    });
+    const fixtureUrl = new URL('/penumbra/fonts/cormorant-garamond/OFL.txt', origin);
+    const startDocument = async visit => {
+      fixtureUrl.search = visit;
+      await page.goto(fixtureUrl.href);
+      await page.setContent('<!doctype html><html lang="zh-CN"><body><div class="chat-markdown"></div></body></html>');
+      for (const name of styles) await page.addStyleTag({ url: new URL('/penumbra/assets/' + name, origin).href });
+    };
+    const probe = page.locator('.chat-markdown');
+    const load = async text => {
+      const box = await probe.evaluate(async (node, text) => {
+        // Exercise downloaded faces on a Mac with the two local fixes installed.
+        const fallback = getComputedStyle(node).getPropertyValue('--chat-unicode-fallback');
+        node.textContent = text;
+        Object.assign(node.style, {
+          fontFamily: `"Geist Variable", ${fallback}`,
+          display: 'inline-block',
+          whiteSpace: 'pre-wrap',
+          fontSize: '14px',
+          lineHeight: '22.4px',
+        });
+        node.getBoundingClientRect();
+        await document.fonts.ready;
+        const { width, height } = node.getBoundingClientRect();
+        return { width, height, text: node.textContent };
+      }, text);
+      const resources = (await page.evaluate(() => performance.getEntriesByType('resource').map(entry => ({
+        url: entry.name, transfer: entry.transferSize, body: entry.encodedBodySize,
+      })))).filter(entry => isSupplement(entry.url));
+      return { box, resources };
+    };
+    await startDocument('cold');
+    const control = samples.slice(-2).join('\n');
+    assert.deepEqual((await load(control)).resources, []);
+    const cold = await load(original);
+    assert.equal(cold.box.text, original);
+    assert.equal(cold.resources.length, 9);
+    for (const entry of cold.resources) {
+      const url = new URL(entry.url);
+      assert.equal(url.origin, fixtureUrl.origin);
+      assert.match(url.pathname, /^\/penumbra\/assets\/penumbra-chat-[a-z-]+-[\w-]{8}\.woff2$/);
+      assert(entry.transfer > entry.body && entry.body > 0, JSON.stringify(entry));
+    }
+    const coldRequestCount = requests.length;
+    await startDocument('warm');
+    const warm = await load(original);
+    assert.deepEqual(warm.box, cold.box);
+    assert.equal(warm.resources.length, cold.resources.length);
+    const warmRequests = requests.slice(coldRequestCount);
+    assert.equal(warmRequests.length, cold.resources.length);
+    for (const id of warmRequests) {
+      assert(cached.has(id) || responseStatuses.get(id) === 304, `font downloaded again: ${id}`);
+    }
+    await probe.screenshot({ path: `${output}/production-fonts.png` });
+    console.log('production: 9 fingerprinted fonts loaded on demand and reused across documents with identical layout');
   } finally {
     await context.close();
   }
@@ -184,6 +278,9 @@ async function run(browser, dark) {
   try {
     console.log('Chromium', browser.version());
     for (const dark of [false, true]) await run(browser, dark);
+    if (process.env.CHAT_UNICODE_PRODUCTION_ORIGIN) {
+      await checkProductionCache(browser, process.env.CHAT_UNICODE_PRODUCTION_ORIGIN);
+    }
   } finally {
     await browser.close();
   }

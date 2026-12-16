@@ -1,3 +1,5 @@
+@import "../../assets/chat/unicode-fonts/fonts.css";
+
 /* Let one font shape Arabic bases with the combining inverted breve. */
 @font-face {
   font-family: "Chat Combining Marks";
@@ -18,7 +20,7 @@
 [data-user-bubble],
 .chat-markdown:not(.markdown-preview *),
 .context-public-body {
-  font-family: var(--font-sans-preferred), "Chat Combining Marks", sans-serif;
+  font-family: var(--font-sans-preferred), "Chat Combining Marks", var(--chat-unicode-fallback);
 }
 
 .chat-shell {
