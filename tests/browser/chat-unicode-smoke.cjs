@@ -5,26 +5,51 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require(process.argv[2] || 'playwright');
 const { fixture } = require('./chat-pr6-5-config-smoke.cjs');
+const vedicSample = 'ꉂ ᳐˶ᵒ ᵕ ˂˶ ᳐ฅ';
+const emojiSample = '🥺 ✨ ❤️ 👩‍💻';
 const samples = [
   "=͟͟͞͞ ( ˙꒳​˙ )‪꜆",
   "|ω･)و̑̑༉",
+  vedicSample,
   "(๑´ڡ`๑)",
   "٩(๑❛ᴗ❛๑)۶",
   "ଘ(੭ˊᵕˋ)੭♡",
   "(▰˘◡˘▰)♫",
   "(๑•̀ㅂ•́)و✧",
   "(づ｡◕‿‿◕｡)づ",
-  "🥺 ✨ ❤️ 👩‍💻",
+  emojiSample,
   "普通中文 English 123, punctuation. 中文标点！"
 ];
 
 const output = process.env.CHAT_UNICODE_OUTPUT || path.join(os.tmpdir(), 'penumbra-chat-unicode');
 const original = samples.join('\n\n');
+const emojiStart = original.indexOf('\n\n' + emojiSample);
 const edited = original + '\n\n编辑核对 123';
 const row = (id, role, content, createdAt) => ({
   id, conv_id: 'a', role, content, created_at: createdAt,
   thinking: null, drift: null, attachments: [], is_carryover: 0, mcp_tool_calls: [], cache_region: null,
 });
+
+async function checkVedicFont(page, context, messageId) {
+  const session = await context.newCDPSession(page);
+  try {
+    await session.send('DOM.enable');
+    await session.send('CSS.enable');
+    const { root } = await session.send('DOM.getDocument');
+    const { nodeIds } = await session.send('DOM.querySelectorAll', {
+      nodeId: root.nodeId, selector: `[data-message-id="${messageId}"] .chat-markdown p`,
+    });
+    const fontsForSample = async index => (await session.send('CSS.getPlatformFontsForNode', {
+      nodeId: nodeIds[index],
+    })).fonts;
+    const isVedicFont = font => ['GranthaSangamMN-Regular', 'TamilSangamMN'].includes(font.postScriptName);
+    const vedicFonts = await fontsForSample(samples.indexOf(vedicSample));
+    assert.equal(vedicFonts.find(isVedicFont)?.glyphCount, 4, JSON.stringify(vedicFonts));
+    assert(!(await fontsForSample(samples.length - 1)).some(isVedicFont));
+  } finally {
+    await session.detach();
+  }
+}
 
 async function run(browser, dark) {
   const { page, context, state, errors } = await fixture(browser, 1280, async page => {
@@ -41,8 +66,8 @@ async function run(browser, dark) {
     const copyText = text => page.evaluate(text => navigator.clipboard.writeText(text), text);
     const font = locator => locator.evaluate(el => getComputedStyle(el).fontFamily);
     await input.focus();
-    await page.keyboard.insertText(samples[0]);
-    assert.equal(await input.inputValue(), samples[0]);
+    await page.keyboard.insertText(vedicSample);
+    assert.equal(await input.inputValue(), vedicSample);
     await input.fill('');
     await copyText(original);
     await input.press('ControlOrMeta+v');
@@ -77,12 +102,12 @@ async function run(browser, dark) {
     const paragraphs = parent => parent.locator('.chat-markdown p');
     const streamed = page.locator('[data-message-body]').filter({ has: page.locator('.chat-markdown p', { hasText: samples[1] }) });
     await emit([{ type: 'start', id: assistant.id },
-      ...Array.from(original.slice(0, original.indexOf('\n\n🥺'))).map(content => ({ type: 'chunk', content })),
+      ...Array.from(original.slice(0, emojiStart)).map(content => ({ type: 'chunk', content })),
     ]);
     await streamed.waitFor();
-    assert.deepEqual(await paragraphs(streamed).allTextContents(), samples.slice(0, 8));
+    assert.deepEqual(await paragraphs(streamed).allTextContents(), samples.slice(0, samples.indexOf(emojiSample)));
     await paragraphs(streamed).nth(1).screenshot({ path: `${output}/${theme}-stream.png` });
-    await emit(Array.from(original.slice(original.indexOf('\n\n🥺'))).map(content => ({ type: 'chunk', content })));
+    await emit(Array.from(original.slice(emojiStart)).map(content => ({ type: 'chunk', content })));
     assert.deepEqual(await paragraphs(streamed).allTextContents(), samples);
 
     const writes = [];
@@ -117,6 +142,8 @@ async function run(browser, dark) {
     const userFont = await font(message(user.id).locator('[data-user-bubble]').first());
     const markdownFont = await font(paragraphs(assistantBubble).first());
     await paragraphs(assistantBubble).nth(1).screenshot({ path: `${output}/${theme}-history.png` });
+    await paragraphs(assistantBubble).nth(samples.indexOf(vedicSample)).screenshot({ path: `${output}/${theme}-vedic.png` });
+    if (process.platform === 'darwin') await checkVedicFont(page, context, assistant.id);
     await assistantBubble.getByRole('button', { name: '复制消息', exact: true }).click();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), original);
 

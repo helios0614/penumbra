@@ -5,6 +5,13 @@
   unicode-range: U+0311, U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFC;
 }
 
+/* A Vedic tone mark after a space needs both glyphs in the same font. */
+@font-face {
+  font-family: "Chat Combining Marks";
+  src: local("GranthaSangamMN-Regular"), local("TamilSangamMN");
+  unicode-range: U+0020, U+1CD0;
+}
+
 .chat-composer-input,
 .chat-composer-measure,
 .chat-message-editor,
