@@ -37,7 +37,7 @@ export function createChatRealtimeCoordinator(
   let historyInFlight: Promise<void> | null = null;
   let conversationListInFlight: Promise<void> | null = null;
   const listeners = new Set<(state: ChatRealtimeState) => void>();
-  const capabilityAnchors = new Map<string, Extract<RealtimeEvent, { type: "capability-invalidated" }>>();
+  const capabilityAnchors = new Map<string, Extract<RealtimeEvent, { type: "capability-invalidated" | "generation-error-invalidated" }>>();
 
   const publish = (nextState: ChatRealtimeState) => {
     state = nextState;
@@ -286,9 +286,10 @@ export function createChatRealtimeCoordinator(
     const context = dependencies.getContext();
 
     switch (event.type) {
+      case "generation-error-invalidated":
       case "capability-invalidated":
         if (event.conversationId !== null && event.conversationId !== context.selectedConversationId) return;
-        capabilityAnchors.set(`${event.conversationId ?? ""}:${event.messageId}`, event);
+        capabilityAnchors.set(`${event.type}:${event.conversationId ?? ""}:${event.messageId}`, event);
         await flushCapabilityAnchors();
         return;
       case "location-updated":

@@ -25,7 +25,14 @@ export type MessageVoice = {
 };
 
 /** A message that has already been persisted and can be read from HTTP history. */
+export type GenerationError = {
+  readonly id: string;
+  readonly text: string;
+  readonly diagnostic?: Readonly<Record<string, JsonValue>>;
+};
+
 export type Message = {
+  readonly generationError?: GenerationError | null;
   readonly id: string;
   readonly conversationId: string;
   readonly rawRole: string;

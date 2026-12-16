@@ -67,7 +67,7 @@ function composeExecutionMessages(
     return visible;
   }
   if (execution.kind === "error" && execution.conversationId === conversationId && execution.failedMessageId) {
-    const unchangedTarget = persistentMessages.some(message => message.id === execution.failedMessageId && message.content === execution.failedTargetContent);
+    const unchangedTarget = persistentMessages.some(message => message.id === execution.failedMessageId && message.generationError === undefined && message.content === execution.failedTargetContent);
     const result = visible.map(message => unchangedTarget && message.kind === "assistant" && message.id === execution.failedMessageId
       ? { ...message, error: execution.error.message } : message);
     const partial = execution.regeneratePartial;

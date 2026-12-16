@@ -20,6 +20,7 @@ export type ChatMessageViewModel =
       readonly questionPresentation?: import("./QuestionCard").QuestionPresentation;
       readonly insertable?: boolean;
       readonly error?: string;
+      readonly generationError?: import("@/domain/message/message-types").GenerationError | null;
       readonly thinking: string | null;
       readonly simpleThink: string | null;
       readonly attachments: readonly ChatAttachmentViewModel[];

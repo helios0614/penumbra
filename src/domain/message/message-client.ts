@@ -4,10 +4,15 @@ import {
   type Message,
   type MessageHistoryQuery,
 } from "@/domain/message/message-types";
-import { apiGet, type ApiRequestOptions } from "@/lib/api";
+import { apiGet, apiRequest, type ApiRequestOptions } from "@/lib/api";
 
 export const MESSAGE_HISTORY_LIMIT_MIN = 1;
 export const MESSAGE_HISTORY_LIMIT_MAX = 500;
+
+export async function dismissGenerationError(messageId: string, errorId: string): Promise<void> {
+  await apiRequest(`/api/messages/${encodeURIComponent(messageId)}/generation-error/${encodeURIComponent(errorId)}`,
+    { method: "DELETE" });
+}
 
 export async function readPublicMessage(messageId: string, options?: ApiRequestOptions): Promise<Message> {
   return mapMessage(await apiGet<unknown>(`/api/messages/${encodeURIComponent(messageId)}/public`, options));

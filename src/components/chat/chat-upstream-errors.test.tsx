@@ -86,3 +86,39 @@ it("keeps a safe diagnostic URL without dropping the reason, but rejects credent
   expect(safeHttpErrorContent({ error: { message: "See https://user:private@synthetic.invalid" } })).toBeNull();
   expect(safeHttpErrorContent({ error: { message: "See https://synthetic.invalid/?api%5Fkey=private" } })).toBeNull();
 });
+
+it("renders a persisted error with independent actions and leaves body selection clean", () => {
+  const diagnostic = "request-" + "x".repeat(400);
+  const message = mapMessage(messageWire({
+    content: "已经生成的正文",
+    generation_error: { id: "error-2", text: marker(diagnostic), diagnostic: { request_id: diagnostic } },
+  }));
+  const [visible] = composeVisibleChatMessages([message], { kind: "idle" }, "conv_a");
+  const html = renderToStaticMarkup(<Bubble message={visible} showActions onRegenerate={() => {}} />);
+  const body = html.slice(html.indexOf("data-message-body"), html.indexOf('aria-label="生成错误"'));
+  expect(body).toContain("已经生成的正文");
+  expect(body).not.toContain(diagnostic);
+  expect(html).toContain(diagnostic);
+  expect(html).toContain("复制错误信息");
+  expect(html).toContain("移除错误");
+  expect(html).toContain("重新生成回复");
+});
+
+it("recognizes an authoritative clear without cutting similar model prose", () => {
+  const content = "这段正文包含 provider_execution_failed 作为示例。";
+  const row = mapMessage(messageWire({ content, generation_error: null }));
+  const [visible] = composeVisibleChatMessages([row], { kind: "idle" }, "conv_a");
+  expect(visible).toMatchObject({ content, generationError: null });
+});
+
+it("keeps diagnostic-like prose in the negotiated SSE body", async () => {
+  const { createStreamingAssistantAccumulator, reduceChatExecutionEvent, flushAssistantAccumulator } =
+    await import("@/application/chat-send/chat-send-accumulator");
+  const content = "错误示例\n[请求出错: provider_execution_failed]\n这是展示给用户的示例。";
+  const initial = createStreamingAssistantAccumulator("stream", 0, true);
+  const start = mapChatExecutionEvent({ type: "start", id: "target", body_only: true });
+  const reading = reduceChatExecutionEvent(initial, start).accumulator;
+  const result = reduceChatExecutionEvent(reading, { type: "chunk", content });
+  expect(result.failure).toBeNull();
+  expect(flushAssistantAccumulator(result.accumulator).message.content).toBe(content);
+});

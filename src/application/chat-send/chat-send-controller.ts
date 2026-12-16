@@ -396,7 +396,9 @@ export function createChatSendController(
       return;
     }
     const saved = reconciliation.assistants?.find(row => row.id === result.assistantMessageId);
-    if (saved) {
+    if (saved?.generationError !== undefined) {
+      execution.executionError = null;
+    } else if (saved) {
       const index = assistantFailureIndex(saved.content);
       const message = index < 0 ? null : formatAssistantFailure(saved.content.slice(index));
       const prior = execution.executionError;

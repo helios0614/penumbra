@@ -1,6 +1,9 @@
+import type { GenerationError } from "@/domain/message/message-types";
+
 export type RegeneratePersistenceProjection = {
   readonly id: string;
   readonly content: string;
+  readonly generationError?: GenerationError | null;
   readonly thinking: string | null;
   readonly simpleThink: string | null;
 };
@@ -8,6 +11,7 @@ export type RegeneratePersistenceProjection = {
 type RegeneratePersistenceSource = {
   readonly id: string;
   readonly content: string;
+  readonly generationError?: GenerationError | null;
   readonly thinking?: string | null;
   readonly simpleThink?: string | null;
 };
@@ -25,6 +29,7 @@ export function createRegeneratePersistenceProjection(
   return Object.freeze({
     id: source.id,
     content: source.content,
+    ...(source.generationError !== undefined ? { generationError: source.generationError } : {}),
     thinking: normalizeOptionalText(source.thinking),
     simpleThink: normalizeOptionalText(source.simpleThink),
   });

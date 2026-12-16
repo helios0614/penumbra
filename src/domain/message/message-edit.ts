@@ -22,7 +22,7 @@ export async function editMessageContent(original: Message, content: string): Pr
     throw new MessageEditError("消息内容已变化，编辑内容已保留，请关闭并刷新后确认。");
   }
   const result = await apiRequest<unknown>(`/api/messages/${encodeURIComponent(original.id)}`, {
-    method: "PUT", body: { content },
+    method: "PUT", body: { content }, headers: { "X-Aion-Generation-Error-Version": "1" },
   });
   if (!result || typeof result !== "object" || !("ok" in result) || result.ok !== true) {
     throw new MessageEditError("保存暂未确认，编辑内容已保留，请重试或刷新检查。");

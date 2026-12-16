@@ -35,6 +35,7 @@ export async function openSendExecution(
   try {
     const headers = new Headers(options?.headers);
     headers.set("X-Aion-Question-Version", "1");
+    headers.set("X-Aion-Generation-Error-Version", "1");
     Object.entries(debug.headers).forEach(([key, value]) => headers.set(key, value));
     const response = await openApiStream(path, {
       // Main preparation (and proxies waiting for the first SSE byte) has no
@@ -77,6 +78,7 @@ export async function openRegenerateExecution(
   try {
     const headers = new Headers(options?.headers);
     headers.set("X-Aion-Question-Version", "1");
+    headers.set("X-Aion-Generation-Error-Version", "1");
     Object.entries(debug.headers).forEach(([key, value]) => headers.set(key, value));
     const response = await openApiStream(path, {
       timeoutMs: 0,

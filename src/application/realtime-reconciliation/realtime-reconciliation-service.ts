@@ -89,6 +89,23 @@ async function executePlan(
   options: RealtimeReconciliationOptions,
 ): Promise<RealtimeReconciliationResult> {
   switch (plan.kind) {
+    case "refresh-generation-error": {
+      if (plan.conversationId !== state.conversationId || !state.messages.some(m => m.id === plan.messageId)) {
+        return unchangedResult(state, plan, "other-conversation");
+      }
+      try {
+        const canonical = await readPublicMessage(plan.messageId, options.history?.request);
+        if (canonical.id !== plan.messageId || canonical.conversationId !== state.conversationId) {
+          throw new Error("Generation error response violates its identity");
+        }
+        const next = { ...state, messages: state.messages.map(m => m.id === canonical.id
+          ? { ...m, generationError: canonical.generationError } : m) };
+        return changedResult(state, next, plan, "refreshed-latest", "latest-window-only");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return unchangedResult(state, plan, "not-applicable");
+        throw error;
+      }
+    }
     case "refresh-capability-anchor": {
       if ((plan.conversationId !== null && plan.conversationId !== state.conversationId) || !state.messages.some(m => m.id === plan.messageId)) {
         return unchangedResult(state, plan, "other-conversation");

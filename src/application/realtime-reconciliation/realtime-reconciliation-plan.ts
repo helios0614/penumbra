@@ -11,6 +11,8 @@ export function planRealtimeReconciliation(
   assertEventInput(event);
 
   switch (event.type) {
+    case "generation-error-invalidated":
+      return { kind: "refresh-generation-error", messageId: event.messageId, conversationId: event.conversationId };
     case "capability-invalidated":
       assertId(event.messageId);
       if (event.conversationId !== null) assertId(event.conversationId);

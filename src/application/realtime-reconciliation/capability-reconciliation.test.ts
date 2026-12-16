@@ -42,3 +42,25 @@ describe("PR4 capability invalidation", () => {
     expect(pending).not.toHaveProperty("toolResult");
   });
 });
+
+it("reconciles only the persisted generation error on its exact assistant", async () => {
+  const original = mapMessage(wire("1", "assistant", {
+    thinking: "保存的思考", content: "旧正文",
+    generation_error: { id: "old", text: "旧错误" },
+  }));
+  const initial = createMessageHistoryState("c", [original, mapMessage(wire("2", "assistant"))]);
+  const changed = mapRealtimeEvent({
+    type: "msg_generation_error_changed",
+    data: { id: "1", conv_id: "c", text: "不得直接使用广播数据" },
+  });
+  let error: { id: string; text: string } | null = { id: "new", text: "新错误" };
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(wire("1", "assistant", {
+    content: "不应覆盖的正文", thinking: null, generation_error: error,
+  })), { headers: { "Content-Type": "application/json" } })));
+  const updated = await reconcileRealtimeEvent(initial, changed);
+  expect(updated.state.messages[0]).toEqual({ ...original, generationError: error });
+  expect(updated.state.messages[1]).toBe(initial.messages[1]);
+  error = null;
+  const cleared = await reconcileRealtimeEvent(updated.state, changed);
+  expect(cleared.state.messages[0]).toEqual({ ...original, generationError: null });
+});

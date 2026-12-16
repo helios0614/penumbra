@@ -17,7 +17,7 @@ const THINKING_FAMILY = "[THINKING_";
 const HIDDEN_MARKERS = [THINKING_END, "[HEART:", "[MCP:", "[MUSIC:", "[TOY:", "[CAM_CHECK]", "[查看动态:",
   "[POI_SEARCH:", "[WEBSEARCH:", "[ROUTE_PLAN:", "[Location]", "[REACTION:", "[ALARM:",
   "[REMINDER:", "[Monitor:", "[SCHEDULE_DEL:", "[SCHEDULE_LIST]", "[TODO:", "[TODO_DONE:",
-  "[MEMORY_WRITE:", "[请求出错:", "<meta>"];
+  "[MEMORY_WRITE:", "<meta>"];
 const CONTENT_MARKERS = [THINKING_START, SIMPLE_THINK_START, DRIFT_START, ...HIDDEN_MARKERS, THINKING_FAMILY];
 const PROVIDER_FAILURE_MARKERS = [
   ...ASSISTANT_FAILURE_PREFIXES,
@@ -33,6 +33,7 @@ export type StreamingAssistantAccumulator = {
   readonly questionPending: number | null;
   readonly pending: string;
   readonly providerPending: string;
+  readonly bodyOnly: boolean;
   readonly controlLines: ChatControlLines;
   readonly failureText: string | null;
   readonly hiddenDepth: number;
@@ -74,6 +75,7 @@ export function createStreamingAssistantAccumulator(
     questionPending: null,
     pending: "",
     providerPending: "",
+    bodyOnly: false,
     controlLines: initialChatControlLines,
     failureText: null,
     hiddenDepth: 0,
@@ -107,6 +109,7 @@ export function reduceChatExecutionEvent(
         ...accumulator,
         // This is the backend feature gate, never the AI history echo setting.
         driftEnabled: event.driftEnabled === true,
+        bodyOnly: event.bodyOnly === true,
         message: {
           ...accumulator.message,
           assistantMessageId: event.assistantMessageId,
@@ -141,6 +144,7 @@ function appendLegacyStream(accumulator: StreamingAssistantAccumulator, chunk: s
   accumulator = { ...accumulator, controlLines: filtered.state };
   const input = accumulator.providerPending + filtered.content;
   if (!input) return accumulator;
+  if (accumulator.bodyOnly) return appendScannedChunk(accumulator, input);
   const index = accumulator.failureText === null ? assistantFailureIndex(input) : 0;
   if (index >= 0) {
     const rawFailure = (accumulator.failureText ?? "") + input.slice(index);

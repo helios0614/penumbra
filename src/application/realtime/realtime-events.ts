@@ -55,6 +55,8 @@ export function mapRealtimeEvent(input: unknown): RealtimeEvent {
       }
       case "activity_config_changed":
         return { type: "activity-config-changed", enabled: parseActivityEnabled(eventData(input)) };
+      case "msg_generation_error_changed":
+        return mapMessageEvent(input, "generation-error-invalidated");
       case "msg_created":
         return mapMessageEvent(input, "message-created");
       case "msg_updated":
@@ -85,7 +87,7 @@ export function mapRealtimeEvent(input: unknown): RealtimeEvent {
 
 function mapMessageEvent(
   input: Record<string, unknown>,
-  type: "message-created" | "message-updated" | "message-deleted",
+  type: "message-created" | "message-updated" | "message-deleted" | "generation-error-invalidated",
 ): RealtimeEvent {
   const data = eventData(input);
   return {

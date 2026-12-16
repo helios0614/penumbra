@@ -59,6 +59,7 @@ export type ChatExecutionEvent =
       readonly assistantMessageId: string;
       /** Backend DRIFT feature permission, independent of history echo. */
       readonly driftEnabled?: boolean;
+      readonly bodyOnly?: true;
     }
   | {
       readonly type: "chunk";

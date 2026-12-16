@@ -1,6 +1,7 @@
 import type { WebSocketConnection } from "@/lib/websocket";
 
 export type RealtimeEvent =
+  | { readonly type: "generation-error-invalidated"; readonly messageId: string; readonly conversationId: string }
   | { readonly type: "diary-message-created"; readonly entryId: string; readonly messageId: string }
   | { readonly type: "diary-entry-created" | "diary-entry-deleted"; readonly entryId: string }
   | { readonly type: "capability-invalidated"; readonly messageId: string; readonly conversationId: string | null }

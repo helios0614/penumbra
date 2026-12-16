@@ -8,6 +8,7 @@ import { mapMessageCapabilities } from "./capability-mappers";
 import { mapSearchSegments } from "./message-window";
 import {
   MessageContractError,
+  type GenerationError,
   type JsonValue,
   type Message,
   type MessageRoleKind,
@@ -23,9 +24,24 @@ export function mapMessage(payload: unknown): Message {
     ? mapQuestionResponse(wire.question_response) : undefined;
   return {
     ...message,
+    ...(message.roleKind === "assistant" && wire.generation_error !== undefined
+      ? { generationError: mapGenerationError(wire.generation_error) } : {}),
     ...(question ? { question } : {}),
     ...(questionResponse ? { questionResponse } : {}),
     ...(wire.search_segments === undefined ? {} : { searchSegments: mapSearchSegments(wire.search_segments) }),
+  };
+}
+
+function mapGenerationError(value: unknown): GenerationError | null {
+  if (value === null) return null;
+  if (!isPlainRecord(value) || !isNonEmptyString(value.id) || !isNonEmptyString(value.text)) {
+    throw contractError("generation error");
+  }
+  return {
+    id: value.id,
+    text: value.text,
+    ...(isPlainRecord(value.diagnostic)
+      ? { diagnostic: value.diagnostic as Readonly<Record<string, JsonValue>> } : {}),
   };
 }
 

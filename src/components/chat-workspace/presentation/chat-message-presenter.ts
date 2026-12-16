@@ -67,20 +67,22 @@ export function presentChatMessage(
         attachments: mapMediaAttachments(message.attachments, "user"),
       });
     case "assistant": {
+      const projectContent = (content: string) => presentAssistantContent(content, message.generationError === undefined);
       const question = message.question;
       const shown = question ? {
         question,
-        before: presentAssistantContent(message.content.slice(0, question.range.start)).content,
-        after: presentAssistantContent(message.content.slice(question.range.end)).content,
+        before: projectContent(message.content.slice(0, question.range.start)).content,
+        after: projectContent(message.content.slice(question.range.end)).content,
       } : undefined;
       return Object.freeze({
         ...base,
-        ...presentAssistantContent(message.content),
+        ...projectContent(message.content),
         ...(shown ? {
           content: shown.before + message.content.slice(shown.question.range.start, shown.question.range.end) + shown.after,
           questionPresentation: shown,
         } : {}),
         kind: "assistant",
+        ...(message.generationError !== undefined ? { generationError: message.generationError } : {}),
         thinking: filterThinkingDisplay(message.thinking),
         simpleThink: message.simpleThink,
         attachments: mapMediaAttachments(message.attachments, "assistant"),
@@ -99,8 +101,8 @@ export function presentChatMessage(
   }
 }
 
-function presentAssistantContent(content: string) {
-  const index = assistantFailureIndex(content);
+function presentAssistantContent(content: string, legacy: boolean) {
+  const index = legacy ? assistantFailureIndex(content) : -1;
   const body = index < 0 ? content : content.slice(0, index);
   return {
     content: flushAssistantAccumulator(appendAssistantChunk(createStreamingAssistantAccumulator("display", 0), body)).message.content,

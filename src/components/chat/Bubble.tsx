@@ -17,7 +17,9 @@ import { QuestionCard, type QuestionReplyHandler } from "./QuestionCard";
 import { SearchableBubbleSegments } from "./BubbleSegment";
 import { MessageActions } from "./MessageActions";
 import { GenerationIndicator } from "./GenerationIndicator";
-import { AI_BUBBLE_SURFACE, BUBBLE_SURFACE } from "./bubble-surface";
+import { GenerationErrorCard } from "./GenerationErrorCard";
+import { dismissGenerationError } from "@/domain/message/message-client";
+import { useToast } from "@/components/ui/toast";
 import "./chat.css";
 import { SimpleThink, ThinkingBlock } from "./system-command/InlineIndicator";
 import { CapabilityMessage } from "./capabilities/CapabilityMessage";
@@ -141,6 +143,8 @@ function BubbleInner({
 }: BubbleProps) {
   const aiName = useAiName();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const [dismissedError, setDismissedError] = useState<string>();
+  const toast = useToast("chat-generation-error");
   useChatRenderTrace(message);
   const question = message.kind === "assistant" ? message.questionPresentation : undefined;
   const before = question?.before ?? message.content;
@@ -160,6 +164,19 @@ function BubbleInner({
 
   const isUser = message.kind === "user";
   const hasBody = chunks.length > 0 || !!question;
+  const generationError = message.kind === "assistant" ? message.generationError : undefined;
+  const activeError = generationError?.id === dismissedError ? undefined : generationError;
+  const fallbackError = message.kind === "assistant" ? message.error : undefined;
+  const showsError = !!(activeError || fallbackError);
+  const dismiss = activeError && showActions ? async () => {
+    setDismissedError(activeError.id);
+    try {
+      await dismissGenerationError(message.id, activeError.id);
+    } catch {
+      setDismissedError(previous => previous === activeError.id ? undefined : previous);
+      toast.show({ type: "error", text: "移除错误失败，请重试。" });
+    }
+  } : undefined;
   const time = format(new Date(message.createdAt * 1000), "HH:mm");
   const executionLabel = message.executionStatus === undefined
     ? null
@@ -177,7 +194,7 @@ function BubbleInner({
       : message.executionStatus === "finalizing" ? "正在确认保存"
       : message.executionStatus === "unconfirmed" ? "结果待确认" : message.executionStatus === "stopped" ? "已停止" : "正在发送";
   const showEmptyFallback = message.kind === "assistant" && !hasBody && !generationLabel &&
-    !message.thinking && !message.simpleThink && !message.error && !message.toolPending &&
+    !message.thinking && !message.simpleThink && generationError === undefined && !showsError && !message.toolPending &&
     !message.attachments.length && !message.capabilities?.hasHeart && !message.capabilities?.results.length;
 
   return (
@@ -216,7 +233,7 @@ function BubbleInner({
               onExtract={onExtract}
               onEdit={onEdit}
               editUnavailableReason={editUnavailableReason}
-              onRegenerate={message.kind === "assistant" && message.error ? undefined : onRegenerate}
+              onRegenerate={showsError ? undefined : onRegenerate}
               regenerateDisabled={regenerateDisabled}
               onInsert={insertText ? onInsert : undefined}
               insertContent={insertText}
@@ -256,15 +273,13 @@ function BubbleInner({
             <SearchableBubbleSegments identity={`${message.id}:after-question`} chunks={afterChunks} kind="assistant" />
           </>}
           {showEmptyFallback && <p data-message-empty data-chat-non-body className="px-1 py-1 text-xs text-muted-foreground">暂无可显示内容</p>}
-          {message.kind === "assistant" && message.error && <div className={cn(BUBBLE_SURFACE, AI_BUBBLE_SURFACE, "whitespace-pre-wrap text-sm break-words")} role="alert">{message.error}
-            {showActions && message.executionStatus === undefined && (onRegenerate && !regenerateDisabled
-              ? <div className="mt-2"><Button size="sm" variant="outline" onClick={onRegenerate} aria-label="重新生成回复">重新生成</Button></div>
-              : regenerateUnavailableReason ? <p className="mt-2 text-xs text-muted-foreground">{regenerateUnavailableReason}</p> : null)}
-          </div>}
-          {generationLabel && !hasBody && !(message.kind === "assistant" && message.error) && <GenerationIndicator label={generationLabel} messageId={message.id}
+          {generationLabel && !hasBody && !showsError && <GenerationIndicator label={generationLabel} messageId={message.id}
             rotating={message.executionStatus === "streaming"}
             active={message.executionStatus === "streaming" || message.executionStatus === "finalizing"} />}
         </div>
+        {showsError && <GenerationErrorCard error={activeError ?? undefined} fallback={fallbackError}
+          onDismiss={dismiss} onRegenerate={showActions && message.executionStatus === undefined && !regenerateDisabled ? onRegenerate : undefined}
+          unavailableReason={showActions && message.executionStatus === undefined ? regenerateUnavailableReason : undefined} />}
 
         {message.attachments.length > 0 && <ChatAttachments attachments={message.attachments} messageId={message.id} kind={message.kind}
           reaction={!hasBody && message.kind === "user" ? message.capabilities?.reaction : null} />}
