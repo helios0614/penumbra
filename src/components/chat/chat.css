@@ -511,13 +511,13 @@ button.chat-question-option:active:not(:disabled) {
   color: var(--question-on-control);
 }
 
-.mist-glass.chat-generation-error-card {
+.mist-glass.chat-error-card {
   border-color: color-mix(in srgb, var(--color-foreground) 9%, transparent);
   box-shadow:
     var(--glass-inset-shadow),
     0 1px 2px color-mix(in srgb, var(--color-foreground) 4%, transparent);
 }
-.dark .mist-glass.chat-generation-error-card {
+.dark .mist-glass.chat-error-card {
   border-color: color-mix(in srgb, var(--color-foreground) 12%, transparent);
   box-shadow: var(--glass-inset-shadow);
 }

@@ -51,7 +51,7 @@ export function GenerationErrorCard({
       data-chat-non-body
       aria-label="生成错误"
       className={cn(
-        "mist-glass chat-generation-error-card w-full min-w-0 overflow-hidden rounded-[var(--radius-lg)] px-3.5 py-3 text-foreground",
+        "mist-glass chat-error-card w-full min-w-0 overflow-hidden rounded-[var(--radius-lg)] px-3.5 py-3 text-foreground",
         className,
       )}
     >
