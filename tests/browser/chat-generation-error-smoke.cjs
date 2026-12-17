@@ -88,12 +88,22 @@ async function run(browser) {
       assert.equal(await row.locator("[data-message-body]").textContent(), "");
       assert.equal(await row.locator("[data-message-empty]").count(), 0);
       assert.equal(await card.getByRole("button", { name: "重新生成回复" }).isVisible(), true);
+      assert.equal(await card.getByRole("button", { name: "错误详情" }).getAttribute("aria-expanded"), "false");
+      assert.equal(await card.getByText("req-synthetic-transport").isVisible(), false);
     }
     await first.page.reload();
     await first.card.getByText("异常阶段：读取生成响应", { exact: false }).waitFor();
     await first.card.getByRole("button", { name: "复制错误信息" }).click();
     await first.page.waitForFunction(() => window.__copiedError?.includes("req-synthetic-transport"));
     assert.equal((await first.page.evaluate(() => window.__copiedError)).startsWith(failure.text), true);
+
+    await first.card.getByRole("button", { name: "错误详情" }).click();
+    assert.equal(await first.card.getByRole("button", { name: "错误详情" }).getAttribute("aria-expanded"), "true");
+    assert.equal(await first.card.getByText("req-synthetic-transport").first().isVisible(), true);
+    assert.equal(await second.card.getByRole("button", { name: "错误详情" }).getAttribute("aria-expanded"), "false");
+    assert.equal(await first.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await first.card.getByRole("button", { name: "错误详情" }).click();
+    assert.equal(await first.card.getByRole("button", { name: "错误详情" }).getAttribute("aria-expanded"), "false");
 
     await first.card.getByRole("button", { name: "移除错误" }).click();
     await second.card.waitFor({ state: "hidden" });

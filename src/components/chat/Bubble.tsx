@@ -247,7 +247,7 @@ function BubbleInner({
         )}
       </div>
 
-      <div className="min-w-0 max-w-[85%]">
+      <div className={cn("min-w-0", showsError ? "w-full sm:max-w-[560px]" : "max-w-[85%]")}>
         {message.kind === "assistant" && message.thinking && (
           <ThinkingBlock content={message.thinking} className="mb-1.5 w-full" />
         )}
@@ -261,6 +261,7 @@ function BubbleInner({
           data-message-body
           className={cn(
             "flex min-w-0 flex-col gap-0.5",
+            showsError && "max-w-[85%] sm:max-w-full",
             isUser ? "items-end" : "items-start",
           )}
         >
@@ -277,7 +278,8 @@ function BubbleInner({
             rotating={message.executionStatus === "streaming"}
             active={message.executionStatus === "streaming" || message.executionStatus === "finalizing"} />}
         </div>
-        {showsError && <GenerationErrorCard error={activeError ?? undefined} fallback={fallbackError}
+        {showsError && <GenerationErrorCard key={activeError?.id ?? fallbackError} error={activeError ?? undefined} fallback={fallbackError}
+          className={hasBody ? "mt-2" : "mt-1"}
           onDismiss={dismiss} onRegenerate={showActions && message.executionStatus === undefined && !regenerateDisabled ? onRegenerate : undefined}
           unavailableReason={showActions && message.executionStatus === undefined ? regenerateUnavailableReason : undefined} />}
 
