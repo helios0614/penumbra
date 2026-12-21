@@ -71,6 +71,41 @@ describe("Registry Connection v2 boundary", () => {
     fetchMock.mockResolvedValue(json({ ok: true, connection_id: "wrong", protocol: "anthropic_messages", model: "literal-x", test_type: "basic_nonstream", validates_full_chat: false }));
     await expect(api.testConnection("a", "anthropic_messages", "literal-x")).rejects.toMatchObject({ code: "contract" });
   });
+  it("reads the stream test from its own endpoint and returns authoritative usage", async () => {
+    const wire = 'event: delta\ndata: {"text":" 第一段"}\n\n' +
+      'event: delta\ndata: {"text":"第二段"}\n\n' +
+      'event: done\ndata: {"connection_id":"a","protocol":"anthropic_messages","model":"literal","input_tokens":0,"output_tokens":null}\n\n';
+    fetchMock.mockResolvedValue(new Response(wire, { headers: { "content-type": "text/event-stream; charset=utf-8" } }));
+    const onDelta = vi.fn();
+    await expect(api.streamConnectionTest("a", "anthropic_messages", "literal", { onDelta }, " 自定义\n")).resolves.toMatchObject({
+      test_type: "basic_stream", content: " 第一段第二段", input_tokens: 0, output_tokens: null,
+    });
+    expect(onDelta.mock.calls).toEqual([[" 第一段"], ["第二段"]]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/registry/connections/a/test/stream");
+    expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toEqual({
+      connection_id: "a", protocol: "anthropic_messages", model: "literal", prompt: " 自定义\n",
+    });
+  });
+  it.each([
+    ["", "contract"],
+    ['event: done\ndata: {"connection_id":"wrong","protocol":"anthropic_messages","model":"literal"}\n\n', "contract"],
+    ['event: error\ndata: {"code":"provider_timeout","status":504}\n\n', "provider_timeout"],
+  ])("rejects incomplete, mismatched or failed stream tests without replay (%s)", async (tail, code) => {
+    fetchMock.mockResolvedValue(new Response('event: delta\ndata: {"text":"已返回"}\n\n' + tail, {
+      headers: { "content-type": "text/event-stream" },
+    }));
+    const onDelta = vi.fn();
+    await expect(api.streamConnectionTest("a", "anthropic_messages", "literal", { onDelta }, "你好")).rejects.toMatchObject({ code });
+    expect(onDelta).toHaveBeenCalledExactlyOnceWith("已返回");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+  it("reports an older server without retrying the nonstream test", async () => {
+    fetchMock.mockResolvedValue(json({ detail: "Not Found" }, 404));
+    await expect(api.streamConnectionTest("a", "anthropic_messages", "literal", { onDelta: vi.fn() }, "你好"))
+      .rejects.toMatchObject({ code: "stream_probe_unavailable", status: 404 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
   it("uses protocol/query pagination identity and rejects mismatched responses", async () => {
     fetchMock.mockResolvedValue(json({ connection_id: "a", protocol: "anthropic_messages", operation: "model_list", models: ["literal/one"], truncated: true, next_page: "cursor/?" }));
     await api.discoverModels("a", "anthropic_messages", "previous /?");

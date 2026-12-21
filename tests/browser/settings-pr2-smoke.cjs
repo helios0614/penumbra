@@ -78,6 +78,15 @@ async function run(browser, origin, layout, width, dark = width === 390) {
       if (body.protocol === 'minimax_chatcompletion_v2' && f.fail === 'unsupported') return fail('unsupported_protocol');
       return json({ ok: true, ...body, content: '实际返回：' + body.prompt, input_tokens: f.missingUsage ? null : 17, output_tokens: f.missingUsage ? null : 9, test_type: 'basic_nonstream', validates_full_chat: false });
     }
+    if (action === '/test/stream') {
+      assert.equal(method, 'POST');
+      const { connection_id, protocol, model, prompt } = req.postDataJSON();
+      assert.equal(connection_id, id);
+      const event = (name, data) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+      return route.fulfill({ contentType: 'text/event-stream', body:
+        event('delta', { text: '流式返回：' }) + event('delta', { text: prompt }) +
+        event('done', { connection_id, protocol, model, input_tokens: 0, output_tokens: 9 }) });
+    }
     if (action === '/fetch-models') {
       f.discovers++; const protocol = url.searchParams.get('protocol'); assert(protocol);
       if (f.fail === 'discover' || (f.fail === 'openai' && protocol === 'openai_chat_completions')) return fail('provider_probe_failed');
@@ -137,7 +146,9 @@ async function run(browser, origin, layout, width, dark = width === 390) {
     const testDialog = page.getByRole('dialog', { name: '测试连接', exact: true });
     const model = testDialog.getByLabel('测试模型', { exact: true }); await model.fill('manual/keep');
     const prompt = testDialog.getByLabel('测试内容', {exact:true});
+    const mode = testDialog.getByRole('combobox', { name: '响应方式', exact: true });
     const records = () => testDialog.getByRole('region', {name:/^测试记录 /});
+    await mode.getByText('非流式', { exact: true }).waitFor();
     await prompt.fill('自定义你好'); await click('发送',testDialog);
     await testDialog.getByText('实际返回：自定义你好',{exact:true}).waitFor();
     await testDialog.getByText('Input Tokens：17',{exact:true}).waitFor();
@@ -147,16 +158,27 @@ async function run(browser, origin, layout, width, dark = width === 390) {
     assert.equal(await records().count(),2); f.missingUsage=false;
     f.fail='test'; await click('发送',testDialog); await testDialog.getByRole('alert').filter({hasText:'HTTP 401 · provider_authentication_failed'}).waitFor();
     assert((await testDialog.textContent()).includes('合成认证说明'));f.fail=null;
-    await choose('本次协议','anthropic_messages',testDialog); assert.equal(await model.inputValue(),'manual/keep');
+    await choose('本次协议','OpenAI',testDialog); assert.equal(await model.inputValue(),'manual/keep');
     assert.equal(await records().count(),3);
+    await choose('响应方式','流式',testDialog);
+    await prompt.fill('逐段测试'); await click('发送',testDialog);
+    const streamed = records().last();
+    await streamed.getByText('流式返回：逐段测试',{exact:true}).waitFor();
+    await streamed.getByText('OpenAI · manual/keep · 流式',{exact:true}).waitFor();
+    await streamed.getByText('Input Tokens：0',{exact:true}).waitFor();
+    assert.equal(f.requests.filter(req => req.endsWith('/test/stream')).length, 1);
+    assert.equal(f.tests, 3);
     await noOverflow(); await settle(); await page.screenshot({path:path.join(output,`${label}-test.png`)});
     await click('清空',testDialog); assert.equal(await records().count(),0); assert.equal(await prompt.inputValue(),'');
     assert.equal(await model.inputValue(),'manual/keep');
+    await mode.getByText('流式', { exact: true }).waitFor();
+    await choose('响应方式','非流式',testDialog);
     await prompt.fill('pending'); f.pendingTests=[]; f.delayTest=true; await click('发送',testDialog); await waitPending('pendingTests');
     assert(await testDialog.getByRole('button',{name:'发送',exact:true}).isDisabled());
     await click('关闭',testDialog); await testDialog.waitFor({state:'hidden'});
     await click(`测试：${f.connections.get('a').name}`); await prompt.waitFor();
     assert.equal(await prompt.inputValue(),'你好');assert.equal(await records().count(),0);
+    await mode.getByText('非流式', { exact: true }).waitFor();
     for (const pending of f.pendingTests.splice(0)) await pending.route.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,...pending.body,content:'late-output',input_tokens:1,output_tokens:1,test_type:'basic_nonstream',validates_full_chat:false})}).catch(()=>{});
     f.delayTest=false; assert.equal(await testDialog.getByText('late-output',{exact:true}).count(),0);
     assert.equal(f.writes.length,writesAtTest); assert.equal(JSON.stringify([...f.connections]),snapshot);

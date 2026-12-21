@@ -39,7 +39,7 @@ export interface ProbeResult {
   readonly connection_id: string;
   readonly protocol: ProbeProtocol;
   readonly model: string;
-  readonly test_type: "basic_nonstream";
+  readonly test_type: "basic_nonstream" | "basic_stream";
   readonly validates_full_chat: false;
   readonly content?: string;
   readonly input_tokens?: number | null;
@@ -59,6 +59,7 @@ export class RegistryError extends Error {
 }
 const errors: Readonly<Record<string, string>> = {
   invalid_test_prompt: "测试内容须为 1–10000 个字符。",
+  stream_probe_unavailable: "当前后端尚未提供流式测试接口。",
   provider_timeout: "上游请求超时。",
   provider_connection_failed: "无法连接上游服务。",
   provider_authentication_failed: "上游认证失败，请检查此连接的凭据。",

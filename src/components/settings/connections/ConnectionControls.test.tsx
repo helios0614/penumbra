@@ -6,8 +6,8 @@ import { AppSelect } from "@/components/ui/app-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { discoverModels, testConnection } from "@/domain/registry/registry-client";
-import type { Connection, DiscoveredModels } from "@/domain/registry/registry-types";
+import { discoverModels, streamConnectionTest, testConnection } from "@/domain/registry/registry-client";
+import { RegistryError, type Connection, type DiscoveredModels } from "@/domain/registry/registry-types";
 import { ConnectionProbe } from "./ConnectionProbe";
 import { PopoverTrigger } from "@/components/ui/popover";
 import { ModelDiscovery, ModelDiscoveryPopover, fetchDiscovery } from "./ModelDiscovery";
@@ -16,8 +16,13 @@ vi.mock("react", async original => {
   const actual = await original<typeof React>();
   return { ...actual, ...Object.fromEntries(["useState", "useRef", "useCallback", "useId", "useEffect", "useLayoutEffect", "useSyncExternalStore"].map(key => [key, vi.fn(actual[key as keyof typeof actual] as never)])) };
 });
-vi.mock("@/domain/registry/registry-client", () => ({ discoverModels: vi.fn(), testConnection: vi.fn() }));
-afterEach(() => { vi.restoreAllMocks(); vi.mocked(discoverModels).mockReset(); vi.mocked(testConnection).mockReset(); });
+vi.mock("@/domain/registry/registry-client", () => ({ discoverModels: vi.fn(), streamConnectionTest: vi.fn(), testConnection: vi.fn() }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.mocked(discoverModels).mockReset();
+  vi.mocked(testConnection).mockReset();
+  vi.mocked(streamConnectionTest).mockReset();
+});
 const connection: Connection = { id: "synthetic", name: "Synthetic", base_url: "https://synthetic.invalid", enabled: true, transport: "direct", gateway_id: null,
   default_model: "literal-default", credential: { configured: true, masked: "••••1234", secret_ref: "ref" } };
 const result = (protocol: "openai_chat_completions" | "anthropic_messages", models: string[]): DiscoveredModels => ({ connection_id: connection.id, protocol, operation: "model_list", models, truncated: false, next_page: null });
@@ -49,6 +54,33 @@ describe("Connection system controls and separated operations", () => {
   });
 
   const start = (tree: React.ReactNode) => (find(tree, PopoverTrigger).props.render as React.ReactElement<{ onClick: () => void }>).props.onClick();
+  it("shows stream chunks before completion and keeps returned text if the stream fails", async () => {
+    let fail!: (error: RegistryError) => void;
+    vi.mocked(streamConnectionTest).mockImplementation((_id, _protocol, _model, { onDelta }) => {
+      onDelta("第一段");
+      return new Promise((_, reject) => { fail = reject; });
+    });
+    const hooks = hookSession(() => ConnectionProbe({ connection }));
+    const mode = (tree: React.ReactNode) => find(tree, AppSelect, props => props.ariaLabel === "响应方式");
+    let tree = hooks.render(); hooks.commit();
+    expect(mode(tree).props.value).toBe("nonstream");
+    mode(tree).props.onValueChange("stream");
+    tree = hooks.render();
+    find(tree, Button, props => props.children === "发送").props.onClick!({} as never);
+    expect(testConnection).not.toHaveBeenCalled();
+    expect(elements(hooks.render()).some(node => node.props.children === "第一段")).toBe(true);
+    fail(new RegistryError("provider_timeout", 504));
+    await vi.waitFor(() => {
+      tree = hooks.render();
+      expect(elements(tree).some(node => node.props.role === "alert")).toBe(true);
+      expect(elements(tree).some(node => node.props.children === "第一段")).toBe(true);
+    });
+    find(tree, Button, props => props.children === "清空").props.onClick!({} as never);
+    tree = hooks.render();
+    expect(mode(tree).props.value).toBe("stream");
+    expect(elements(tree).some(node => node.props.children === "第一段")).toBe(false);
+    hooks.dispose();
+  });
   it("aborts and isolates late results on clear and unmount, and starts empty on reopen", async () => {
     const pending: ((value: never) => void)[] = [];
     vi.mocked(testConnection).mockImplementation(() => new Promise(done => pending.push(done)));
