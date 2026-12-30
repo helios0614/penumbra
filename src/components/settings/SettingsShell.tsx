@@ -21,6 +21,7 @@ export interface SettingsPage {
   readonly icon: ComponentType<{ className?: string }>;
   readonly render: (context: SettingsPageContext) => ReactNode;
   readonly summary?: ReactNode;
+  readonly headerAction?: ReactNode;
   /** Fill the available height when the page owns its internal scrolling. */
   readonly layout?: "fill";
   /** Adjacent pages with the same group share a heading in the category list. */
@@ -138,10 +139,11 @@ export function SettingsShell({ pages, onClose }: {
         <div className="mist-glass mb-3 flex shrink-0 items-center gap-2 rounded-2xl px-4 py-2.5 sm:px-5">
           {activePage && <button type="button" onClick={goBack} aria-label={path.length > 1 ? "返回上级设置" : "返回设置分类"}
             className={cn("grid size-9 shrink-0 place-items-center rounded-xl hover:bg-background/40 focus-visible:outline-2 focus-visible:outline-ring", path.length <= 1 && "md:hidden")}><ArrowLeft className="size-4" aria-hidden="true" /></button>}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 ref={titleRef} tabIndex={-1} className="text-sm font-semibold text-foreground outline-none">{displayPage?.title ?? "设置分类"}</h2>
             <p className="text-xs text-muted-foreground">{displayPage?.description ?? "选择分类，查看或调整设置。"}</p>
           </div>
+          {displayPage?.headerAction}
         </div>
         {/* Keep appearance mounted; pages with transient credentials mount only while active. */}
         {pages.map(page => page.layout === "fill" ? <div key={page.id} hidden={displayId !== page.id}

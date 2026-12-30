@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Cable, Database, Globe, LogOut, Mic, Music, Palette, ShieldCheck, SlidersHorizontal, Workflow, Plug } from "lucide-react";
+import { ArrowUpRight, Cable, Database, Globe, LogOut, Mic, Music, Palette, ShieldCheck, SlidersHorizontal, Workflow, Plug } from "lucide-react";
 import { getDesktopRealtimeBridge } from "@/application/realtime/desktop-realtime";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
@@ -77,7 +77,11 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
       </Suspense> : null },
     { id: "proxy-service", title: "代理服务", description: "健康状态与应急操作", icon: ShieldCheck, layout: "fill",
       summary: <ProxyServiceSummary state={proxyStatus.state} />,
-      render: ({ active }) => active ? <ProxyServicePage url={proxyStatus.url} /> : null },
+      headerAction: proxyStatus.url && <a href={proxyStatus.url} target="_blank" rel="noopener noreferrer"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-medium whitespace-nowrap text-primary-ink hover:bg-background/35 focus-visible:outline-2 focus-visible:outline-ring">
+        独立打开 <ArrowUpRight className="size-4" aria-hidden="true" />
+      </a>,
+      render: ({ active }) => active ? <ProxyServicePage status={proxyStatus} /> : null },
   ];
   return <SettingsShell pages={pages} onClose={onBack} />;
 }

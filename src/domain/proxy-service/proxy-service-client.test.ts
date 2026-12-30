@@ -6,11 +6,12 @@ afterEach(() => vi.unstubAllGlobals());
 describe("Proxy service Settings link", () => {
   it("reads the same-origin summary and projects an external HTTPS link", async () => {
     const fetch = vi.fn(async () => Response.json({
-      state: "warning", console_url: "https://proxy.fixture.invalid/", arbitrary: "private",
+      state: "warning", console_url: "https://proxy.fixture.invalid/",
+      observed_at: "2026-12-30T03:14:41+00:00", arbitrary: "private",
     }));
     vi.stubGlobal("fetch", fetch);
     expect(await readProxyServiceStatus(new AbortController().signal)).toEqual({
-      state: "warning", url: "https://proxy.fixture.invalid/",
+      state: "warning", url: "https://proxy.fixture.invalid/", observedAt: "2026-12-30T03:14:41+00:00",
     });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/api\/proxy-service\/status$/),
       expect.objectContaining({method: "GET", credentials: "include", cache: "no-store"}));
@@ -18,8 +19,15 @@ describe("Proxy service Settings link", () => {
 
   it.each([null, "javascript:void(0)", "https://me@host.invalid/"])("keeps an unavailable status unknown", async url => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({state: "unavailable", console_url: url})));
-    expect(await readProxyServiceStatus(new AbortController().signal)).toEqual({state: "unknown", url: null});
+    expect(await readProxyServiceStatus(new AbortController().signal)).toEqual({state: "unknown", url: null, observedAt: null});
   });
+
+  it.each([{state: "healthy", observed_at: "bad"}, {state: "unknown", observed_at: "2026-12-30T03:14:41Z"}])(
+    "omits a timestamp that does not describe a usable snapshot", async raw => {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json(raw)));
+      expect((await readProxyServiceStatus(new AbortController().signal)).observedAt).toBeNull();
+    },
+  );
 });
 
 describe("Embedded console session messages", () => {

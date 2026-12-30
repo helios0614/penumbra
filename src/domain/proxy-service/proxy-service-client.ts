@@ -4,6 +4,7 @@ export type ProxyServiceState = "healthy" | "warning" | "fault" | "unknown";
 export interface ProxyServiceStatus {
   state: ProxyServiceState;
   url: string | null;
+  observedAt: string | null;
 }
 
 export function readProxyServiceStatus(signal: AbortSignal): Promise<ProxyServiceStatus> {
@@ -13,7 +14,10 @@ export function readProxyServiceStatus(signal: AbortSignal): Promise<ProxyServic
     const safeState = state === "healthy" || state === "warning" || state === "fault" ? state : "unknown";
     const url = typeof data.console_url === "string" && /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+\/$/.test(data.console_url)
       ? data.console_url : null;
-    return { state: safeState, url };
+    const observed = data.observed_at;
+    const observedAt = safeState !== "unknown" && typeof observed === "string" && Number.isFinite(Date.parse(observed))
+      ? observed : null;
+    return { state: safeState, url, observedAt };
   });
 }
 
