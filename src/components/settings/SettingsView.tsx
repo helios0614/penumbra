@@ -6,6 +6,7 @@ import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { SettingsAdvanced } from "./SettingsAdvanced";
 import { SettingsAppearance } from "./SettingsAppearance";
 import { SettingsShell, type SettingsPage } from "./SettingsShell";
+import { ProxyServiceEntry } from "./ProxyServiceEntry";
 const ConnectionsList = lazy(() => import("./connections/ConnectionsList").then(module => ({ default: module.ConnectionsList })));
 const FeatureBindingsPage = lazy(() => import("./features/FeatureBindingsPage").then(module => ({ default: module.FeatureBindingsPage })));
 
@@ -74,7 +75,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         <EmbeddingSettingsPage />
       </Suspense> : null },
   ];
-  return <SettingsShell pages={pages} onClose={onBack} />;
+  return <SettingsShell pages={pages} onClose={onBack} afterCategories={<ProxyServiceEntry />} />;
 }
 
 function DesktopAccount({ logout }: { readonly logout: () => Promise<void> }) {

@@ -35,9 +35,10 @@ function matchesDesktopSettingsViewport(): boolean {
 }
 
 /** Desktop hosts own the Settings route; categories use history state without storing drafts. */
-export function SettingsShell({ pages, onClose }: {
+export function SettingsShell({ pages, onClose, afterCategories }: {
   readonly pages: readonly SettingsPage[];
   readonly onClose?: () => void;
+  readonly afterCategories?: ReactNode;
 }) {
   const { aiName } = useDisplayNames();
   const [path, setPath] = useState<readonly string[]>(() => typeof window === "undefined" ? [] : readSettingsPath(window.history.state, pages.map(page => page.id)));
@@ -122,6 +123,7 @@ export function SettingsShell({ pages, onClose }: {
                 </button>
               </Fragment>;
             })}
+            {afterCategories}
           </nav>
           <section className="border-t border-border px-3 pt-3" aria-label="其他版本">
             <a href="/legacy" target="_top" aria-describedby="frontend-version-note"
