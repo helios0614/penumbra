@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readProxyServiceStatus } from "./proxy-service-client";
+import { readProxyConsoleMessage, readProxyServiceStatus } from "./proxy-service-client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,5 +19,20 @@ describe("Proxy service Settings link", () => {
   it.each([null, "javascript:void(0)", "https://me@host.invalid/"])("keeps an unavailable status unknown", async url => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({state: "unavailable", console_url: url})));
     expect(await readProxyServiceStatus(new AbortController().signal)).toEqual({state: "unknown", url: null});
+  });
+});
+
+describe("Embedded console session messages", () => {
+  it("accepts only the console origin and current iframe", () => {
+    const source = {} as Window;
+    const origin = "https://proxy.fixture.invalid";
+    const ready = {source, origin, data: {type: "proxy-console", state: "ready"}};
+    expect(readProxyConsoleMessage(ready, source, origin)).toBe("ready");
+    expect(readProxyConsoleMessage({...ready, data: {...ready.data, state: "access-required"}}, source, origin))
+      .toBe("access-required");
+    expect(readProxyConsoleMessage({...ready, origin: "https://login.cloudflareaccess.com"}, source, origin)).toBeNull();
+    expect(readProxyConsoleMessage({...ready, source: {} as Window}, source, origin)).toBeNull();
+    expect(readProxyConsoleMessage({...ready, data: {type: "other", state: "ready"}}, source, origin)).toBeNull();
+    expect(readProxyConsoleMessage({...ready, data: {type: "proxy-console", state: "unexpected"}}, source, origin)).toBeNull();
   });
 });

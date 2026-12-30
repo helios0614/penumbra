@@ -16,3 +16,10 @@ export function readProxyServiceStatus(signal: AbortSignal): Promise<ProxyServic
     return { state: safeState, url };
   });
 }
+
+export function readProxyConsoleMessage(event: Pick<MessageEvent, "origin" | "source" | "data">,
+                                         frame: Window | null | undefined, origin: string) {
+  if (!frame || event.source !== frame || event.origin !== origin || event.data?.type !== "proxy-console") return null;
+  const state: unknown = event.data.state;
+  return state === "ready" || state === "access-required" ? state : null;
+}

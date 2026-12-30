@@ -1,12 +1,12 @@
 import { lazy, Suspense, useState } from "react";
-import { Cable, Database, Globe, LogOut, Mic, Music, Palette, SlidersHorizontal, Workflow, Plug } from "lucide-react";
+import { Cable, Database, Globe, LogOut, Mic, Music, Palette, ShieldCheck, SlidersHorizontal, Workflow, Plug } from "lucide-react";
 import { getDesktopRealtimeBridge } from "@/application/realtime/desktop-realtime";
 import { Button } from "@/components/ui/button";
 import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { SettingsAdvanced } from "./SettingsAdvanced";
 import { SettingsAppearance } from "./SettingsAppearance";
 import { SettingsShell, type SettingsPage } from "./SettingsShell";
-import { ProxyServiceEntry } from "./ProxyServiceEntry";
+import { ProxyServicePage, ProxyServiceSummary, useProxyServiceStatus } from "./ProxyServicePage";
 const ConnectionsList = lazy(() => import("./connections/ConnectionsList").then(module => ({ default: module.ConnectionsList })));
 const FeatureBindingsPage = lazy(() => import("./features/FeatureBindingsPage").then(module => ({ default: module.FeatureBindingsPage })));
 
@@ -41,6 +41,7 @@ function SettingsPageSkeleton({ label, fill = false }: { readonly label: string;
 
 export function SettingsView({ onBack }: { onBack?: () => void }) {
   const desktop = getDesktopRealtimeBridge();
+  const proxyStatus = useProxyServiceStatus();
   const pages: readonly SettingsPage[] = [
     { id: "appearance", title: "外观", description: "主题、头像与桌面壁纸", icon: Palette,
       render: () => <SettingsAppearance /> },
@@ -74,8 +75,11 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
       render: ({ active }) => active ? <Suspense fallback={<SettingsPageSkeleton label="正在打开 Embedding 服务…" />}>
         <EmbeddingSettingsPage />
       </Suspense> : null },
+    { id: "proxy-service", title: "代理服务", description: "健康状态与应急操作", icon: ShieldCheck, layout: "fill",
+      summary: <ProxyServiceSummary state={proxyStatus.state} />,
+      render: ({ active }) => active ? <ProxyServicePage url={proxyStatus.url} /> : null },
   ];
-  return <SettingsShell pages={pages} onClose={onBack} afterCategories={<ProxyServiceEntry />} />;
+  return <SettingsShell pages={pages} onClose={onBack} />;
 }
 
 function DesktopAccount({ logout }: { readonly logout: () => Promise<void> }) {

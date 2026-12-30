@@ -20,6 +20,7 @@ export interface SettingsPage {
   readonly description: string;
   readonly icon: ComponentType<{ className?: string }>;
   readonly render: (context: SettingsPageContext) => ReactNode;
+  readonly summary?: ReactNode;
   /** Fill the available height when the page owns its internal scrolling. */
   readonly layout?: "fill";
   /** Adjacent pages with the same group share a heading in the category list. */
@@ -35,10 +36,9 @@ function matchesDesktopSettingsViewport(): boolean {
 }
 
 /** Desktop hosts own the Settings route; categories use history state without storing drafts. */
-export function SettingsShell({ pages, onClose, afterCategories }: {
+export function SettingsShell({ pages, onClose }: {
   readonly pages: readonly SettingsPage[];
   readonly onClose?: () => void;
-  readonly afterCategories?: ReactNode;
 }) {
   const { aiName } = useDisplayNames();
   const [path, setPath] = useState<readonly string[]>(() => typeof window === "undefined" ? [] : readSettingsPath(window.history.state, pages.map(page => page.id)));
@@ -119,11 +119,11 @@ export function SettingsShell({ pages, onClose, afterCategories }: {
                   <Icon className="size-4 shrink-0" />
                   <span className="min-w-0 flex-1"><span className="block font-medium">{page.title}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground md:hidden">{page.description}</span></span>
+                  {page.summary}
                   <ChevronRight className="size-4 shrink-0 md:hidden" aria-hidden="true" />
                 </button>
               </Fragment>;
             })}
-            {afterCategories}
           </nav>
           <section className="border-t border-border px-3 pt-3" aria-label="其他版本">
             <a href="/legacy" target="_top" aria-describedby="frontend-version-note"
